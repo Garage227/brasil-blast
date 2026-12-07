@@ -42,8 +42,8 @@ there (Hub → Opções → Pista de testes). Vehicle handling follows *Vehicle 
 | Wet track (grip × 0.70), dev only | F7 | |
 | Time of day: noon → dusk → night (lamps, headlights), dev only | F9 | |
 
-The picture is locked to the art bibles' look (2026-12-07): native resolution, Kodachrome grade, no
-dither, MSAA 4x + FXAA. The old F5 grade, F8 pixel scale, F10 PS1 dial and F12 Clássico keys are gone;
+The picture is locked to the art bibles' look (2026-12-07): native resolution, Kodachrome grade,
+MSAA 4x + FXAA; dither is an on/off Options toggle (Pontilhado, 34 levels a channel). The old F5 grade, F8 pixel scale, F10 PS1 dial and F12 Clássico keys are gone;
 Options > Imagem e desempenho has Escala 3D (FSR 1), VSync and a frame cap. "Dev only" keys work in
 the editor and debug builds, or in the Playtest career (`Game.dev_keys()`).
 

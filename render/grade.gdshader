@@ -9,7 +9,7 @@ uniform int look = 0;
 uniform float grain = 0.02;
 uniform bool classic = false;   // Clássico picture: grain, ordered dither, 64 levels a channel
 uniform float vignette = 0.28;
-uniform int dither = 0;        // Options "Pontilhado": 0 off, 1 light, 2 strong (outside Clássico)
+uniform int dither = 0;        // Options "Pontilhado": 0 off, 1 on (midpoint); 2 strong for art tools
 
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 
@@ -83,10 +83,11 @@ void fragment() {
 		vec2 d = UV - 0.5;
 		c *= 1.0 - vignette * dot(d, d) * 2.2;
 	}
-	// Ordered dither on the internal pixels, a taste of the 16-bit era: light = 48 levels a
-	// channel, strong = 20 levels with a little grain. Clássico keeps its own.
+	// Ordered dither on the internal pixels, a taste of the 16-bit era. Options "Pontilhado" on =
+	// 1: 34 levels a channel, midway between the old light (48) and strong (20) steps (Daniel
+	// 2026-12-07). 2 = strong, 20 levels with a little grain (art tools only). Clássico keeps its own.
 	if (dither > 0 && !classic) {
-		float lv = dither == 1 ? 48.0 : 20.0;
+		float lv = dither == 1 ? 34.0 : 20.0;
 		if (dither == 2) {
 			c += (hash(pix + fract(TIME) * 91.0) - 0.5) * 0.02;
 		}

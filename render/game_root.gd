@@ -88,7 +88,7 @@ func hud_scale() -> float:
 	return float(current_scale()) / _k
 
 
-## Locked picture (smooth texels, MSAA 4x + FXAA, no dither) plus the Escala 3D setting.
+## Locked picture (smooth texels, MSAA 4x + FXAA) plus Escala 3D and the Pontilhado on/off setting.
 func apply_picture() -> void:
 	RenderingServer.global_shader_parameter_set("bb_smooth", 1.0)
 	if viewport:
@@ -99,7 +99,7 @@ func apply_picture() -> void:
 		viewport.scaling_3d_scale = rs
 	if container:
 		(container.material as ShaderMaterial).set_shader_parameter("classic", false)
-		(container.material as ShaderMaterial).set_shader_parameter("dither", 0)
+		(container.material as ShaderMaterial).set_shader_parameter("dither", 1 if Game.settings.get("dither_on", false) else 0)
 		_apply_scale()
 
 

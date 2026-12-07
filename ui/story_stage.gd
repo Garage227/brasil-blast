@@ -73,6 +73,7 @@ func _match_picture() -> void:
 	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if rs >= 0.999 else Viewport.SCALING_3D_MODE_FSR
 	viewport.scaling_3d_scale = rs
+	(material as ShaderMaterial).set_shader_parameter("dither", 1 if Game.settings.get("dither_on", false) else 0)
 	var want := 1
 	var above := 1
 	var n := get_parent()
