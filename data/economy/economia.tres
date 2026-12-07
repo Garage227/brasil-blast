@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="EconomyDef" format=3]
+
+[ext_resource type="Script" path="res://core/economy_def.gd" id="1_econ"]
+
+[resource]
+script = ExtResource("1_econ")
+upgrade_price = Array[int]([0, 2500, 5000, 8500])
+salvage_discount = 0.6
+repair_per_point = 7
+gambiarra_floor = 60.0
+tow_fee = 500
+tow_per_tier = 250
+weapon_price_mult = 1.0
+car_price_mult = 1.0
+debt_start = 4000
+instalment = 700
+debt_every = 3
+debt_interest = 0.1
+pay_mult = 1.0
+scrap_mult = 0.35
+takedown_pay = 100
+timed_bonus_per_s = 15
+escort_bonus = 1200
+escort_kill_bonus = 300

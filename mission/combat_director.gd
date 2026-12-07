@@ -14,7 +14,6 @@ extends Node
 ##   motor / tanque / municao   callout + a hit-stop punch
 
 const BIG_CALLOUTS := ["capotou", "explodiu", "pneu"]
-const TAKEDOWN_PAY := 150            ## plus 50 per tier
 const CALLOUTS := {
 	"takedown_parede": ["TAKEDOWN!", "Jogou no muro"],
 	"takedown_trafego": ["TAKEDOWN!", "Jogou no trânsito"],
@@ -207,7 +206,7 @@ func _on_event(kind: String, victim: Node, attacker: Node) -> void:
 		var kmh: float = float(v.get_meta("td_kmh", 60.0))
 		var revenge: bool = v.get_meta("td_revanche", false)
 		# Faster crashes pay more (up to double at 150 km/h); revenge +50%; each chain link multiplies.
-		var pay := float(TAKEDOWN_PAY + 50 * maxi(1, run.def.tier if run.def else 1))
+		var pay := float(Game.econ.takedown_pay + 50 * maxi(1, run.def.tier if run.def else 1)) * Game.money_mult()
 		pay *= clampf(1.0 + (kmh - 50.0) / 100.0, 1.0, 2.0) * (1.5 if revenge else 1.0) * mini(chain, 5)
 		takedown_cash += int(pay)
 		var subs: Array = SUBS.get(kind, [c[1]])

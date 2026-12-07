@@ -949,6 +949,8 @@ func apply_hit(amount: float, world_point: Vector3, attacker: Node = null, impac
 			hd.y = 0.0
 			if hd.length() > 0.1:
 				_hit_dir = hd.normalized()
+	if attacker != null and attacker != self and Feel.is_player(attacker):
+		amount *= Game.player_damage_mult()           # campaign option "dano causado"
 	if Feel.is_player(self) and attacker != null and attacker != self:
 		amount *= Game.enemy_damage_mult()
 		if attacker is BBVehicle:
@@ -1201,6 +1203,8 @@ func hit_tyre(wi: int, amount: float, point: Vector3, attacker: Node = null, cri
 		last_attacker = attacker
 	if Feel.is_player(self) and foe:
 		amount *= Game.enemy_damage_mult()
+	elif foe and Feel.is_player(attacker):
+		amount *= Game.player_damage_mult()
 	var before: float = condition[key]
 	if w.rim or before <= float(ts.floor):
 		# Nothing left to hurt (or solid rubber at its floor): just a spark off the wheel.

@@ -192,17 +192,32 @@ func _open_slot(n: int, fresh: bool) -> void:
 	Game.use_slot(n, fresh)
 	var go := func(): get_tree().change_scene_to_file("res://ui/hub.tscn")
 	if fresh:
-		# Cold open: straight into Chico's last night, in his built car. The career proper
-		# (and the junkyard, broke, in the stripped car) starts when it ends.
-		var start := func():
-			Game.start_prologue()
-			get_tree().change_scene_to_file("res://mission/run.tscn")
-		if Story.has("prologue", Story.SCREEN_KINDS):
-			Story.play("prologue", self, start)
-		else:
-			StoryScene.play(self, "Aterro do Flamengo, 1974", MissionDef.COLD_OPEN, start)
+		_campaign_page(n)
 	else:
 		go.call()
+
+
+## A new career: pick the campaign options first (Normal is chosen), then the cold open.
+func _campaign_page(n: int) -> void:
+	_clear()
+	_page.add_child(UIStyle.heading("Carreira %d" % n, 22))
+	var cp := CampaignPanel.new()
+	cp.start_button = "Começar a carreira"
+	_page.add_child(cp)
+	cp.done.connect(_begin_career)
+
+
+func _begin_career() -> void:
+	Game.save_game()
+	# Cold open: straight into Chico's last night, in his built car. The career proper
+	# (and the junkyard, broke, in the stripped car) starts when it ends.
+	var start := func():
+		Game.start_prologue()
+		get_tree().change_scene_to_file("res://mission/run.tscn")
+	if Story.has("prologue", Story.SCREEN_KINDS):
+		Story.play("prologue", self, start)
+	else:
+		StoryScene.play(self, "Aterro do Flamengo, 1974", MissionDef.COLD_OPEN, start)
 
 
 func _confirm_delete(n: int) -> void:

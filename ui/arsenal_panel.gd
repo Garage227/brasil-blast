@@ -57,7 +57,7 @@ static func fill(uv: VBoxContainer) -> void:
 
 
 static func _name(id: String) -> String:
-	return str(Game.WEAPONS.get(id, {}).get("name", WeaponSystem.SPECS.get(id, {}).get("name", id)))
+	return str(Arsenal.NAMES.get(id, WeaponSystem.SPECS.get(id, {}).get("name", id)))
 
 
 static func _row(uv: VBoxContainer, id: String, cap: int) -> void:
@@ -101,4 +101,4 @@ static func _row(uv: VBoxContainer, id: String, cap: int) -> void:
 	elif not Game.weapon_available(id):
 		btns.add_child(UIStyle.label("libera na faixa %d" % int(info.tier), 13, UIStyle.DIM))
 	else:
-		btns.add_child(UIStyle.button("Comprar %s" % Game.money(int(info.price)), func(): Game.buy_weapon(id), int(info.price) <= Game.cash))
+		btns.add_child(UIStyle.button("Comprar %s" % Game.money(Game.weapon_price(id)), func(): Game.buy_weapon(id), Game.weapon_price(id) <= Game.cash))

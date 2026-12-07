@@ -1037,7 +1037,15 @@ func _pause_options(on: bool) -> void:
 		sc.custom_minimum_size = Vector2(minf(980.0, canvas.size.x * 0.8), minf(640.0, canvas.size.y * 0.72))
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		_pause_opts.add_child(sc)
-		sc.add_child(OptionsPanel.new())
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sc.add_child(col)
+		var op := OptionsPanel.new()
+		if Game.in_career() and not Game.prologue:
+			col.add_child(CampaignPanel.new())      # campaign options can change mid-job (Daniel 2026-12-07)
+			col.add_child(HSeparator.new())
+			op.career = true
+		col.add_child(op)
 		_pause_opts.add_child(UIStyle.button("Voltar", _pause_options.bind(false), true, 380.0))
 
 

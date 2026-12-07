@@ -10,6 +10,7 @@ func _ready() -> void:
 
 
 
+var career := false            ## shown under the campaign options (hub, pause in a career): no global difficulty row
 var _listening := ""
 
 
@@ -160,8 +161,10 @@ func _build() -> void:
 	_section("Jogo")
 	vb.add_child(_sub("Idioma"))
 	_choice_row(vb, "language", [["pt_BR", "Português (BR)"], ["en", "English"], ["es", "Español"]])
-	vb.add_child(_sub("Dificuldade (mira e dano dos inimigos, ritmo dos rivais)"))
-	_choice_row(vb, "difficulty", [["easy", "Fácil"], ["normal", "Normal"], ["hard", "Difícil"]])
+	if not career:
+		# In a career the campaign options above this panel decide (hub Opções, pause).
+		vb.add_child(_sub("Dificuldade do trampo avulso e do passeio (mira e dano dos inimigos, ritmo dos rivais)"))
+		_choice_row(vb, "difficulty", [["easy", "Fácil"], ["normal", "Normal"], ["hard", "Difícil"]])
 	vb.add_child(_sub("Ajudas de direção (contra-esterço, tração na saída de curva)"))
 	_choice_row(vb, "assists", [["easy", "Muitas"], ["standard", "Padrão"], ["pro", "Nenhuma"]])
 	vb.add_child(_sub("Sensação de impacto"))

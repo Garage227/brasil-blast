@@ -14,6 +14,9 @@ var report := []
 var max_time := 240.0
 var log_fine := 5.0          ## --log=SECONDS after --from=T: finer trace for debugging
 var log_from := 1.0e9
+var no_buy := false
+## Cash flow over the career (--career): what the street paid and where it went.
+var money := {"pay": 0, "scrap": 0, "takedowns": 0, "repairs": 0, "parts": 0, "instalments": 0, "tow": 0}
 
 
 func _ready() -> void:
@@ -29,6 +32,12 @@ func _ready() -> void:
 	Game.save_path = "user://save_looptest.json"
 	Game.reset_new_game()
 	Game.cash = 2500
+	if "--career" in OS.get_cmdline_user_args():
+		# A real career start: after the cold open, broke, shot-up car, Seu Dito's tab.
+		Game.start_prologue()
+		Game.end_prologue()
+		Game.pending_story = {}
+	no_buy = "--no-buy" in OS.get_cmdline_user_args()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--tier="):
 			# Start further up the career with the kit a player would have by then.
@@ -99,16 +108,38 @@ func _physics_process(delta: float) -> void:
 func _on_ended(r: Dictionary) -> void:
 	print("RESULT %s success=%s reason=%s kills=%d salvage=%s scrap=%d time=%.1f acc=%.2f" % [r.job, r.success, r.reason, r.kills, r.salvage, r.scrap_cash, r.time, r.accuracy])
 	var cash0 := Game.cash
+	var debt0 := Game.debt
 	Game.settle_run(r)
+	var street := int(r.scrap_cash) + int(r.get("takedown_cash", 0))
+	money.scrap += int(r.scrap_cash)
+	money.takedowns += int(r.get("takedown_cash", 0))
+	if r.success:
+		money.pay += Game.cash - cash0 - street
+	elif r.get("totalled", false):
+		money.tow += Game.tow_fee()
 	print("settled: cash %d -> %d tier=%d day=%d completed=%s cars=%s salvage=%s" % [cash0, Game.cash, Game.tier, Game.day, Game.completed_jobs, Game.cars_owned, Game.salvage])
 	if "cometa_gt" in Game.cars_owned and Game.current_car == "hero_coupe":
 		Game.switch_car("cometa_gt")
 		print("garage: switched to %s" % Game.car_name())
 	var spent := Game.repair_all()
+	money.repairs += spent
 	print("garage: repair_all spent %d, cash %d" % [spent, Game.cash])
-	for slot in ["engine", "tyres", "armour"]:
+	# Seu Dito: pay the instalment when it falls due tomorrow (a careful player).
+	if Game.debt > 0 and Game.debt_due <= Game.day + 1:
+		var c0 := Game.cash
+		if Game.pay_instalment():
+			money.instalments += c0 - Game.cash
+			print("debt: paid %d, left %d" % [c0 - Game.cash, Game.debt])
+	if debt0 > 0 and Game.debt > debt0:
+		print("debt: MISSED, now %d" % Game.debt)
+	for slot in ([] if no_buy else ["engine", "tyres", "armour"]):
+		var c1 := Game.cash
 		if Game.buy_upgrade(slot):
+			money.parts += c1 - Game.cash
 			print("garage: bought %s T%d, cash %d" % [slot, Game.upgrades[slot], Game.cash])
+	var inc: int = money.pay + money.scrap + money.takedowns
+	print("MONEY after %s: cash=%d income=%d (pay %d, scrap %d = %d%%, takedowns %d) repairs=%d parts=%d instalments=%d debt=%d" % [r.job,
+		Game.cash, inc, money.pay, money.scrap, int(100.0 * money.scrap / maxf(1.0, inc)), money.takedowns, money.repairs, money.parts, money.instalments, Game.debt])
 	report.append([r.job, r.success, r.reason, "%.0fs" % r.time])
 	run.queue_free()
 	run = null

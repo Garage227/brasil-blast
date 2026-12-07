@@ -1196,18 +1196,19 @@ func _end(success: bool, reason: String, totalled := false) -> void:
 		return
 	state = "ending"
 	end_timer = 3.5
-	var bonus := escort_kills * 400
+	var bonus := escort_kills * Game.econ.escort_kill_bonus
 	if success and def.type == "intercept" and t < 90.0:
 		bonus += 500
 	if success and def.type == "timed":
-		bonus += int(maxf(time_left, 0.0)) * 20
+		bonus += int(maxf(time_left, 0.0)) * Game.econ.timed_bonus_per_s
 	if success and def.type == "pancadaria" and director:
 		var marks := def.medal_marks()
 		bonus += def.pay * (2 if director.takedowns >= marks[2] else (1 if director.takedowns >= marks[1] else 0)) / 2
 	if success and def.type == "escort" and ally:
-		bonus += int(ally.health_fraction() * 1500.0)
+		bonus += int(ally.health_fraction() * Game.econ.escort_bonus)
 	# Adicional de chuva: working in the wet pays extra.
-	var wbonus := int(def.pay * Weather.pay_bonus(weather_kind)) if success and not Game.prologue else 0
+	bonus = int(round(bonus * Game.money_mult()))
+	var wbonus := int(Game.job_pay(def) * Weather.pay_bonus(weather_kind)) if success and not Game.prologue else 0
 	bonus += wbonus
 	var ws: WeaponSystem = gunner.weapons
 	result = {
@@ -1585,7 +1586,7 @@ func _update_loose_parts() -> void:
 		if rb == null or not is_instance_valid(rb) or rb.is_queued_for_deletion():
 			continue
 		if rb.global_position.distance_to(player.global_position) < 3.2:
-			var cash := int(rb.get_meta("scrap", 0))
+			var cash := Game.scrap_value(int(rb.get_meta("scrap", 0)))
 			rb.remove_from_group("loose_parts")
 			if cash <= 0:
 				continue
@@ -1615,7 +1616,7 @@ func _update_crates() -> void:
 				Sfx.ui("pickup", -4.0)
 				hud.toast("Peça: %s T%d" % [Game.SLOT_NAMES[p.slot], p.tier])
 			else:
-				var cash: int = c.get_meta("cash")
+				var cash: int = Game.scrap_value(int(c.get_meta("cash")))
 				scrap_cash += cash
 				Sfx.ui("pickup", -6.0)
 				hud.toast("Sucata: %s" % Game.money(cash))

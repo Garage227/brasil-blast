@@ -84,7 +84,7 @@ func _ready() -> void:
 	# Money, line by line; costs in red. TOTAL is what the cash actually moved.
 	var lines := []
 	if r.success:
-		lines.append(["Pagamento", Game.money(def.pay), true])
+		lines.append(["Pagamento", Game.money(Game.job_pay(def)), true])
 		var wb := int(r.get("weather_bonus", 0))
 		if r.bonus - wb > 0:
 			lines.append(["Bônus (escoltas, tempo)", Game.money(r.bonus - wb), true])

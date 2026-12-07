@@ -366,7 +366,7 @@ func _phone_tab() -> void:
 		var note := "feito" if done else ""
 		if not unlocked:
 			note = "mais adiante na história" if d.id in MissionDef.LANDMARK_IDS else _needs(d)
-		list.add_child(_job_card(d.title, Game.money(d.pay), sub, note, _select_job.bind(d.id), unlocked, d.id == selected_job))
+		list.add_child(_job_card(d.title, Game.money(Game.job_pay(d)), sub, note, _select_job.bind(d.id), unlocked, d.id == selected_job))
 		if selected_job == "" and unlocked and not done:
 			selected_job = d.id
 	# Bicos: repeatable side jobs from their tier on (takedown cash and a small fee).
@@ -376,7 +376,7 @@ func _phone_tab() -> void:
 		for d in sides:
 			shown += 1
 			var kind: String = MissionDef.TYPE_NAMES.get(d.type, d.type)
-			list.add_child(_job_card(d.title, Game.money(d.pay) + " +", "%s · %s" % [kind, District.DISPLAY_NAMES.get(d.district, d.district.capitalize())],
+			list.add_child(_job_card(d.title, Game.money(Game.job_pay(d)) + " +", "%s · %s" % [kind, District.DISPLAY_NAMES.get(d.district, d.district.capitalize())],
 				"", _select_job.bind(d.id), true, d.id == selected_job))
 	if shown == 0:
 		list.add_child(UIStyle.wrap("O telefone está mudo hoje. Volte amanhã.", 16, UIStyle.TEXT, 340))
@@ -458,7 +458,7 @@ func _phone_tab() -> void:
 	var wline := Weather.label(wk)
 	if Weather.pay_bonus(wk) > 0.0:
 		wline += "  ·  adicional de chuva +%d%%, pista molhada" % int(Weather.pay_bonus(wk) * 100.0)
-	var rows := [["PAGAMENTO", Game.money(def.pay), UIStyle.YELLOW], ["REPUTAÇÃO", "+%d" % def.reputation, UIStyle.TEXT],
+	var rows := [["PAGAMENTO", Game.money(Game.job_pay(def)), UIStyle.YELLOW], ["REPUTAÇÃO", "+%d" % def.reputation, UIStyle.TEXT],
 		["TEMPO", wline, UIStyle.ORANGE if Weather.is_wet(wk) else UIStyle.TEXT], ["ARMAS", "liberadas" if def.weapons_allowed else "proibidas", UIStyle.TEXT]]
 	if def.pink_slip != "":
 		rows.append(["PRÊMIO", "o documento do carro do rival", UIStyle.YELLOW])
@@ -675,8 +675,14 @@ func _garage_tab() -> void:
 	rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rsc.add_child(rv)
 	rv.add_child(UIStyle.label("Na rampa: %s" % Game.car_name(), 22, UIStyle.GOOD))
+	if DisplayServer.get_name() != "headless":
+		# The car itself, live: guns, Mk, vanity and the dents it came back with.
+		var pv := CarPreview.new()
+		pv.custom_minimum_size = Vector2(320, 200)
+		pv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rv.add_child(pv)
 	rv.add_child(UIStyle.label("Conserto", 20, UIStyle.AMBER))
-	rv.add_child(UIStyle.wrap("A gambiarra depois de cada trampo deixa tudo em %d%%. O resto é Cr$ %d por ponto." % [int(Game.GAMBIARRA_FLOOR), Game.REPAIR_PER_POINT], 13, UIStyle.DIM, 300))
+	rv.add_child(UIStyle.wrap("A gambiarra depois de cada trampo deixa tudo em %d%%. O resto é Cr$ %s por ponto." % [int(Game.GAMBIARRA_FLOOR), str(snappedf(Game.REPAIR_PER_POINT * float(Game.campaign_value("conserto")), 0.5)).trim_suffix(".0")], 13, UIStyle.DIM, 300))
 	var all_cost := Game.repair_all_cost()
 	rv.add_child(UIStyle.button("Consertar tudo  (%s)" % Game.money(all_cost), func(): Game.repair_all(), all_cost > 0 and Game.cash > 0))
 	var grid := GridContainer.new()
@@ -833,7 +839,7 @@ func _junkyard_tab() -> void:
 		if Game.tier < need:
 			row.add_child(UIStyle.label("faixa %d" % need, 14, UIStyle.DIM))
 		else:
-			row.add_child(UIStyle.button("Comprar %s" % Game.money(int(info.price)), func(): Game.buy_car(c), Game.cash >= int(info.price)))
+			row.add_child(UIStyle.button("Comprar %s" % Game.money(Game.car_price(c)), func(): Game.buy_car(c), Game.cash >= Game.car_price(c)))
 
 
 # ---------------------------------------------------------------- options
@@ -904,7 +910,10 @@ func _radio_tab() -> void:
 
 func _options_tab() -> void:
 	var vb := _scroll("Opções")
+	vb.add_child(CampaignPanel.new())
+	vb.add_child(HSeparator.new())
 	var op := OptionsPanel.new()
+	op.career = true
 	vb.add_child(op)
 	vb.add_child(HSeparator.new())
 	vb.add_child(UIStyle.button("Pista de testes (física, Esc volta)", func(): get_tree().change_scene_to_file("res://render/game_root.tscn")))
