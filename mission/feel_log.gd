@@ -29,7 +29,7 @@ const SLIDE_KMH := 80.0
 const COLS := ["date", "job", "type", "tier", "car", "camera", "input", "assists", "difficulty", "success", "time",
 	"first_contact", "kills", "kills_gun", "takedowns", "wreck_gap", "ttk_mean", "trigger_per_kill", "accuracy",
 	"dmg_taken", "cinema_s", "cuts", "cuts_hot", "slowmo_s", "slide_s", "slide_max", "hot_s", "callouts", "crits",
-	"nitro_uses", "near_misses", "cover_s", "trigger_s", "beat_gap"]
+	"nitro_uses", "near_misses", "cover_s", "trigger_s", "beat_gap", "reason"]
 const BEAT_S := 8.0           ## wrecks this close together are one fight (a chain), not two
 
 var run: RunController
@@ -183,7 +183,8 @@ func finish(result: Dictionary) -> Dictionary:
 		"callouts": callouts, "crits": d.crits if d else 0, "nitro_uses": nitro_uses,
 		"near_misses": d.near_misses if d else 0,
 		"cover_s": snappedf(run.hud.cover_s if run.hud else 0.0, 0.01), "trigger_s": snappedf(trigger_s, 0.1),
-		"beat_gap": snappedf(beat_gap, 0.1), "wrecks": _wreck_t.map(func(x): return snappedf(x, 0.1)),
+		"beat_gap": snappedf(beat_gap, 0.1), "reason": str(result.get("reason", "")),   # why it ended (abandon, timeout, wreck...)
+		"wrecks": _wreck_t.map(func(x): return snappedf(x, 0.1)),
 	}
 	_append(row)
 	return row

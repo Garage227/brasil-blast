@@ -159,8 +159,8 @@ func _ready() -> void:
 	if int(r.get("best_chain", 0)) > 1:
 		_stat(stats, "SEQUÊNCIA", "×%d" % int(r.best_chain))
 	_stat(stats, "CARRO", "%d%%" % int(_avg()))
-	vb.add_child(UIStyle.label("A gambiarra grátis deixou tudo em pelo menos 60%.", 14, UIStyle.DIM))
-	if cond_before < 60.0 and r.totalled:
+	vb.add_child(UIStyle.label("A gambiarra grátis deixou tudo em pelo menos %d%%." % int(Game.GAMBIARRA_FLOOR), 14, UIStyle.DIM))
+	if cond_before < Game.GAMBIARRA_FLOOR and r.totalled:
 		vb.add_child(UIStyle.label("O carro voltou no guincho.", 15, UIStyle.BAD))
 	if Game.tier > tier0:
 		vb.add_child(_note("SUBIU DE FAIXA: agora é a faixa %d. O ferro-velho tem peças melhores." % Game.tier))

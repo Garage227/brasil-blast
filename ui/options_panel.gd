@@ -171,7 +171,7 @@ func _build() -> void:
 	vb.add_child(_sub("Tempo nos trampos (chuva deixa a pista lisa e paga adicional)"))
 	_choice_row(vb, "weather", [[true, "Clima variável: sol, nublado, chuva, temporal"], [false, "Sempre céu limpo"]])
 	_section("Câmera e imagem")
-	vb.add_child(_sub("Câmera nos trampos"))
+	vb.add_child(_sub("Câmera padrão nos trampos (%s troca só durante o trampo)" % GameInput.key_name("camera_toggle")))
 	var cam_row := HBoxContainer.new()
 	vb.add_child(cam_row)
 	var cur := 0 if Game.settings.camera == "cockpit" else 1 + int(Game.settings.get("chase_zoom", 0))

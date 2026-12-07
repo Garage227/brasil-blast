@@ -38,7 +38,20 @@ const RED := Color(0.95, 0.2, 0.12)
 const CIVIL := Color(0.35, 0.7, 1.0)     ## civilians: still shootable, but never mistaken for a target
 
 
+const PAUSE_GRACE_MS := 900
+const PAUSE_GRACE_FRAMES := 30
+var _born_ms := 0
+var _born_frame := 0
+
+
+## Keys queued while the run loaded arrive in its first frames; mashing goes on a moment longer.
+func _in_grace() -> bool:
+	return Engine.get_process_frames() - _born_frame < PAUSE_GRACE_FRAMES or Time.get_ticks_msec() - _born_ms < PAUSE_GRACE_MS
+
+
 func _ready() -> void:
+	_born_ms = Time.get_ticks_msec()
+	_born_frame = Engine.get_process_frames()
 	layer = 5
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	font = UIStyle.font("head")
@@ -919,14 +932,15 @@ func _build_pause() -> void:
 	vb.add_theme_constant_override("separation", 14)
 	card.add_child(vb)
 	vb.add_child(UIStyle.title("PAUSA", 34))
-	var def := MissionDef.load_id(Game.current_job) if Game.current_job != "" else null
+	# run.def, not load_id(Game.current_job): a joy ride's id (passeio_*) has no .tres on disk.
+	var def: MissionDef = run.def if run and run.def else null
 	if def:
 		vb.add_child(UIStyle.label(def.title, 18, UIStyle.DIM))
 	_pause_main = VBoxContainer.new()
 	_pause_main.add_theme_constant_override("separation", 10)
 	vb.add_child(_pause_main)
-	for b in [["Continuar", _resume], ["Opções", _pause_options.bind(true)], ["Recomeçar o trampo", _restart],
-			["Abandonar o trampo", _abandon], ["Menu principal", _pause_confirm_menu.bind(true)]]:
+	for b in [["Continuar", _resume], ["Opções", _pause_options.bind(true)], ["Recomeçar o trampo", _pause_confirm_menu.bind(true, "restart")],
+			["Abandonar o trampo", _pause_confirm_menu.bind(true, "abandon")], ["Menu principal", _pause_confirm_menu.bind(true, "menu")]]:
 		var btn := UIStyle.button(b[0], b[1], true, 420.0)
 		btn.custom_minimum_size.y = 38
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -952,10 +966,11 @@ func _build_pause() -> void:
 	_pause_menu.visible = false
 	_pause_menu.add_theme_constant_override("separation", 12)
 	vb.add_child(_pause_menu)
-	_pause_menu.add_child(UIStyle.wrap("Voltar ao menu principal? O trampo em andamento é perdido: nada é pago, e o carro fica como estava antes de sair.", 17, UIStyle.TEXT, 420))
-	var yes := UIStyle.button("Sim, voltar ao menu", _to_main_menu, true, 420.0)
-	yes.custom_minimum_size.y = 38
-	_pause_menu.add_child(yes)
+	_confirm_text = UIStyle.wrap("", 17, UIStyle.TEXT, 420)
+	_pause_menu.add_child(_confirm_text)
+	_confirm_yes = UIStyle.button("Sim", _confirm_go, true, 420.0)
+	_confirm_yes.custom_minimum_size.y = 38
+	_pause_menu.add_child(_confirm_yes)
 	var no := UIStyle.button("Não, continuar aqui", _pause_confirm_menu.bind(false), true, 420.0)
 	no.custom_minimum_size.y = 38
 	_pause_menu.add_child(no)
@@ -964,13 +979,38 @@ func _build_pause() -> void:
 
 
 var _pause_menu: VBoxContainer
+var _confirm_text: Label
+var _confirm_yes: Button
+var _confirm_kind := "menu"
+
+## Every way out of a run asks once (an Esc mashed through the story beats used to land on the
+## pause at t=0, and one more key ended the job: Daniel's PC, 2026-12-06/07, three 0.0-0.3 s runs).
+const CONFIRM := {
+	"menu": ["Voltar ao menu principal? O trampo em andamento é perdido: nada é pago, e o carro fica como estava antes de sair.", "Sim, voltar ao menu"],
+	"restart": ["Recomeçar do início? O carro volta como estava antes de sair.", "Sim, recomeçar"],
+	"abandon": ["Largar o trampo? Conta como trampo perdido, e o dia passa.", "Sim, largar o trampo"],
+}
 
 
-func _pause_confirm_menu(on: bool) -> void:
+func _confirm_go() -> void:
+	match _confirm_kind:
+		"restart":
+			_restart()
+		"abandon":
+			_abandon()
+		_:
+			_to_main_menu()
+
+
+func _pause_confirm_menu(on: bool, kind := "menu") -> void:
+	if on and CONFIRM.has(kind):
+		_confirm_kind = kind
+		_confirm_text.text = CONFIRM[kind][0]
+		_confirm_yes.text = CONFIRM[kind][1]
 	_pause_main.visible = not on
 	_pause_opts.visible = false
 	_pause_menu.visible = on
-	var first: Control = (_pause_menu if on else _pause_main).get_child(1 if on else 0)
+	var first: Control = (_pause_menu if on else _pause_main).get_child(2 if on else 0)   # confirm pages open on "no"
 	first.grab_focus.call_deferred()
 
 
@@ -1052,6 +1092,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pause_options(false)
 			_pause_confirm_menu(false)
 		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("pause") and run and run.state != "done" and _in_grace() and not get_tree().paused:
+		get_viewport().set_input_as_handled()     # a skip key still in flight from the story beats
 		return
 	if event.is_action_pressed("pause") and run and run.state != "done":
 		if get_tree().paused and pause_panel.visible and not _pause_main.visible:

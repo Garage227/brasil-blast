@@ -238,6 +238,8 @@ func _rebuild() -> void:
 	foot.move_child(back, 0)
 	foot.add_child(UIStyle.prompts([["pause", "Menu principal"], ["tab_prev", "Aba anterior"], ["tab_next", "Próxima aba"], ["ui_accept", "Escolher"]], 14))
 	_fit()
+	_fit.call_deferred()                                  # again once the tab's fonts and wraps have sized
+	tabs.tab_changed.connect(func(_i): _fit.call_deferred())   # the garage needs a wider column than the phone
 
 
 ## Keep the content column readable on wide screens; the shed fills the sides.
@@ -674,7 +676,7 @@ func _garage_tab() -> void:
 	rsc.add_child(rv)
 	rv.add_child(UIStyle.label("Na rampa: %s" % Game.car_name(), 22, UIStyle.GOOD))
 	rv.add_child(UIStyle.label("Conserto", 20, UIStyle.AMBER))
-	rv.add_child(UIStyle.wrap("A gambiarra depois de cada trampo deixa tudo em 60%. O resto é Cr$ 8 por ponto.", 13, UIStyle.DIM, 300))
+	rv.add_child(UIStyle.wrap("A gambiarra depois de cada trampo deixa tudo em %d%%. O resto é Cr$ %d por ponto." % [int(Game.GAMBIARRA_FLOOR), Game.REPAIR_PER_POINT], 13, UIStyle.DIM, 300))
 	var all_cost := Game.repair_all_cost()
 	rv.add_child(UIStyle.button("Consertar tudo  (%s)" % Game.money(all_cost), func(): Game.repair_all(), all_cost > 0 and Game.cash > 0))
 	var grid := GridContainer.new()
@@ -702,7 +704,7 @@ func _garage_tab() -> void:
 	uv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	usc.add_child(uv)
 	uv.add_child(UIStyle.label("Peças (T1 de fábrica até T4)", 20, UIStyle.AMBER))
-	uv.add_child(UIStyle.wrap("O ferro-velho vende até uma faixa acima da sua. Peça de sucata do mesmo nível dá 60% de desconto.", 13, UIStyle.DIM, 300))
+	uv.add_child(UIStyle.wrap("O ferro-velho vende até uma faixa acima da sua. Peça de sucata do mesmo nível dá %d%% de desconto." % roundi(Game.SALVAGE_DISCOUNT * 100.0), 13, UIStyle.DIM, 300))
 	var ug := GridContainer.new()
 	ug.columns = 3
 	ug.add_theme_constant_override("h_separation", 12)

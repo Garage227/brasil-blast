@@ -246,7 +246,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if mirror_on else SubViewport.UPDATE_DISABLED
 
 
-## The camera cycle: 0 cockpit, 1 close chase, 2 medium, 3 far. Remembered in settings.
+## The camera cycle: 0 cockpit, 1 close chase, 2 medium, 3 far. C / D-pad up change this run's view
+## only: the default every job starts in is the Options choice (Daniel 2026-12-07; it starts as
+## cockpit). Before, the last cycle overwrote it, so one look at the chase cam made it the default.
 func view_index() -> int:
 	return 0 if mode == Mode.COCKPIT else 1 + chase_zoom
 
@@ -256,8 +258,6 @@ func set_view(i: int) -> void:
 	if i > 0:
 		set_chase_zoom(i - 1)
 	set_mode(Mode.COCKPIT if i == 0 else Mode.CHASE)
-	Game.settings["camera"] = "cockpit" if i == 0 else "chase"
-	Game.settings["chase_zoom"] = chase_zoom
 
 
 func cycle(step: int) -> void:
