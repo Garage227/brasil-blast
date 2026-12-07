@@ -95,6 +95,7 @@ func duck_music(seconds := 2.5, db := -6.0) -> void:
 
 func apply_volumes() -> void:
 	var s: Dictionary = Game.settings
+	_set_bus("Master", float(s.get("master_volume", 1.0)))
 	_set_bus("Music", float(s.get("music_volume", 0.7)))
 	_set_bus("SFX", float(s.get("sfx_volume", 0.9)))
 

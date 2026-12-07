@@ -37,12 +37,15 @@ there (Hub → Opções → Pista de testes). Vehicle handling follows *Vehicle 
 | Radio: next station or tape / next song on tape | N / K | tap Back |
 | Teleport to zone 1–9 | 1 … 9 | |
 | Telemetry overlay | F3 | |
-| Tuning panel (live edit, save a copy) | F4 | |
-| Car state fresh → beaten (60%) → wrecked (30%) | F6 | |
-| Wet track (grip × 0.70) | F7 | |
-| Pixel scale: auto (about 360 lines) → 1 → 2 → 3 → 4 | F8 | |
-| Time of day: noon → dusk → night (lamps, headlights) | F9 | |
-| PS1 dial: vertex snapping on/off | F10 | |
+| Tuning panel (live edit, save a copy), dev builds / Playtest career only | F4 | |
+| Car state fresh → beaten (60%) → wrecked (30%), dev only | F6 | |
+| Wet track (grip × 0.70), dev only | F7 | |
+| Time of day: noon → dusk → night (lamps, headlights), dev only | F9 | |
+
+The picture is locked to the art bibles' look (2026-12-07): native resolution, Kodachrome grade, no
+dither, MSAA 4x + FXAA. The old F5 grade, F8 pixel scale, F10 PS1 dial and F12 Clássico keys are gone;
+Options > Imagem e desempenho has Escala 3D (FSR 1), VSync and a frame cap. "Dev only" keys work in
+the editor and debug builds, or in the Playtest career (`Game.dev_keys()`).
 
 The mouse never steers: it aims. Runs default to first person (cockpit); switch the default in Opções.
 On the test track, Esc returns to the hub.
@@ -299,7 +302,7 @@ xvfb-run -a godot --rendering-driver opengl3 --rendering-method gl_compatibility
 `render/grade.gdshader` (Kodachrome 74, Gibi pulp), plus `tools/art_vignette.tscn`, one block of
 Avenida Atlântica built to the proposed asset direction (64 px hand-painted textures via
 `render/retro_tex.gdshader`). The grade is off by default (`settings.look = 0`); nothing here is
-final art until Daniel picks a direction. **F5** in game cycles the three looks and remembers the choice.
+final art until Daniel picks a direction. (Since 2026-12-07 the game locks Kodachrome, `GameRoot.LOOK`.)
 
 ```
 xvfb-run -a godot --rendering-driver opengl3 --rendering-method gl_compatibility --resolution 1600x900 res://tools/art_samples.tscn -- --out=DIR

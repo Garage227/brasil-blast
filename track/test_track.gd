@@ -94,6 +94,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("reset_car"):
 		teleport_to_zone(current_zone)
+	elif not Game.dev_keys():
+		return
 	elif event.is_action_pressed("wet_toggle"):
 		set_wet(not wet)
 	elif event.is_action_pressed("time_of_day"):

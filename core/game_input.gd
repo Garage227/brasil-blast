@@ -20,9 +20,7 @@ const KEYS := {
 	"look_back": [KEY_B],
 	"look_left": [KEY_1],          ## cockpit glance (feel pass): hold to look out of the side window
 	"look_right": [KEY_3],
-	"pixel_scale_cycle": [KEY_F8],
 	"time_of_day": [KEY_F9],
-	"ps1_dial": [KEY_F10],
 	"pause": [KEY_ESCAPE, KEY_P],
 	"fire_secondary": [KEY_X],
 	"fire_heavy": [KEY_F],

@@ -157,10 +157,22 @@ const SPECIAL_PRICE := 9000
 const SPECIAL_TIER := 3
 var current_job := ""
 var last_result := {}               ## filled by the run, read by the debrief
-var settings := {"radio_source": "trilha", "tape": "fita_do_chico", "weather": true, "camera": "cockpit", "chase_zoom": 0, "cam_orbit": true, "pad_glyphs": "auto", "picture": 3, "dither": 0, "mouse_sensitivity": 0.12, "pixel_scale": 0, "music_volume": 0.7, "sfx_volume": 0.9, "mirror": true,
-	"window_mode": "borderless", "window_size": [1600, 900], "aspect": "wide",
-	"shake": 1.0, "rumble": true, "hitstop": true, "cinema": true, "difficulty": "normal", "assists": "standard",
-	"look": 1}  # picture grade: 0 flat, 1 Kodachrome 74 (Daniel's pick 2026-11-30), 2 Gibi pulp
+## Player settings (user://settings.json). The picture is locked to the art bibles' look (GameRoot):
+## only render_scale (Escala 3D), vsync and fps_cap touch it. Options lists every key a player sets.
+var settings := {"radio_source": "trilha", "tape": "fita_do_chico", "weather": true, "camera": "cockpit", "chase_zoom": 0, "cam_orbit": true, "pad_glyphs": "auto",
+	"render_scale": 1.0, "vsync": true, "fps_cap": 0, "mouse_sensitivity": 0.12, "master_volume": 1.0, "music_volume": 0.7, "sfx_volume": 0.9, "mirror": true,
+	"window_mode": "borderless", "window_size": [1600, 900], "gearbox": "auto",
+	"shake": 1.0, "rumble": true, "hitstop": true, "cinema": true, "difficulty": "normal", "assists": "standard"}
+const SETTINGS_REV := 2
+## Keys from older builds that nothing reads any more (2026-12-07 options lockdown): the pixel
+## look (pixel_scale, picture, picture_last, Clássico), dither, the grade switch and the old aspect.
+const SETTINGS_RETIRED := ["pixel_scale", "picture", "picture_last", "picture_rev", "dither", "look", "aspect"]
+
+
+## Developer hotkeys (F4 tuning, F6 car state, F7 wet road, F9 time of day): editor and debug
+## builds, or the Playtest career. A release build of a normal career ignores them.
+func dev_keys() -> bool:
+	return OS.is_debug_build() or playtest
 
 
 ## Difficulty: how well enemies aim (metres of wander), how hard their hits land on you,
@@ -506,11 +518,16 @@ func load_settings() -> void:
 	var d: Variant = read_json_safe(SETTINGS_PATH)
 	if typeof(d) == TYPE_DICTIONARY:
 		settings.merge(d, true)
-	# 2026-12-06: the art bibles are rendered at native resolution, so that is the default picture
-	# now; move existing saves off the old 720-line default once (the player can still pick any).
-	if int(settings.get("picture_rev", 0)) < 1:
-		settings["picture"] = 3
-		settings["picture_rev"] = 1
+	# 2026-12-07: the picture is locked to native res, Kodachrome, no dither; drop the old keys once.
+	if int(settings.get("settings_rev", 0)) < SETTINGS_REV:
+		for k in SETTINGS_RETIRED:
+			settings.erase(k)
+		# Until the ch1 phase 1 fix, the in-job C cycle overwrote the Options camera, so many saves
+		# say chase without anyone picking it: back to the cockpit default once (D1).
+		if int(settings.get("settings_rev", 0)) < 2:
+			settings["camera"] = "cockpit"
+		settings["settings_rev"] = SETTINGS_REV
+		save_settings()
 
 
 const WINDOW_SIZES := [[1280, 720], [1600, 900], [1920, 1080], [2560, 1080], [2560, 1440], [3440, 1440], [3840, 1600], [3840, 2160], [5120, 1440]]
@@ -523,8 +540,11 @@ signal display_changed
 func apply_display() -> void:
 	display_changed.emit()
 	TranslationServer.set_locale(str(settings.get("language", "pt_BR")))
+	# Frame cap 0 = none. With VSync on the cap still applies below the refresh rate.
+	Engine.max_fps = maxi(0, int(settings.get("fps_cap", 0)))
 	if DisplayServer.get_name() == "headless":
 		return
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if settings.get("vsync", true) else DisplayServer.VSYNC_DISABLED)
 	var root := get_tree().root
 	# Like any modern PC game: the 3D view and the menus always fill the window at its own aspect
 	# (16:9, 21:9, 32:9...); the HUD keeps its corners in the hud_width frame (Options > Interface).

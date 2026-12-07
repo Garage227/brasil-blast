@@ -45,7 +45,7 @@ const OFICINA_SPOTS := [[Vector3(-1.6, 0, -1.25), 30.0, "point"], [Vector3(-0.45
 func _init() -> void:
 	stretch = true
 	stretch_shrink = 1
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	viewport = SubViewport.new()
@@ -55,23 +55,25 @@ func _init() -> void:
 	add_child(viewport)
 	var gm := ShaderMaterial.new()
 	gm.shader = load("res://render/grade.gdshader")
-	gm.set_shader_parameter("look", int(Game.settings.get("look", 0)))
+	gm.set_shader_parameter("look", GameRoot.LOOK)
 	material = gm
 
 
 func _ready() -> void:
 	_match_picture()
 	get_viewport().size_changed.connect(_match_picture)
+	Game.display_changed.connect(_match_picture)
 
 
-## Same internal resolution as gameplay (GameRoot picture setting), counting any shrink above us.
+## Same picture as gameplay: native pixels (see GameRoot.native_fit) at the Escala 3D setting,
+## undoing any shrink above us so cutscenes and the hub backdrop are as sharp as the bibles ask.
 func _match_picture() -> void:
-	var lines: int = GameRoot.PICTURE_LINES[clampi(int(Game.settings.get("picture", 3)), 0, GameRoot.PICTURE_LINES.size() - 1)]
-	# Render in screen pixels, not canvas units (see GameRoot.native_fit), so cutscenes and the
-	# hub backdrop are as sharp as the bibles ask at any window size.
-	var k := GameRoot.native_fit(self)
-	var h := get_tree().root.get_visible_rect().size.y * k
-	var want := 1 if lines <= 0 else maxi(1, roundi(h / float(lines)))
+	GameRoot.native_fit(self)
+	var rs := GameRoot.render_scale()
+	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if rs >= 0.999 else Viewport.SCALING_3D_MODE_FSR
+	viewport.scaling_3d_scale = rs
+	var want := 1
 	var above := 1
 	var n := get_parent()
 	while n:

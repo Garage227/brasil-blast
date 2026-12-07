@@ -154,26 +154,15 @@ func _build() -> void:
 	vb.add_child(UIStyle.label("Monitor: %d×%d. A imagem preenche qualquer formato (16:9, 21:9, 32:9); arraste a borda da janela para qualquer tamanho." % [screen.x, screen.y], 13, UIStyle.DIM))
 	vb.add_child(_sub("Modo da janela"))
 	_choice_row(vb, "window_mode", [["borderless", "Tela cheia sem borda"], ["fullscreen", "Tela cheia exclusiva"], ["windowed", "Janela"]], "borderless")
-	vb.add_child(_sub("Resolução interna do 3D"))
-	_choice_row(vb, "picture", [[3, "Nativa"], [2, "Alta (720 linhas)"], [1, "Média (540)"], [0, "Clássico 360"]])
-	_choice_row(vb, "pixel_scale", [[0, "Pixel auto"], [1, "1×"], [2, "2×"], [3, "3×"], [4, "4× (mais grosso)"]])
-	vb.add_child(UIStyle.label("F11 alterna janela e tela cheia. F8 muda o pixel durante o jogo. F12 alterna o Clássico.", 13, UIStyle.DIM))
-	_section("Jogo")
-	vb.add_child(_sub("Idioma"))
-	_choice_row(vb, "language", [["pt_BR", "Português (BR)"], ["en", "English"], ["es", "Español"]])
-	if not career:
-		# In a career the campaign options above this panel decide (hub Opções, pause).
-		vb.add_child(_sub("Dificuldade do trampo avulso e do passeio (mira e dano dos inimigos, ritmo dos rivais)"))
-		_choice_row(vb, "difficulty", [["easy", "Fácil"], ["normal", "Normal"], ["hard", "Difícil"]])
-	vb.add_child(_sub("Ajudas de direção (contra-esterço, tração na saída de curva)"))
-	_choice_row(vb, "assists", [["easy", "Muitas"], ["standard", "Padrão"], ["pro", "Nenhuma"]])
-	vb.add_child(_sub("Sensação de impacto"))
-	_choice_row(vb, "shake", [[0.0, "Câmera parada"], [0.5, "Tremor leve"], [1.0, "Tremor cheio"]])
-	_choice_row(vb, "hitstop", [[true, "Pausa de impacto"], [false, "Sem pausa de impacto"]])
-	_choice_row(vb, "cinema", [[true, "Câmera lenta nos takedowns"], [false, "Sem câmera lenta"]])
-	vb.add_child(_sub("Tempo nos trampos (chuva deixa a pista lisa e paga adicional)"))
-	_choice_row(vb, "weather", [[true, "Clima variável: sol, nublado, chuva, temporal"], [false, "Sempre céu limpo"]])
-	_section("Câmera e imagem")
+	vb.add_child(UIStyle.label("F11 alterna janela e tela cheia.", 13, UIStyle.DIM))
+	_section("Imagem e desempenho")
+	vb.add_child(_sub("Escala 3D (abaixo de 100%, o mundo é desenhado menor e ampliado com FSR; para PCs mais lentos)"))
+	_choice_row(vb, "render_scale", [[1.0, "100% (nativa)"], [0.85, "85%"], [0.7, "70%"], [0.5, "50%"]], 1.0)
+	vb.add_child(_sub("Sincronia vertical (VSync)"))
+	_choice_row(vb, "vsync", [[true, "Ligada (sem cortes na imagem)"], [false, "Desligada (menos atraso)"]], true)
+	vb.add_child(_sub("Limite de quadros por segundo"))
+	_choice_row(vb, "fps_cap", [[0, "Sem limite"], [30, "30"], [60, "60"], [120, "120"], [144, "144"]], 0)
+	_section("Câmera")
 	vb.add_child(_sub("Câmera padrão nos trampos (%s troca só durante o trampo)" % GameInput.key_name("camera_toggle")))
 	var cam_row := HBoxContainer.new()
 	vb.add_child(cam_row)
@@ -188,9 +177,25 @@ func _build() -> void:
 		if cur == m[0]:
 			UIStyle.mark_chosen(b)
 		cam_row.add_child(b)
-	vb.add_child(_sub("Imagem"))
-	_choice_row(vb, "dither", [[0, "Pontilhado: nenhum"], [1, "Pontilhado: leve"], [2, "Pontilhado: forte"]])
-	_choice_row(vb, "cam_orbit", [[true, "Câmera segue a mira"], [false, "Câmera fixa atrás"]])
+	vb.add_child(_sub("Câmera de trás"))
+	_choice_row(vb, "cam_orbit", [[true, "Segue a mira"], [false, "Fixa atrás do carro"]])
+	_section("Jogo")
+	vb.add_child(_sub("Idioma"))
+	_choice_row(vb, "language", [["pt_BR", "Português (BR)"], ["en", "English"], ["es", "Español"]])
+	if not career:
+		# In a career the campaign options above this panel decide (hub Opções, pause).
+		vb.add_child(_sub("Dificuldade do trampo avulso e do passeio (mira e dano dos inimigos, ritmo dos rivais)"))
+		_choice_row(vb, "difficulty", [["easy", "Fácil"], ["normal", "Normal"], ["hard", "Difícil"]])
+	vb.add_child(_sub("Ajudas de direção (contra-esterço, tração na saída de curva)"))
+	_choice_row(vb, "assists", [["easy", "Muitas"], ["standard", "Padrão"], ["pro", "Nenhuma"]])
+	vb.add_child(_sub("Câmbio (%s alterna durante o trampo; marchas no %s / %s)" % [GameInput.key_name("gearbox_mode"), GameInput.key_name("shift_up"), GameInput.key_name("shift_down")]))
+	_choice_row(vb, "gearbox", [["auto", "Automático"], ["manual", "Manual"]], "auto")
+	vb.add_child(_sub("Sensação de impacto"))
+	_choice_row(vb, "shake", [[0.0, "Câmera parada"], [0.5, "Tremor leve"], [1.0, "Tremor cheio"]])
+	_choice_row(vb, "hitstop", [[true, "Pausa de impacto"], [false, "Sem pausa de impacto"]])
+	_choice_row(vb, "cinema", [[true, "Câmera lenta nos takedowns"], [false, "Sem câmera lenta"]])
+	vb.add_child(_sub("Tempo nos trampos (chuva deixa a pista lisa e paga adicional)"))
+	_choice_row(vb, "weather", [[true, "Clima variável: sol, nublado, chuva, temporal"], [false, "Sempre céu limpo"]])
 	_section("Interface")
 	vb.add_child(_sub("Largura do HUD (em telas ultrawide)"))
 	_choice_row(vb, "hud_width", [["16:9", "16:9 no centro"], ["21:9", "21:9"], ["full", "Tela inteira"]], "16:9")
@@ -201,13 +206,13 @@ func _build() -> void:
 	vb.add_child(_sub("Botões na tela"))
 	_choice_row(vb, "pad_glyphs", [["auto", "Detectar controle"], ["xbox", "Xbox"], ["playstation", "PlayStation"], ["nintendo", "Nintendo"]])
 	_section("Som")
-	for vol in [["music_volume", "Volume da música"], ["sfx_volume", "Volume dos efeitos"]]:
-		vb.add_child(UIStyle.label("%s: %d%%" % [vol[1], int(Game.settings.get(vol[0], 0.8) * 100)], 18, UIStyle.AMBER))
+	for vol in [["master_volume", "Volume geral", 1.0], ["music_volume", "Volume da música", 0.7], ["sfx_volume", "Volume dos efeitos", 0.9]]:
+		vb.add_child(UIStyle.label("%s: %d%%" % [vol[1], roundi(float(Game.settings.get(vol[0], vol[2])) * 100)], 18, UIStyle.AMBER))
 		var vs := HSlider.new()
 		vs.min_value = 0.0
 		vs.max_value = 1.0
 		vs.step = 0.05
-		vs.value = Game.settings.get(vol[0], 0.8)
+		vs.value = Game.settings.get(vol[0], vol[2])
 		vs.custom_minimum_size.x = 300
 		vs.value_changed.connect(func(v): Game.settings[vol[0]] = v; Sfx.apply_volumes())
 		vs.drag_ended.connect(func(_c): Game.save_settings(); _build.call_deferred())
@@ -249,7 +254,7 @@ func _build() -> void:
 			["weapon_swap", "Troca de arma"], ["boost", "Nitro"], ["camera_toggle", "Câmera"], ["mirror_toggle", "Retrovisor"],
 			["look_left", "Olha à esquerda"], ["look_right", "Olha à direita"], ["look_back", "Olha pra trás"], ["pause", "Pausa"]]:
 		ctl.add_child(UIStyle.prompts([it], 14))
-	vb.add_child(UIStyle.label("R desvira o carro · F11 tela cheia · F8 pixel · F12 Clássico", 14, UIStyle.DIM))
+	vb.add_child(UIStyle.label("R desvira o carro · F11 tela cheia · F3 desempenho", 14, UIStyle.DIM))
 
 
 ## Controller: layout preset, every pad action rebindable (press a button), rumble, invert aim.
