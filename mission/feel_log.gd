@@ -29,7 +29,8 @@ const SLIDE_KMH := 80.0
 const COLS := ["date", "job", "type", "tier", "car", "camera", "input", "assists", "difficulty", "success", "time",
 	"first_contact", "kills", "kills_gun", "takedowns", "wreck_gap", "ttk_mean", "trigger_per_kill", "accuracy",
 	"dmg_taken", "cinema_s", "cuts", "cuts_hot", "slowmo_s", "slide_s", "slide_max", "hot_s", "callouts", "crits",
-	"nitro_uses", "near_misses", "cover_s", "trigger_s", "beat_gap", "reason"]
+	"nitro_uses", "near_misses", "cover_s", "trigger_s", "beat_gap", "reason",
+	"fps_avg", "fps_low", "frame_max_ms", "draws_avg", "prims_avg_k", "load_s", "res"]
 const BEAT_S := 8.0           ## wrecks this close together are one fight (a chain), not two
 
 var run: RunController
@@ -129,9 +130,52 @@ func _physics_process(delta: float) -> void:
 	_was_boost = p.boosting
 
 
+## Performance on the player's own machine (Ch1 polish phase 4): frame times and draw load over
+## the live run, and how long the run took to build. Cloud numbers are software GL, so these
+## rows are the only real ones.
+var _frames := 0
+var _frame_sum := 0.0
+var _frame_max := 0.0
+var _slow := PackedFloat32Array()          ## frame times, for the 1% low
+var _draws := 0.0
+var _prims := 0.0
+var _load_s := -1.0
+
+
+func _perf(delta: float) -> void:
+	if get_tree().paused:
+		return
+	delta = delta / maxf(Engine.time_scale, 0.01)     # wall-clock frame time through slow-mo
+	if _load_s < 0.0:
+		_load_s = (Time.get_ticks_msec() - run.born_ms) / 1000.0
+		return                              # the first frame carries the build hitch
+	_frames += 1
+	_frame_sum += delta
+	_frame_max = maxf(_frame_max, delta)
+	if _frames % 4 == 0 and _slow.size() < 20000:
+		_slow.append(delta)
+	_draws += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	_prims += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+
+
+func _perf_row() -> Dictionary:
+	var n := maxi(_frames, 1)
+	var low := 0.0
+	if _slow.size() > 10:
+		var s := _slow.duplicate()
+		s.sort()
+		low = 1.0 / maxf(s[int(s.size() * 0.99)], 0.0001)
+	var ws := DisplayServer.window_get_size()
+	return {"fps_avg": snappedf(n / maxf(_frame_sum, 0.001), 0.1), "fps_low": snappedf(low, 0.1),
+		"frame_max_ms": snappedf(_frame_max * 1000.0, 0.1), "draws_avg": int(_draws / n),
+		"prims_avg_k": int(_prims / n / 1000.0), "load_s": snappedf(_load_s, 0.1),
+		"res": "%dx%d@%.2f" % [ws.x, ws.y, float(Game.settings.get("render_scale", 1.0))]}
+
+
 func _process(delta: float) -> void:
 	if run == null or _done or not (run.state == "live" or run.state == "countdown"):
 		return
+	_perf(delta)
 	var real := delta / maxf(Engine.time_scale, 0.01)
 	if Engine.time_scale < 0.95:
 		slowmo_s += real
@@ -186,6 +230,7 @@ func finish(result: Dictionary) -> Dictionary:
 		"beat_gap": snappedf(beat_gap, 0.1), "reason": str(result.get("reason", "")),   # why it ended (abandon, timeout, wreck...)
 		"wrecks": _wreck_t.map(func(x): return snappedf(x, 0.1)),
 	}
+	row.merge(_perf_row())
 	_append(row)
 	return row
 

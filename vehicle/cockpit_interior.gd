@@ -294,7 +294,7 @@ func _visor(c: Vector3, side: float) -> void:
 	var pts: Array[Vector2] = [Vector2(-w / 2 + k, -d / 2), Vector2(w / 2 - k, -d / 2), Vector2(w / 2, -d / 2 + k),
 		Vector2(w / 2, d / 2 - k), Vector2(w / 2 - k, d / 2), Vector2(-w / 2 + k, d / 2), Vector2(-w / 2, d / 2 - k), Vector2(-w / 2, -d / 2 + k)]
 	_use("vinyl")
-	var body := _pick(HEADLINER.darkened(0.10))
+	var body := _pick(HEADLINER.darkened(0.28))     # in the windscreen's shadow; a bright visor pulled the eye up
 	var y0 := c.y - 0.008
 	var y1 := c.y + 0.008
 	for i in pts.size():

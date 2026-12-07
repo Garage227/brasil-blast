@@ -998,7 +998,7 @@ func mk_price(id: String) -> int:
 	var step := Arsenal.mk_step(id, weapon_level(id) + 1)
 	if step.is_empty():
 		return 0
-	var p := int(step[1])
+	var p := int(round(int(step[1]) * econ.weapon_price_mult / 50.0)) * 50
 	if int(weapon_salvage.get(id, 0)) > 0:
 		p = int(p * (1.0 - SALVAGE_DISCOUNT))
 	return p

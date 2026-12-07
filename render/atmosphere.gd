@@ -23,8 +23,9 @@ const PRESETS := {
 	"night": {
 		"sky_top": Color(0.02, 0.03, 0.07), "sky_horizon": Color(0.22, 0.12, 0.07),
 		"ground": Color(0.03, 0.02, 0.02),
-		"sun_rot": Vector3(-40, 120, 0), "sun_color": Color(0.55, 0.62, 0.85), "sun_energy": 0.16,
-		"ambient": 0.17, "fog_color": Color(0.30, 0.17, 0.08), "fog_density": 0.0035, "fog_sky": 0.15,
+		"sun_rot": Vector3(-40, 120, 0), "sun_color": Color(0.55, 0.62, 0.85), "sun_energy": 0.30,
+		# ambient 0.17 -> 0.34, moon 0.16 -> 0.30: the night escort read as black outside the lamp pools.
+		"ambient": 0.34, "fog_color": Color(0.30, 0.17, 0.08), "fog_density": 0.0035, "fog_sky": 0.15,
 		"cloud_lit": Color(0.20, 0.14, 0.12), "cloud_shade": Color(0.05, 0.05, 0.08), "cover": 0.5, "stars": 0.8,
 		"night": true,
 	},

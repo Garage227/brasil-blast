@@ -45,7 +45,7 @@ static func fill(uv: VBoxContainer) -> void:
 	# Stripped guns of kinds you already own.
 	if not Game.weapon_salvage.is_empty():
 		uv.add_child(UIStyle.label("Armas de destroço no pátio", 15, UIStyle.ORANGE))
-		uv.add_child(UIStyle.wrap("Arma igual à sua tirada de um destroço: 60% de desconto no próximo Mk, ou venda.", 12, UIStyle.DIM, 300))
+		uv.add_child(UIStyle.wrap("Arma igual à sua tirada de um destroço: %d%% de desconto no próximo Mk, ou venda." % roundi(Game.SALVAGE_DISCOUNT * 100.0), 12, UIStyle.DIM, 300))
 		for id in Game.weapon_salvage:
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 10)

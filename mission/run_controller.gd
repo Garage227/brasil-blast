@@ -44,6 +44,7 @@ const ENEMY := {
 
 var def: MissionDef
 var district: District
+var born_ms := Time.get_ticks_msec()     ## when this run started building (FeelLog load_s)
 var zone: Zone = null                ## mission zone (def.layout): `district` is this zone
 var zone_job: ZoneJob = null         ## runs the zone job's objectives
 var _stop_path: District = null      ## end-of-job stop: a straight path ahead in a zone
@@ -308,6 +309,12 @@ func _music_cue() -> String:
 		return "music_chefe"
 	if def.type == "pega":
 		return "music_pega"
+	# Per job type (Ch1 polish phase 5): tailing someone is the slow, low night cue whatever the
+	# hour; a landmark set piece (Mauá, the Arcos) gets the big one. Heat still mixes calm/full.
+	if def.type == "rabo":
+		return "music_noturno"
+	if def.landmark != "":
+		return "music_chefe"
 	if _tod() == "night":
 		return "music_noturno"
 	return "music_perseguicao"
