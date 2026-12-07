@@ -242,8 +242,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("mirror_toggle"):
 		mirror_on = not mirror_on
 		Game.settings.mirror = mirror_on
-		for vp in [mirror_vp, side_vps.left, side_vps.right]:
-			vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if mirror_on else SubViewport.UPDATE_DISABLED
+		if not mirror_on:
+			for vp in [mirror_vp, side_vps.left, side_vps.right]:
+				vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
 ## The camera cycle: 0 cockpit, 1 close chase, 2 medium, 3 far. C / D-pad up change this run's view
@@ -543,7 +544,26 @@ func _cabin_bed(delta: float) -> void:
 	_cabin.volume_db = move_toward(_cabin.volume_db, want, delta * 60.0)
 
 
+## Mirrors cost a full scene pass each (Lapa at night: the biggest draw load in chapter 1). They
+## take turns: the centre mirror one frame, both side mirrors the next, so each refreshes at half
+## the frame rate (60 Hz at 120 fps) and a frame draws one or two mirrors, never three.
+const MIRROR_FAR := 320.0
+var _mirror_tick := 0
+
+
+func _stagger_mirrors() -> void:
+	if not mirror_on or mirror_vp == null or side_vps.is_empty():
+		return
+	_mirror_tick += 1
+	if _mirror_tick % 2 == 0:
+		mirror_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	else:
+		side_vps.left.render_target_update_mode = SubViewport.UPDATE_ONCE
+		side_vps.right.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
 func _process(delta: float) -> void:
+	_stagger_mirrors()
 	_cabin_bed(delta)
 	if vehicle == null:
 		return
@@ -622,13 +642,14 @@ func _mirror_view(n: String, size: Vector2i, fov: float, near: float, mask: int)
 	vp.name = n
 	vp.size = size
 	vp.msaa_3d = Viewport.MSAA_DISABLED
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if mirror_on else SubViewport.UPDATE_DISABLED
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED      # _stagger_mirrors() drives it
+	vp.positional_shadow_atlas_size = 0                              # no lamp shadows in a mirror
 	vp.audio_listener_enable_3d = false
 	add_child(vp)
 	var cam := Camera3D.new()
 	cam.fov = fov
 	cam.near = near
-	cam.far = 700.0
+	cam.far = MIRROR_FAR
 	cam.cull_mask = mask
 	vp.add_child(cam)
 	cam.current = true
