@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "aterro_pega_marcao"
+title = "Pega com o Marcão Turbo"
+type = "pega"
+tier = 3
+requires = PackedStringArray("aterro_noturno")
+district = "copacabana"
+time_of_day = "night"
+phone_text = "Marcão Turbo falando. O Tião e a Sônia já eram, né? Meu Furacão V8 é outra conversa. Avenida Atlântica de ponta a ponta, de madrugada, sem tiro. O documento do perdedor fica no capô do vencedor."
+brief = "Corrida sem armas contra o Marcão pela orla de Copacabana, à noite. O Furacão V8 é o mais forte no reto: vença nas curvas e no vácuo. Vencer leva o carro dele e abre a faixa 4."
+pay = 8000
+reputation = 35
+weapons_allowed = false
+enemies = Array[Dictionary]([{
+"colour": Color(0.42, 0.12, 0.55, 1),
+"kind": "rival",
+"lane": 1.75,
+"model": "rival",
+"offset": 40.0,
+"role": "rival"
+}])
+rival_name = "Marcão"
+pink_slip = "furacao_v8"
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Escuta esse ronco e já pode chorar.",
+"who": "Marcão"
+}, {
+"event": "go",
+"text": "Fogo!",
+"who": "Marcão"
+}, {
+"event": "half",
+"text": "Isso é motor, moleque!",
+"who": "Marcão"
+}, {
+"event": "win",
+"text": "Leva. Mas eu volto com outro.",
+"who": "Marcão"
+}, {
+"event": "lose",
+"text": "Vai treinar no estacionamento.",
+"who": "Marcão"
+}])
+chapter = "Capítulo 3 — O Porto"
+intro_scene = Array[Dictionary]([{
+"text": "O Tião e a Sônia já eram, né? Que bonitinho. O Furacão V8 é outra conversa.",
+"who": "Marcão Turbo"
+}, {
+"text": "Avenida Atlântica de ponta a ponta, sem tiro. Se tu ganhar, eu te conto onde o Major guarda o teu irmãozinho.",
+"who": "Marcão Turbo"
+}, {
+"text": "Retas longas, motor grande. Ele vai sumir na tua frente. Ganha dele nas curvas e na saída delas.",
+"who": "Seu Dito"
+}])
+outro_scene = Array[Dictionary]([{
+"text": "Tá, tá. Palavra é palavra. O Chico tá na garagem do prédio do Major, no Posto Seis.",
+"who": "Marcão Turbo"
+}, {
+"text": "Mas presta atenção: o Major mandou a cidade inteira atrás de ti. Viatura, rádio-patrulha, barreira. Tudo.",
+"who": "Marcão Turbo"
+}])

@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_17x0o"]
+
+[resource]
+script = ExtResource("1_17x0o")
+id = "aterro_fuga"
+title = "Fuga pelo Aterro"
+type = "getaway"
+tier = 2
+requires = PackedStringArray()
+phone_text = "Dona Zezé. A coisa esquentou: três viaturas já sabem da encomenda. Atravessa o Aterro no fim da tarde e entra no túnel limpo. Pago cinco e meio."
+brief = "Atravesse o Aterro ao entardecer com três viaturas na cola. Zere o calor (120 m longe por 6 s, a cada nível) antes do túnel."
+pay = 5500
+reputation = 15
+start_offset = 70.0
+start_heat = 3
+enemies = Array[Dictionary]([{
+"kind": "police",
+"lane": -5.25,
+"offset": 18.0,
+"role": "police"
+}, {
+"kind": "police",
+"lane": 5.25,
+"offset": 18.0,
+"role": "police"
+}, {
+"kind": "police",
+"lane": -1.75,
+"offset": 4.0,
+"role": "police"
+}])
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Todas as viaturas: Ventania laranja no Aterro, sentido túnel!",
+"who": "Rádio PX"
+}, {
+"event": "backup",
+"text": "Reforço chegando pelo Flamengo.",
+"who": "Rádio PX"
+}, {
+"event": "heat_down",
+"text": "Perdemos ele de vista na curva...",
+"who": "Rádio PX"
+}, {
+"event": "half",
+"text": "Já tô vendo o túnel. Não me traz rabo.",
+"who": "Dona Zezé"
+}, {
+"event": "win",
+"text": "Limpinho. Tu tá ficando famoso, menino.",
+"who": "Dona Zezé"
+}, {
+"event": "lose",
+"text": "Perdi a encomenda e a paciência.",
+"who": "Dona Zezé"
+}])

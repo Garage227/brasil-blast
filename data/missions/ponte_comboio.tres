@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_u6bmc"]
+
+[resource]
+script = ExtResource("1_u6bmc")
+id = "ponte_comboio"
+title = "Comboio na ponte"
+tier = 4
+requires = PackedStringArray()
+district = "ponte"
+time_of_day = "noon"
+phone_text = "Sônia Faísca: \"O Major manda o arsenal dele pra Niterói pela ponte nova. Dois blindados e uma perua, escolta pesada. Lá em cima não tem saída nem pra eles nem pra ti.\""
+brief = "Destrua os dois furgões blindados e a perua antes do pedágio de Niterói. A ponte sobe sessenta metros acima da baía, sem acostamento e com vento. O blindado do Major abre fogo de canhão quando você emparelha."
+pay = 11000
+reputation = 18
+enemies = Array[Dictionary]([{
+"kind": "van",
+"lane": -1.75,
+"offset": 220.0,
+"role": "target"
+}, {
+"kind": "wagon",
+"lane": 1.75,
+"offset": 260.0,
+"role": "target"
+}, {
+"kind": "van",
+"lane": -5.25,
+"offset": 300.0,
+"role": "target"
+}, {
+"kind": "sedan",
+"lane": 5.25,
+"offset": 190.0,
+"role": "escort"
+}, {
+"kind": "blindado",
+"lane": 1.75,
+"offset": 340.0,
+"role": "escort"
+}, {
+"kind": "pickup",
+"lane": 5.25,
+"offset": 280.0,
+"role": "escort"
+}])
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Passaram o pedágio. Na ponte não tem pra onde correr.",
+"who": "Sônia Faísca"
+}, {
+"event": "target_down",
+"text": "Um a menos! Cuidado com o canhão.",
+"who": "Sônia Faísca"
+}, {
+"event": "half",
+"text": "Tá no vão central. Lá embaixo é só água.",
+"who": "Sônia Faísca"
+}, {
+"event": "win",
+"text": "Nenhum chegou em Niterói. O arsenal dele tá no fundo da baía.",
+"who": "Sônia Faísca"
+}, {
+"event": "lose",
+"text": "Chegaram em Niterói. O Major agora tem arma pra uma guerra.",
+"who": "Sônia Faísca"
+}])

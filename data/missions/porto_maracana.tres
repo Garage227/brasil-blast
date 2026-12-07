@@ -1,0 +1,56 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_lhvl3"]
+
+[resource]
+script = ExtResource("1_lhvl3")
+id = "porto_maracana"
+title = "Noite de clássico"
+type = "getaway"
+tier = 3
+requires = PackedStringArray()
+district = "porto"
+time_of_day = "night"
+phone_text = "Ademar: \"Final de campeonato hoje, estádio lotado. Tem um envelope da bilheteria que o Major quer de volta. Tu leva pelo lado do estádio enquanto a polícia tá olhando o jogo. Ou devia estar.\""
+brief = "Atravesse a avenida ao lado do estádio lotado, com o envelope, até o galpão sem polícia atrás. A rádio-patrulha já sabe de você. Os refletores e a torcida ficam do lado esquerdo."
+pay = 7000
+reputation = 14
+start_offset = 70.0
+start_heat = 2
+enemies = Array[Dictionary]([{
+"kind": "police",
+"lane": -5.25,
+"offset": 18.0,
+"role": "police"
+}, {
+"kind": "police",
+"lane": 5.25,
+"offset": 18.0,
+"role": "police"
+}])
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "A torcida tá cantando. Ninguém vai ouvir teu motor. Vai!",
+"who": "Ademar"
+}, {
+"event": "backup",
+"text": "Viaturas do estádio, fastback suspeito na avenida!",
+"who": "Rádio PX"
+}, {
+"event": "heat_down",
+"text": "Sumiu do rádio. Segue.",
+"who": "Ademar"
+}, {
+"event": "half",
+"text": "Gol! Ouviu? É o estádio. Metade do caminho.",
+"who": "Ademar"
+}, {
+"event": "win",
+"text": "Galpão fechado. Envelope seguro. E o jogo acabou empatado.",
+"who": "Ademar"
+}, {
+"event": "lose",
+"text": "Fastback contido perto do estádio.",
+"who": "Rádio PX"
+}])
+landmark = "maracana"

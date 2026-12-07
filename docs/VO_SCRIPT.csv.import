@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://52oemijcdx67"
+
+[deps]
+
+files=["res://docs/VO_SCRIPT.beat.translation", "res://docs/VO_SCRIPT.tipo.translation", "res://docs/VO_SCRIPT.gatilho.translation", "res://docs/VO_SCRIPT.falante.translation", "res://docs/VO_SCRIPT.intenção.translation", "res://docs/VO_SCRIPT.texto.translation"]
+
+source_file="res://docs/VO_SCRIPT.csv"
+dest_files=["res://docs/VO_SCRIPT.beat.translation", "res://docs/VO_SCRIPT.tipo.translation", "res://docs/VO_SCRIPT.gatilho.translation", "res://docs/VO_SCRIPT.falante.translation", "res://docs/VO_SCRIPT.intenção.translation", "res://docs/VO_SCRIPT.texto.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

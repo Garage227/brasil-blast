@@ -1,0 +1,27 @@
+{
+  "_doc": "Music cues for the roteiro: [music: id] in a scene, a song after a DJ beat. Our own score cues use file res://audio/<name>.ogg. real=true marks a commercial song: a SLOT for Daniel's dev build only. Drop the file as story_songs/<id>.ogg or .mp3 in the game's user folder (%APPDATA%\\Godot\\app_userdata\\Brasil Blast\\story_songs\\) so no export ever ships it; until then the fallback score cue plays. Every real slot is listed in docs/COMPLIANCE.md.",
+  "cues": {
+    "oficina": {"title": "Oficina", "artist": "trilha Brasil Blast", "file": "res://audio/music_oficina.ogg"},
+    "menu": {"title": "Tema", "artist": "trilha Brasil Blast", "file": "res://audio/music_menu.ogg"},
+    "noturno": {"title": "Noturno", "artist": "trilha Brasil Blast", "file": "res://audio/music_noturno_calm.ogg"},
+    "pega": {"title": "Pega", "artist": "trilha Brasil Blast", "file": "res://audio/music_pega.ogg"},
+    "chefe": {"title": "Chefe", "artist": "trilha Brasil Blast", "file": "res://audio/music_chefe_calm.ogg"},
+    "perseguicao": {"title": "Perseguição", "artist": "trilha Brasil Blast", "file": "res://audio/music_perseguicao_calm.ogg"},
+    "maria_fumaca": {"title": "Maria Fumaça", "artist": "Banda Black Rio", "year": 1977, "real": true, "fallback": "music_pega", "use": "title, pegas, final win"},
+    "curvas_santos": {"title": "As Curvas da Estrada de Santos", "artist": "Roberto Carlos", "year": 1969, "real": true, "fallback": "music_noturno_calm", "use": "Chico's tape: cold open and his death"},
+    "preciso_me_encontrar": {"title": "Preciso Me Encontrar", "artist": "Cartola", "year": 1976, "real": true, "fallback": "music_oficina", "use": "Juca after Chico is taken"},
+    "br3": {"title": "BR-3", "artist": "Tony Tornado", "year": 1970, "real": true, "fallback": "music_menu", "use": "Juca's name on air, the final line"},
+    "nem_vem": {"title": "Nem Vem Que Não Tem", "artist": "Wilson Simonal", "year": 1967, "real": true, "fallback": "music_oficina", "use": "Seu Dito"},
+    "som_sangue_raca": {"title": "Som, Sangue e Raça", "artist": "Dom Salvador e Abolição", "year": 1971, "real": true, "fallback": "music_perseguicao", "use": "first job, getaways"},
+    "imunizacao": {"title": "Imunização Racional (Que Beleza)", "artist": "Tim Maia", "year": 1975, "real": true, "fallback": "music_noturno", "use": "Aterro at night"},
+    "alquimistas": {"title": "Os Alquimistas Estão Chegando", "artist": "Jorge Ben", "year": 1974, "real": true, "fallback": "music_pega_calm", "use": "rival entrances"},
+    "foi_um_rio": {"title": "Foi Um Rio Que Passou em Minha Vida", "artist": "Paulinho da Viola", "year": 1970, "real": true, "fallback": "music_oficina", "use": "landmarks, the subúrbio rallies"},
+    "velha_roupa": {"title": "Velha Roupa Colorida", "artist": "Elis Regina", "year": 1976, "real": true, "fallback": "music_noturno_calm", "use": "Dona Zezé"},
+    "mandamentos_black": {"title": "Mandamentos Black", "artist": "Gerson King Combo", "year": 1977, "real": true, "fallback": "music_perseguicao", "use": "the baile scene"},
+    "colecao": {"title": "Coleção", "artist": "Cassiano", "year": 1976, "real": true, "fallback": "music_noturno_calm", "use": "Sônia"},
+    "gostava_tanto": {"title": "Gostava Tanto de Você", "artist": "Tim Maia", "year": 1973, "real": true, "fallback": "music_oficina", "use": "the rescue, the brothers together"},
+    "canto_ossanha": {"title": "Canto de Ossanha", "artist": "Baden Powell e Vinícius de Moraes", "year": 1966, "real": true, "fallback": "music_chefe_calm", "use": "the Major"},
+    "fe_cega": {"title": "Fé Cega, Faca Amolada", "artist": "Milton Nascimento e Beto Guedes", "year": 1975, "real": true, "fallback": "music_chefe", "use": "the bridge and O Gavião"},
+    "aquele_abraco": {"title": "Aquele Abraço", "artist": "Gilberto Gil", "year": 1969, "real": true, "fallback": "music_menu", "use": "credits"}
+  }
+}

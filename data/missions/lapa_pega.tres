@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_fhpod"]
+
+[resource]
+script = ExtResource("1_fhpod")
+id = "lapa_pega"
+title = "Pega com a Sônia Faísca"
+type = "pega"
+tier = 2
+requires = PackedStringArray("santa_escolta")
+district = "lapa"
+phone_text = "Aqui é a Sônia Faísca. O Tião chorou no bar a noite inteira por tua causa. Meu besouro envenenado contra o que tu tiver, pela Lapa, sem tiro. Quem perder entrega o documento."
+brief = "Corrida sem armas contra a Sônia pela Lapa. O besouro dela é leve e cola nas curvas. Vencer leva o carro dela e abre a faixa 3."
+pay = 4500
+reputation = 30
+weapons_allowed = false
+enemies = Array[Dictionary]([{
+"colour": Color(0.35, 0.72, 0.2, 1),
+"kind": "rival",
+"lane": 1.75,
+"model": "besouro",
+"offset": 40.0,
+"role": "rival"
+}])
+rival_name = "Sônia"
+pink_slip = "besouro_turbo"
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Olha o tamanho do meu carro e o tamanho do teu ego.",
+"who": "Sônia"
+}, {
+"event": "go",
+"text": "Agora!",
+"who": "Sônia"
+}, {
+"event": "half",
+"text": "Nas curvas da Lapa ninguém me pega.",
+"who": "Sônia"
+}, {
+"event": "win",
+"text": "Tá, tá. Cuida bem dele, que ele é bravo.",
+"who": "Sônia"
+}, {
+"event": "lose",
+"text": "Volta pro Aterro, que lá é reta.",
+"who": "Sônia"
+}])
+chapter = "Capítulo 2 — Lapa e Santa Teresa"
+intro_scene = Array[Dictionary]([{
+"text": "O irmão do Chico. Ele me devia uma revanche. Tu paga por ele.",
+"who": "Sônia Faísca"
+}, {
+"text": "Pela Lapa, sem tiro. Meu besouro é leve e cola no chão nas curvas. Nas retas tu me passa. Se conseguir chegar nelas.",
+"who": "Sônia Faísca"
+}])
+outro_scene = Array[Dictionary]([{
+"text": "Bem pilotado. O besouro é teu, cuida dele.",
+"who": "Sônia Faísca"
+}, {
+"text": "O Chico tá vivo. Eu vi quando tiraram ele da viatura no cais. Ele tá preso num galpão do Porto, onde o Major guarda os blindados.",
+"who": "Sônia Faísca"
+}, {
+"text": "E o caderno ele deixou comigo. Tá aqui. Agora o Major vai atrás de nós dois.",
+"who": "Sônia Faísca"
+}])

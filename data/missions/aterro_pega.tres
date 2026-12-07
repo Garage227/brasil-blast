@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_nr3ij"]
+
+[resource]
+script = ExtResource("1_nr3ij")
+id = "aterro_pega"
+title = "Pega com o Tião Cromado"
+type = "pega"
+requires = PackedStringArray("lapa_comprador")
+phone_text = "Fala, laranjinha. Aqui é o Tião Cromado. Ouvi dizer que teu Ventania anda. Pega no Aterro, do Monumento até o túnel, sem tiro. Quem perder entrega o documento do carro."
+brief = "Corrida sem armas contra o Tião até o túnel. Quem chegar primeiro leva o carro do outro. Vencer abre a próxima faixa."
+pay = 2500
+reputation = 20
+weapons_allowed = false
+enemies = Array[Dictionary]([{
+"kind": "rival",
+"lane": 1.75,
+"offset": 40.0,
+"role": "rival"
+}])
+rival_name = "Tião"
+pink_slip = "cometa_gt"
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Três, dois, um... e não chora depois.",
+"who": "Tião"
+}, {
+"event": "go",
+"text": "Vai!",
+"who": "Tião"
+}, {
+"event": "half",
+"text": "Tá me vendo pelo retrovisor?",
+"who": "Tião"
+}, {
+"event": "win",
+"text": "Tá bom, tá bom. A chave é tua.",
+"who": "Tião"
+}, {
+"event": "lose",
+"text": "Volta quando tiver motor.",
+"who": "Tião"
+}])
+chapter = "Capítulo 1 — O Ventania"
+intro_scene = Array[Dictionary]([{
+"text": "Então o irmão do Chico quer conversa? Aqui conversa se faz no asfalto, laranjinha.",
+"who": "Tião Cromado"
+}, {
+"text": "Do Monumento até o túnel, sem tiro. Se tu ganhar, leva o Cometa e o que eu sei. Se perder, o Ventania é meu.",
+"who": "Tião Cromado"
+}, {
+"text": "Pega não é guerra: arma travada. É curva, freio e coragem. E o Cometa dele tem mais motor que o teu.",
+"who": "Seu Dito"
+}])
+outro_scene = Array[Dictionary]([{
+"text": "Tá bom, tá bom. O carro é teu. Mas escuta: o Chico não fugiu.",
+"who": "Tião Cromado"
+}, {
+"text": "Naquela noite ele correu com um carro preto do Major. Ganhou. E aí uma viatura sem placa fechou ele na saída do túnel.",
+"who": "Tião Cromado"
+}, {
+"text": "Quem sabe o resto é a Dona Zezé, lá em Santa Teresa. O Chico carregava umas coisas pra ela.",
+"who": "Tião Cromado"
+}])

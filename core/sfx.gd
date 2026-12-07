@@ -1,0 +1,276 @@
+extends Node
+## Autoload "Sfx": every sound in the game. Most is synthesised by tools/make_audio*.py; recorded
+## sounds (explosions, metal, ambience, radio) are cut from the Sonniss bundle by tools/import_dev_audio.py.
+## A sound with numbered takes (explosion, explosion_2, ...) plays a random take each time.
+## Buses: Music and SFX under Master (volumes in Opções). One-shots come from a small pool of
+## 3D players (positional) and 2D players (UI, radio). Music crossfades between tracks.
+
+const DIR := "res://audio/"
+const LOOPS := ["sixrec_on_1000", "sixrec_on_2200", "sixrec_on_3800", "sixrec_on_5600", "sixrec_off_900", "sixrec_off_2500", "sixrec_off_4800", "v8rec_on_1000", "v8rec_on_2200", "v8rec_on_3800", "v8rec_on_5600", "v8rec_off_900", "v8rec_off_2500", "v8rec_off_4800", "engine_on", "engine_off", "v8_on", "v8_off", "flat4_on", "flat4_off", "diesel_on", "diesel_off", "four_on", "four_off", "tyre_squeal", "wind", "siren", "music_oficina", "music_perseguicao", "city_day", "traffic_bed", "skid_gravel", "cabin_road", "crowd", "fireworks_far", "rain_ext", "rain_window", "storm_bed", "radio_static", "sea_bed", "samba_bar", "fire_crackle"]
+
+var _streams := {}
+var _pool3d: Array[AudioStreamPlayer3D] = []
+var _pool2d: Array[AudioStreamPlayer] = []
+var _music_a: AudioStreamPlayer
+var _music_b: AudioStreamPlayer
+var _music_now := ""
+## Intensity layers (feel pass Phase 3): a run cue that has a music_<cue>_calm.ogg plays both
+## in sync; set_music_heat() crossfades them (equal power) so the band swells when a fight starts.
+var _calm: AudioStreamPlayer
+var _layered := false
+var _layer_vol := -6.0
+var _layer_fade := 0.0
+var _heat := 0.0
+var _heat_target := 0.0
+var _last_play := {}
+var _takes := {}                     ## name -> [name, name_2, ...] that exist
+var _amb: Array[AudioStreamPlayer] = []
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for bus in ["Music", "SFX", "Score"]:
+		if AudioServer.get_bus_index(bus) < 0:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, bus)
+			AudioServer.set_bus_send(i, "Music" if bus == "Score" else "Master")
+	_mix_chain()
+	for i in 32:
+		var p := AudioStreamPlayer3D.new()
+		p.bus = "SFX"
+		p.unit_size = 12.0
+		p.max_distance = 400.0
+		add_child(p)
+		_pool3d.append(p)
+	for i in 6:
+		var p := AudioStreamPlayer.new()
+		p.bus = "SFX"
+		add_child(p)
+		_pool2d.append(p)
+	_music_a = AudioStreamPlayer.new()
+	_music_b = AudioStreamPlayer.new()
+	for m in [_music_a, _music_b]:
+		m.bus = "Score"           # the score; the car radio plays on "Radio" (core/car_radio.gd)
+		add_child(m)
+	apply_volumes()
+
+
+## The late-90s card's mix: a short street slap on effects, a gentle glue compressor and a
+## limiter on the master so guns, engines and the band sit together loud without clipping.
+func _mix_chain() -> void:
+	var sfx := AudioServer.get_bus_index("SFX")
+	if AudioServer.get_bus_effect_count(sfx) == 0:
+		var rv := AudioEffectReverb.new()
+		rv.room_size = 0.3
+		rv.damping = 0.6
+		rv.spread = 0.8
+		rv.wet = 0.09
+		rv.dry = 1.0
+		rv.predelay_msec = 18.0
+		AudioServer.add_bus_effect(sfx, rv)
+	var master := AudioServer.get_bus_index("Master")
+	if AudioServer.get_bus_effect_count(master) == 0:
+		var c := AudioEffectCompressor.new()
+		c.threshold = -14.0
+		c.ratio = 3.0
+		c.attack_us = 8000.0
+		c.release_ms = 180.0
+		c.gain = 2.0
+		AudioServer.add_bus_effect(master, c)
+		var lim := AudioEffectHardLimiter.new()
+		lim.ceiling_db = -0.8
+		AudioServer.add_bus_effect(master, lim)
+
+
+## Radio chatter on screen: the band steps back for a moment, under a squelch.
+func duck_music(seconds := 2.5, db := -6.0) -> void:
+	var bus := AudioServer.get_bus_index("Music")
+	var base := linear_to_db(maxf(float(Game.settings.get("music_volume", 0.7)), 0.0001))
+	var tw := create_tween()
+	tw.tween_method(func(v): AudioServer.set_bus_volume_db(bus, v), base, base + db, 0.15)
+	tw.tween_interval(seconds)
+	tw.tween_method(func(v): AudioServer.set_bus_volume_db(bus, v), base + db, base, 0.6)
+
+
+func apply_volumes() -> void:
+	var s: Dictionary = Game.settings
+	_set_bus("Music", float(s.get("music_volume", 0.7)))
+	_set_bus("SFX", float(s.get("sfx_volume", 0.9)))
+
+
+func _set_bus(bus: String, v: float) -> void:
+	var i := AudioServer.get_bus_index(bus)
+	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001)))
+	AudioServer.set_bus_mute(i, v <= 0.001)
+
+
+func stream(name: String) -> AudioStream:
+	if not _streams.has(name):
+		# The score is 44.1 kHz stereo Ogg (tools/make_music.py); everything else is wav.
+		if ResourceLoader.exists(DIR + name + ".ogg"):
+			var o := load(DIR + name + ".ogg") as AudioStreamOggVorbis
+			if o and (name in LOOPS or name.begins_with("music_")):
+				o.loop = true
+			_streams[name] = o
+			return o
+		var s := load(DIR + name + ".wav") as AudioStreamWAV
+		if s and name in LOOPS:
+			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			s.loop_begin = 0
+			s.loop_end = int(s.get_length() * s.mix_rate)
+		_streams[name] = s
+	return _streams[name]
+
+
+func _take(name: String) -> String:
+	if not _takes.has(name):
+		var t: Array[String] = [name]
+		for i in range(2, 6):
+			if ResourceLoader.exists(DIR + name + "_%d.wav" % i):
+				t.append(name + "_%d" % i)
+		_takes[name] = t
+	var list: Array = _takes[name]
+	return list[randi() % list.size()]
+
+
+## Street ambience under a run: a flat stereo bed (city, traffic). Empty list stops it.
+func ambience(names: Array, volumes_db: Array = []) -> void:
+	for a in _amb:
+		var tw := create_tween()
+		tw.tween_property(a, "volume_db", -60.0, 1.0)
+		tw.tween_callback(a.queue_free)
+	_amb.clear()
+	for i in names.size():
+		var a := AudioStreamPlayer.new()
+		a.bus = "SFX"
+		a.stream = stream(names[i])
+		a.volume_db = -50.0
+		add_child(a)
+		a.play(randf() * maxf(a.stream.get_length() - 1.0, 0.0))
+		var tw2 := create_tween()
+		tw2.tween_property(a, "volume_db", float(volumes_db[i]) if i < volumes_db.size() else -12.0, 2.0)
+		_amb.append(a)
+
+
+func _free_player(pool: Array) -> Node:
+	for p in pool:
+		if not p.playing:
+			return p
+	return pool[0]
+
+
+## Positional one-shot. min_gap stops machine-gun sounds from stacking into noise.
+func at(name: String, pos: Vector3, volume_db := 0.0, pitch_jitter := 0.06, min_gap := 0.0, pitch := 1.0) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if min_gap > 0.0 and now - float(_last_play.get(name, -10.0)) < min_gap:
+		return
+	_last_play[name] = now
+	var p: AudioStreamPlayer3D = _free_player(_pool3d)
+	p.stream = stream(_take(name))
+	p.volume_db = volume_db
+	p.pitch_scale = pitch * (1.0 + randf_range(-pitch_jitter, pitch_jitter))
+	p.global_position = pos
+	p.play()
+
+
+## Flat (UI, radio, pickups).
+func ui(name: String, volume_db := 0.0) -> void:
+	var p: AudioStreamPlayer = _free_player(_pool2d)
+	p.stream = stream(name)
+	p.volume_db = volume_db
+	p.pitch_scale = 1.0
+	p.play()
+
+
+func music(name: String, volume_db := -6.0) -> void:
+	if name == _music_now:
+		return
+	_music_now = name
+	var old := _music_a
+	_music_a = _music_b
+	_music_b = old
+	if old.playing:
+		var tw := create_tween()
+		tw.tween_property(old, "volume_db", -60.0, 1.2)
+		tw.tween_callback(old.stop)
+	if _calm:
+		var c := _calm
+		_calm = null
+		var tw3 := create_tween()
+		tw3.tween_property(c, "volume_db", -60.0, 1.2)
+		tw3.tween_callback(c.queue_free)
+	_layered = false
+	if name != "" and ResourceLoader.exists(DIR + name + "_calm.ogg"):
+		_layered = true
+		_layer_vol = volume_db
+		_layer_fade = 0.0
+		_heat = 0.0
+		_heat_target = 0.0
+		_calm = AudioStreamPlayer.new()
+		_calm.bus = "Score"
+		add_child(_calm)
+		_calm.stream = stream(name + "_calm")
+		_music_a.stream = stream(name)
+		_layer_mix()
+		_music_a.play()
+		_calm.play()
+		create_tween().tween_property(self, "_layer_fade", 1.0, 1.5)
+		return
+	if name != "":
+		_music_a.stream = stream(name)
+		_music_a.volume_db = -40.0
+		_music_a.play()
+		var tw2 := create_tween()
+		tw2.tween_property(_music_a, "volume_db", volume_db, 1.5)
+
+
+## A score cue from a stream that isn't one of ours by name (story cues, real-song slots in the
+## dev build). Same crossfade as music(); `key` stops the same cue restarting.
+func music_custom(key: String, s: AudioStream, volume_db := -6.0) -> void:
+	if key == _music_now:
+		return
+	music("", volume_db)
+	_music_now = key
+	if s is AudioStreamOggVorbis:
+		(s as AudioStreamOggVorbis).loop = true
+	elif s is AudioStreamMP3:
+		(s as AudioStreamMP3).loop = true
+	_music_a.stream = s
+	_music_a.volume_db = -40.0
+	_music_a.play()
+	create_tween().tween_property(_music_a, "volume_db", volume_db, 1.2)
+
+
+## 0 = calm stem only, 1 = the full band. Rises fast, settles slowly.
+func set_music_heat(h: float) -> void:
+	_heat_target = clampf(h, 0.0, 1.0)
+
+
+func _process(delta: float) -> void:
+	if not _layered:
+		return
+	var rate := 0.9 if _heat_target > _heat else 0.18
+	_heat = move_toward(_heat, _heat_target, delta * rate)
+	_layer_mix()
+
+
+func _layer_mix() -> void:
+	var a := _heat * PI * 0.5
+	_music_a.volume_db = _layer_vol + linear_to_db(maxf(_layer_fade * sin(a), 0.001))
+	if _calm:
+		_calm.volume_db = _layer_vol - 2.0 + linear_to_db(maxf(_layer_fade * cos(a), 0.001))
+
+
+## A looping 3D player for a car (engine layers, tyres, siren).
+func loop_player(parent: Node3D, name: String, volume_db := 0.0) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.bus = "SFX"
+	p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_PHYSICS_STEP   # cars whoosh past
+	p.unit_size = 10.0
+	p.max_distance = 300.0
+	p.volume_db = volume_db
+	parent.add_child(p)
+	p.stream = stream(name)
+	p.play()
+	return p

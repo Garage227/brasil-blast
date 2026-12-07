@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_kne8j"]
+
+[resource]
+script = ExtResource("1_kne8j")
+id = "zona_teste_caca"
+title = "Teste: caça no Porto"
+type = "caca"
+requires = PackedStringArray()
+district = "porto"
+time_of_day = "noon"
+brief = "Quatro peruas escondidas no bairro e no pátio. Ache e destrua todas antes do tempo."
+pay = 1000
+reputation = 0
+enemies = Array[Dictionary]([{
+"kind": "wagon",
+"marker": "t1",
+"role": "target"
+}, {
+"kind": "wagon",
+"marker": "t2",
+"role": "target"
+}, {
+"kind": "van",
+"marker": "t3",
+"role": "target"
+}, {
+"kind": "wagon",
+"marker": "t4",
+"role": "target"
+}, {
+"kind": "sedan",
+"marker": "e1",
+"role": "escort"
+}, {
+"kind": "sedan",
+"marker": "e2",
+"role": "escort"
+}])
+time_limit = 240.0
+weather = "clear"
+layout = "porto_saude"
+objectives = Array[Dictionary]([{
+"kind": "destroy",
+"role": "target"
+}])

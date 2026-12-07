@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_1jnpf"]
+
+[resource]
+script = ExtResource("1_1jnpf")
+id = "aterro_bondinho"
+title = "Debaixo do bondinho"
+tier = 3
+requires = PackedStringArray()
+time_of_day = "dusk"
+phone_text = "Sônia Faísca: \"Os homens do Major tiraram um cofre do hotel da Urca. Uma perua e um furgão blindado pelo Aterro, passando debaixo do bondinho. Se chegarem no túnel, o dinheiro some.\""
+brief = "Destrua a perua e o furgão blindado antes do túnel. O bondinho cruza o Aterro lá no alto, do prédio da estação até o morro. Escolta de sedãs e uma caçamba com atirador."
+pay = 6500
+reputation = 12
+enemies = Array[Dictionary]([{
+"kind": "wagon",
+"lane": -1.75,
+"offset": 200.0,
+"role": "target"
+}, {
+"kind": "van",
+"lane": 1.75,
+"offset": 240.0,
+"role": "target"
+}, {
+"kind": "sedan",
+"lane": 5.25,
+"offset": 170.0,
+"role": "escort"
+}, {
+"kind": "pickup",
+"lane": -5.25,
+"offset": 260.0,
+"role": "escort"
+}])
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Tão na tua frente. Olha pra cima depois: o bondinho é a melhor vista da cidade.",
+"who": "Sônia Faísca"
+}, {
+"event": "target_down",
+"text": "Uma a menos! Continua.",
+"who": "Sônia Faísca"
+}, {
+"event": "half",
+"text": "Metade do Aterro. O túnel tá chegando.",
+"who": "Sônia Faísca"
+}, {
+"event": "win",
+"text": "Nada passou. Esse cofre agora é sucata e fumaça.",
+"who": "Sônia Faísca"
+}, {
+"event": "lose",
+"text": "Passou no túnel. Lá se foi o dinheiro.",
+"who": "Sônia Faísca"
+}])
+landmark = "bondinho"

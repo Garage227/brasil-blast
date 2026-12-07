@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_s48vi"]
+
+[resource]
+script = ExtResource("1_s48vi")
+id = "zona_teste_coleta"
+title = "Teste: coleta no Porto"
+type = "coleta"
+requires = PackedStringArray()
+district = "porto"
+time_of_day = "noon"
+brief = "Pegue as três caixas (p1, p2, p3) em qualquer ordem e entregue no cais. Cada caixa dá mais 40 s."
+pay = 1000
+reputation = 0
+time_limit = 150.0
+weather = "clear"
+layout = "porto_saude"
+objectives = Array[Dictionary]([{
+"kg_each": 60.0,
+"kind": "pickup",
+"markers": ["p1", "p2", "p3"],
+"seconds_each": 40.0
+}, {
+"kind": "deliver",
+"marker": "drop"
+}])

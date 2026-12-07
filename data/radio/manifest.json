@@ -1,0 +1,405 @@
+{
+ "meta": {
+  "amanhecer_em_madureira": {
+   "artist": "Unidos do Cimento",
+   "style": "samba",
+   "tape": "cimento",
+   "title": "Amanhecer em Madureira"
+  },
+  "arpoador_as_seis": {
+   "artist": "Lúcia Mar",
+   "style": "bossa",
+   "tape": "lucia",
+   "title": "Arpoador às Seis"
+  },
+  "baile_da_pedreira": {
+   "artist": "Banda Ferrugem",
+   "style": "soul",
+   "tape": "ferrugem",
+   "title": "Baile da Pedreira"
+  },
+  "brisa_de_marco": {
+   "artist": "Lúcia Mar",
+   "style": "bossa",
+   "tape": "lucia",
+   "title": "Brisa de Março"
+  },
+  "cabelo_black": {
+   "artist": "Banda Ferrugem",
+   "style": "soul",
+   "tape": "ferrugem",
+   "title": "Cabelo Black"
+  },
+  "cafe_sem_pressa": {
+   "artist": "Lúcia Mar",
+   "style": "bossa",
+   "tape": "lucia",
+   "title": "Café sem Pressa"
+  },
+  "chorinho_da_madrugada": {
+   "artist": "Conjunto Gafieira Estrela",
+   "style": "samba",
+   "tape": "estrela",
+   "title": "Chorinho da Madrugada"
+  },
+  "domingo_no_asfalto": {
+   "artist": "Banda Ferrugem",
+   "style": "soul",
+   "tape": "ferrugem",
+   "title": "Domingo no Asfalto"
+  },
+  "gafieira_das_tres": {
+   "artist": "Conjunto Gafieira Estrela",
+   "style": "samba",
+   "tape": "estrela",
+   "title": "Gafieira das Três"
+  },
+  "ladeira_lenta": {
+   "artist": "Trio Cais",
+   "style": "bossa",
+   "tape": "trio_cais",
+   "title": "Ladeira Lenta"
+  },
+  "noite_no_viaduto": {
+   "artist": "Toninho Veludo & Os Metais",
+   "style": "soul",
+   "tape": "veludo",
+   "title": "Noite no Viaduto"
+  },
+  "pandeiro_de_prata": {
+   "artist": "Unidos do Cimento",
+   "style": "samba",
+   "tape": "cimento",
+   "title": "Pandeiro de Prata"
+  },
+  "passo_do_leao": {
+   "artist": "Toninho Veludo & Os Metais",
+   "style": "soul",
+   "tape": "veludo",
+   "title": "Passo do Leão"
+  },
+  "sambinha_de_bolso": {
+   "artist": "Trio Cais",
+   "style": "bossa",
+   "tape": "trio_cais",
+   "title": "Sambinha de Bolso"
+  },
+  "suingue_do_meier": {
+   "artist": "Toninho Veludo & Os Metais",
+   "style": "soul",
+   "tape": "veludo",
+   "title": "Suingue do Méier"
+  },
+  "surdo_de_primeira": {
+   "artist": "Unidos do Cimento",
+   "style": "samba",
+   "tape": "cimento",
+   "title": "Surdo de Primeira"
+  },
+  "trombone_malandro": {
+   "artist": "Conjunto Gafieira Estrela",
+   "style": "samba",
+   "tape": "estrela",
+   "title": "Trombone Malandro"
+  }
+ },
+ "songs": {
+  "amanhecer_em_madureira": 143.5,
+  "arpoador_as_seis": 134.41,
+  "baile_da_pedreira": 127.94,
+  "brisa_de_marco": 126.93,
+  "cabelo_black": 137.9,
+  "cafe_sem_pressa": 138.5,
+  "chorinho_da_madrugada": 149.59,
+  "domingo_no_asfalto": 146.48,
+  "gafieira_das_tres": 140.64,
+  "j_ad_samba": 14.6,
+  "j_ad_soul": 13.57,
+  "j_cuica": 12.2,
+  "j_mare": 14.0,
+  "j_plantao": 8.64,
+  "j_suingue": 11.67,
+  "j_tagarela": 11.0,
+  "ladeira_lenta": 130.56,
+  "noite_no_viaduto": 159.78,
+  "pandeiro_de_prata": 132.73,
+  "passo_do_leao": 119.36,
+  "sambinha_de_bolso": 120.26,
+  "suingue_do_meier": 123.5,
+  "surdo_de_primeira": 137.9,
+  "trombone_malandro": 135.26
+ },
+ "stations": [
+  {
+   "ad_bed": "j_ad_soul",
+   "ads": [
+    "s_ad5",
+    "t_ad1"
+   ],
+   "band": "fm",
+   "djs": [
+    "s_dj1",
+    "s_dj2",
+    "s_dj3",
+    "s_dj4"
+   ],
+   "freq": "94,1 FM",
+   "id": "suingue",
+   "ids": [
+    "s_id1",
+    "s_id2"
+   ],
+   "jingle": "j_suingue",
+   "name": "Suingue",
+   "pattern": "ISSDSASDSS",
+   "style": "soul"
+  },
+  {
+   "ad_bed": "j_ad_soul",
+   "ads": [
+    "m_ad1",
+    "t_ad2"
+   ],
+   "band": "fm",
+   "djs": [
+    "m_dj1",
+    "m_dj2",
+    "m_dj3"
+   ],
+   "freq": "101,3 FM",
+   "id": "mare",
+   "ids": [
+    "m_id1"
+   ],
+   "jingle": "j_mare",
+   "name": "Maré Mansa",
+   "pattern": "ISDSSASD",
+   "style": "bossa"
+  },
+  {
+   "ad_bed": "j_ad_samba",
+   "ads": [
+    "c_ad1",
+    "c_ad2"
+   ],
+   "band": "am",
+   "djs": [
+    "c_dj1",
+    "c_dj2"
+   ],
+   "freq": "1180 AM",
+   "id": "cuica",
+   "ids": [
+    "c_id1"
+   ],
+   "jingle": "j_cuica",
+   "name": "Rádio Cuíca",
+   "pattern": "ISSDSAS",
+   "style": "samba"
+  },
+  {
+   "ad_bed": "j_ad_samba",
+   "ads": [
+    "t_ad1",
+    "t_ad2",
+    "t_ad3"
+   ],
+   "band": "am",
+   "djs": [],
+   "freq": "860 AM",
+   "id": "tagarela",
+   "ids": [
+    "t_id1"
+   ],
+   "jingle": "j_tagarela",
+   "name": "Tagarela",
+   "news": [
+    "t_n1",
+    "t_n2",
+    "t_n3",
+    "t_n4",
+    "t_n5",
+    "t_n6",
+    "t_n7",
+    "t_n8"
+   ],
+   "pattern": "INNASHNNAS",
+   "songs": [
+    "amanhecer_em_madureira",
+    "cafe_sem_pressa",
+    "gafieira_das_tres",
+    "ladeira_lenta"
+   ],
+   "style": "mixed"
+  }
+ ],
+ "tapes": [
+  {
+   "artist": "gravada do rádio, letra do Chico na etiqueta",
+   "colour": "#d8c8a0",
+   "how": "start",
+   "id": "fita_do_chico",
+   "price": 0,
+   "songs": [
+    "baile_da_pedreira",
+    "amanhecer_em_madureira",
+    "noite_no_viaduto",
+    "arpoador_as_seis"
+   ],
+   "title": "Fita do Chico",
+   "year": 1974
+  },
+  {
+   "artist": "Banda Ferrugem",
+   "colour": "#c4501c",
+   "how": "shop",
+   "id": "ferrugem",
+   "price": 220,
+   "songs": [
+    "baile_da_pedreira",
+    "cabelo_black",
+    "domingo_no_asfalto"
+   ],
+   "tier": 1,
+   "title": "Baile da Pedreira",
+   "year": 1976
+  },
+  {
+   "artist": "Unidos do Cimento",
+   "colour": "#2f7a3a",
+   "how": "shop",
+   "id": "cimento",
+   "price": 180,
+   "songs": [
+    "surdo_de_primeira",
+    "amanhecer_em_madureira",
+    "pandeiro_de_prata"
+   ],
+   "tier": 1,
+   "title": "Batuque no Cimento",
+   "year": 1974
+  },
+  {
+   "artist": "Lúcia Mar",
+   "colour": "#2c6fa8",
+   "how": "shop",
+   "id": "lucia",
+   "price": 260,
+   "songs": [
+    "arpoador_as_seis",
+    "brisa_de_marco",
+    "cafe_sem_pressa"
+   ],
+   "tier": 1,
+   "title": "Mar de Dentro",
+   "year": 1977
+  },
+  {
+   "artist": "Toninho Veludo & Os Metais",
+   "colour": "#6a2a6e",
+   "how": "shop",
+   "id": "veludo",
+   "price": 320,
+   "songs": [
+    "passo_do_leao",
+    "noite_no_viaduto",
+    "suingue_do_meier"
+   ],
+   "tier": 2,
+   "title": "Veludo",
+   "year": 1978
+  },
+  {
+   "artist": "Conjunto Gafieira Estrela",
+   "colour": "#d9a520",
+   "how": "shop",
+   "id": "estrela",
+   "price": 280,
+   "songs": [
+    "gafieira_das_tres",
+    "trombone_malandro",
+    "chorinho_da_madrugada"
+   ],
+   "tier": 2,
+   "title": "Salão Estrela",
+   "year": 1972
+  },
+  {
+   "artist": "Trio Cais",
+   "colour": "#8a8a86",
+   "how": "found",
+   "id": "trio_cais",
+   "price": 0,
+   "songs": [
+    "ladeira_lenta",
+    "sambinha_de_bolso"
+   ],
+   "title": "Bossa do Cais",
+   "year": 1969
+  }
+ ],
+ "text": {
+  "c_ad1": "Pneus Sucuri. O pneu que não larga o asfalto nem debaixo de temporal. Sucuri: agarra e não solta.",
+  "c_ad2": "Café Morro Alto, torrado na serra. O cafezinho do sambista.",
+  "c_dj1": "Alô, alô, Madureira! Alô, Oswaldo Cruz! O samba não pode parar!",
+  "c_dj2": "Atenção, sambistas: ensaio da Unidos do Cimento hoje à noite, na quadra. Entrada franca pras moças.",
+  "c_id1": "Rádio Cuíca, mil cento e oitenta AM! A rádio do samba e da gafieira!",
+  "m_ad1": "Discos Vitrola de Ouro, na Rua da Carioca. As melhores fitas cassete, com preço de camelô.",
+  "m_dj1": "Boa tarde. O sol se pondo no Arpoador, e a gente aqui com você, devagarinho.",
+  "m_dj2": "Se você está parado no trânsito da Rio Branco, respira fundo. A próxima é pra você.",
+  "m_dj3": "Maré Mansa informa: chuva fraca na Zona Sul e vento de sudoeste. Leve o guarda-chuva.",
+  "m_id1": "Maré Mansa, cento e um FM. Música pra quem não tem pressa.",
+  "s_ad5": "Toca-fitas Jangada. Auto-reverse, som estéreo e um ano de garantia. Jangada: o som que vai com você.",
+  "s_dj1": "Essa foi pra galera do baile de sábado. Quem tem cabelo black, levanta a mão!",
+  "s_dj2": "Recado pro Juca, lá de Madureira: a rua inteira já ouviu falar do fastback laranja.",
+  "s_dj3": "Atenção, motorista: o Aterro hoje parece pista de corrida. Vai com calma, irmão, que a polícia tá de olho.",
+  "s_dj4": "Dez da noite, e o calor não passa. Segura essa, que vem mais suingue.",
+  "s_id1": "Suingue, noventa e quatro FM. A pista é sua, a noite é nossa.",
+  "s_id2": "Aqui é o Dom Pantera, e você está ligado na Suingue. Só som pesado, do Méier ao Leblon.",
+  "t_ad1": "Guaraná Jatobá. Gelado, é outra coisa. Peça o seu no boteco mais perto.",
+  "t_ad2": "Cera Lustra-Rei. O seu carro brilhando como no dia em que saiu da fábrica.",
+  "t_ad3": "Oficina do Seu Dito, em Madureira. Lanternagem, pintura, motor, e aquele jeitinho. Fala com o Seu Dito.",
+  "t_hora": "Tagarela, hora certa. Quem não tem relógio tem a Tagarela.",
+  "t_id1": "Rádio Tagarela, oitocentos e sessenta AM. A notícia na hora certa.",
+  "t_n1": "Plantão Tagarela. Mais um pega clandestino no Aterro do Flamengo terminou com dois carros destruídos e nenhum preso. A polícia promete endurecer.",
+  "t_n2": "Plantão Tagarela. Um caminhão blindado foi visto saindo do cais do porto de madrugada, escoltado por carros sem placa. As autoridades não comentam.",
+  "t_n3": "Economia. O quilo do feijão subiu de novo na feira. As donas de casa reclamam, e o governo pede paciência.",
+  "t_n4": "Esporte. No clássico de domingo, o Sacopã venceu o Unidos da Penha por dois a um, com gol no último minuto.",
+  "t_n5": "Trânsito. Fila no pedágio da ponte para Niterói. Na Avenida Brasil, um caminhão de laranjas tombou na altura da Penha.",
+  "t_n6": "Tempo. Previsão de temporal no fim da tarde para toda a cidade. A Defesa Civil pede cuidado no Aterro e nas ladeiras de Santa Teresa.",
+  "t_n7": "Polícia. O homem conhecido como Major, dono de oficinas na Zona Norte, nega qualquer ligação com as corridas clandestinas.",
+  "t_n8": "Cidade. As obras do metrô fecharam mais uma faixa no centro. O carioca, como sempre, dá um jeito."
+ },
+ "voices": {
+  "c_ad1": 7.8,
+  "c_ad2": 4.6,
+  "c_dj1": 5.7,
+  "c_dj2": 7.0,
+  "c_id1": 5.6,
+  "m_ad1": 6.3,
+  "m_dj1": 7.0,
+  "m_dj2": 6.2,
+  "m_dj3": 6.2,
+  "m_id1": 4.7,
+  "s_ad5": 8.2,
+  "s_dj1": 5.0,
+  "s_dj2": 5.9,
+  "s_dj3": 8.0,
+  "s_dj4": 4.1,
+  "s_id1": 5.7,
+  "s_id2": 7.3,
+  "t_ad1": 6.0,
+  "t_ad2": 5.4,
+  "t_ad3": 8.1,
+  "t_hora": 4.5,
+  "t_id1": 5.2,
+  "t_n1": 10.1,
+  "t_n2": 12.2,
+  "t_n3": 9.8,
+  "t_n4": 9.0,
+  "t_n5": 9.5,
+  "t_n6": 9.1,
+  "t_n7": 9.7,
+  "t_n8": 7.2
+ }
+}

@@ -1,0 +1,79 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_qg8ed"]
+
+[resource]
+script = ExtResource("1_qg8ed")
+id = "aterro_intercept"
+title = "Peruas do contrabando"
+requires = PackedStringArray("prologo_entrega")
+phone_text = "Alô, é o Ademar. Uma perua e um furgão blindado saem do porto agora com uísque que não é deles nem meu. Vão pelo Aterro até o túnel. Não quero carga, quero sucata. Três mil e quinhentos, e o que sobrar no asfalto é teu."
+brief = "Alcance a perua e o furgão blindado no Aterro e destrua os dois antes do túnel. Duas escoltas armadas: sedãs vermelhos que encostam do teu lado pra o passageiro atirar. Mira com o mouse, dispara com o botão esquerdo; o losango amarelo mostra onde mirar num carro em movimento."
+pay = 3500
+enemies = Array[Dictionary]([{
+"kind": "wagon",
+"lane": -1.75,
+"offset": 200.0,
+"role": "target"
+}, {
+"kind": "van",
+"lane": 1.75,
+"offset": 225.0,
+"role": "target"
+}, {
+"kind": "sedan",
+"lane": 5.25,
+"offset": 180.0,
+"role": "escort"
+}, {
+"kind": "sedan",
+"lane": -5.25,
+"offset": 245.0,
+"role": "escort"
+}])
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Elas estão na tua frente. Pisa.",
+"who": "Ademar"
+}, {
+"event": "target_down",
+"text": "Uma já era. Falta a outra!",
+"who": "Ademar"
+}, {
+"event": "half",
+"text": "Metade do Aterro. O túnel não espera.",
+"who": "Ademar"
+}, {
+"event": "win",
+"text": "Beleza. Passa no ferro-velho que eu acerto contigo.",
+"who": "Ademar"
+}, {
+"event": "lose",
+"text": "Que vergonha, rapaz.",
+"who": "Ademar"
+}])
+chapter = "Capítulo 1 — O Ventania"
+intro_scene = Array[Dictionary]([{
+"text": "Uma perua e um furgão blindado saem do porto agora, rumo ao túnel. Uísque, cigarro, vitrola. Coisa que não paga imposto.",
+"who": "Ademar"
+}, {
+"text": "A escolta anda em sedã vermelho, com um atirador no banco do carona. Eles gostam de encostar do lado. Não deixa.",
+"who": "Ademar"
+}, {
+"text": "A metralhadora do capô vira só um pouquinho. Mira um pouco à frente de quem corre: a bala demora a chegar.",
+"who": "Seu Dito"
+}, {
+"text": "E quando um carro desses virar sucata, passa por cima da caixa amarela. Peça boa vem da rua, não da loja.",
+"who": "Seu Dito"
+}])
+outro_scene = Array[Dictionary]([{
+"text": "Olha o carimbo nesses caixotes, garoto. \"Delegacia do Porto\". Mercadoria apreendida que nunca chegou no depósito.",
+"who": "Seu Dito"
+}, {
+"text": "Coisa do Major. Ele prende a muamba de manhã e revende de noite. O Chico sabia disso.",
+"who": "Ademar"
+}, {
+"text": "Se tu quer saber do teu irmão, começa pelo Tião Cromado. Ele correu com o Chico na última noite.",
+"who": "Ademar"
+}])
+weather = "clear"

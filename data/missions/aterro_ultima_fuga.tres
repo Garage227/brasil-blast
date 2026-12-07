@@ -1,0 +1,82 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "aterro_ultima_fuga"
+title = "Resgate no Posto Seis"
+type = "getaway"
+tier = 4
+requires = PackedStringArray()
+district = "copacabana"
+time_of_day = "dusk"
+phone_text = "Sônia Faísca: \"Eu abro a garagem do Posto Seis, tu pega o Chico e o caderno e some pela Atlântica até o túnel. A cidade inteira vai estar atrás de vocês.\""
+brief = "Com o Chico e o caderno no carro, atravesse Copacabana até o túnel sem polícia atrás. Rádio-patrulha armada e barreiras com espinhos. Fumaça e óleo são teus amigos."
+pay = 12000
+reputation = 20
+start_offset = 60.0
+start_heat = 2
+enemies = Array[Dictionary]([{
+"kind": "patrol",
+"lane": -5.25,
+"offset": 14.0,
+"role": "police"
+}, {
+"kind": "patrol",
+"lane": 5.25,
+"offset": 14.0,
+"role": "police"
+}, {
+"kind": "police",
+"lane": 1.75,
+"offset": 6.0,
+"role": "police"
+}])
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Vai, vai, vai!",
+"who": "Chico Ventania"
+}, {
+"event": "backup",
+"text": "Mais duas unidades a caminho da Atlântica!",
+"who": "Rádio PX"
+}, {
+"event": "heat_down",
+"text": "Despistamos esses. Continua.",
+"who": "Chico Ventania"
+}, {
+"event": "half",
+"text": "Metade de Copacabana. O túnel tá logo ali.",
+"who": "Chico Ventania"
+}, {
+"event": "win",
+"text": "Túnel! Tá todo mundo pra trás!",
+"who": "Chico Ventania"
+}, {
+"event": "lose",
+"text": "Fastback contido. Os dois ocupantes detidos.",
+"who": "Rádio PX"
+}])
+chapter = "Capítulo 4 — O Major"
+intro_scene = Array[Dictionary]([{
+"text": "Tu demorou, irmão. E pegou meu carro sem pedir.",
+"who": "Chico Ventania"
+}, {
+"text": "Pisa. Eles vão fechar a Atlântica inteira. Eu seguro o caderno, tu segura o volante.",
+"who": "Chico Ventania"
+}, {
+"text": "Todas as unidades: fuga do Posto Seis, fastback, dois ocupantes. Autorizado o uso de força.",
+"who": "Rádio PX"
+}])
+outro_scene = Array[Dictionary]([{
+"text": "Limpo. Nunca vi ninguém dirigir assim. Nem eu.",
+"who": "Chico Ventania"
+}, {
+"text": "A gráfica do jornal fica em Niterói. Se o caderno atravessar a ponte, amanhã cedo o nome do Major sai na primeira página.",
+"who": "Dona Zezé"
+}, {
+"text": "Gavião Um decolando do Santos Dumont. Alvo: fastback laranja, dois ocupantes.",
+"who": "Rádio PX"
+}])
+weather = "storm"

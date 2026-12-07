@@ -1,0 +1,287 @@
+{
+ "_doc": "Extras gallery (core/extras.gd). Little 1970s media is public domain, so most entries are our own: fact cards and in-world fakes. kind: photo (checked archive photo), fact (real history, our text), news (in-world front page), radio (in-world radio bulletin, audio file), ad (in-world advert, image or text), video (rare, checked public-domain film, .ogv). fiction: true for in-world pieces (shown as 'Do mundo do jogo'). file: res:// path or empty for a placeholder card. unlock: {} (always), {\"job\": id}, {\"district\": id} (any job there cleared), {\"tier\": n}, {\"career_done\": true}. source/licence: where it came from (copy into docs/COMPLIANCE.md). Sources: research doc https://claude.ai/artifact/BiXyGQg6gB1FD6BLtfftUa",
+ "items": [
+  {
+   "id": "foto_aterro",
+   "kind": "photo",
+   "title": "O Aterro do Flamengo",
+   "text": "O Parque do Flamengo, aberto em 1965 sobre o aterro da baía, com paisagismo de Burle Marx.",
+   "file": "",
+   "unlock": {
+    "district": "aterro"
+   },
+   "source": "",
+   "licence": "",
+   "fiction": false
+  },
+  {
+   "id": "foto_arcos",
+   "kind": "photo",
+   "title": "Os Arcos da Lapa",
+   "text": "O antigo Aqueduto da Carioca, do século XVIII. Desde o fim do século XIX o bonde de Santa Teresa passa por cima dele.",
+   "file": "",
+   "unlock": {
+    "district": "lapa"
+   },
+   "source": "",
+   "licence": "",
+   "fiction": false
+  },
+  {
+   "id": "foto_bonde",
+   "kind": "photo",
+   "title": "O bondinho de Santa Teresa",
+   "text": "Bonde elétrico subindo o morro pelas ruas de paralelepípedo.",
+   "file": "",
+   "unlock": {
+    "district": "santa_teresa"
+   },
+   "source": "",
+   "licence": "",
+   "fiction": false
+  },
+  {
+   "id": "foto_calcadao",
+   "kind": "photo",
+   "title": "O calçadão de Copacabana",
+   "text": "As ondas de pedra portuguesa da Avenida Atlântica, no desenho de Burle Marx de 1970.",
+   "file": "",
+   "unlock": {
+    "district": "copacabana"
+   },
+   "source": "",
+   "licence": "",
+   "fiction": false
+  },
+  {
+   "id": "foto_ponte_obra",
+   "kind": "photo",
+   "title": "A Ponte em obras",
+   "text": "Os vãos da Rio–Niterói sendo erguidos sobre a baía, no começo dos anos 70.",
+   "file": "",
+   "unlock": {
+    "district": "ponte"
+   },
+   "source": "",
+   "licence": "",
+   "fiction": false
+  },
+  {
+   "id": "foto_porto",
+   "kind": "photo",
+   "title": "O Porto e a Avenida Brasil",
+   "text": "Armazéns do cais, caminhões e a avenida que liga o centro à zona norte.",
+   "file": "",
+   "unlock": {
+    "district": "porto"
+   },
+   "source": "",
+   "licence": "",
+   "fiction": false
+  },
+  {
+   "id": "fato_ponte",
+   "kind": "fact",
+   "title": "Ponte Rio–Niterói",
+   "text": "Inaugurada em 4 de março de 1974, com mais de 13 km sobre a Baía de Guanabara. No nosso Rio ela já está lá, mas o asfalto ainda tem trechos em obra.",
+   "file": "",
+   "unlock": {
+    "job": "ponte_gaviao"
+   },
+   "source": "",
+   "licence": "",
+   "fiction": false
+  },
+  {
+   "id": "fato_maracana",
+   "kind": "fact",
+   "title": "Maracanã",
+   "text": "Inaugurado em 1950 para a Copa do Mundo. Em dia de clássico, a cidade inteira para no entorno.",
+   "file": "",
+   "unlock": {
+    "tier": 3
+   },
+   "source": "",
+   "licence": "",
+   "fiction": false
+  },
+  {
+   "id": "fato_tempo",
+   "kind": "fact",
+   "title": "Um Rio que quase existiu",
+   "text": "Brasil Blast se passa num Rio de ficção: as obras que a cidade sonhou estão prontas ou quase, e algumas pistas ainda estão em obra. Os lugares são reais; a história é nossa.",
+   "file": "",
+   "unlock": {},
+   "source": "",
+   "licence": "",
+   "fiction": false
+  },
+  {
+   "id": "video_bailes",
+   "kind": "video",
+   "title": "Os bailes de soul",
+   "text": "Cinejornal: equipes de som e bailes de soul nos clubes do subúrbio carioca.",
+   "file": "",
+   "unlock": {
+    "tier": 2
+   },
+   "source": "",
+   "licence": "",
+   "fiction": false
+  },
+  {
+   "id": "video_transito",
+   "kind": "video",
+   "title": "Trânsito no centro",
+   "text": "Cinejornal: fuscas, ônibus e bondes disputando a rua.",
+   "file": "",
+   "unlock": {
+    "tier": 1
+   },
+   "source": "",
+   "licence": "",
+   "fiction": false
+  },
+  {
+   "id": "jornal_ventania",
+   "kind": "news",
+   "title": "Fastback some na Avenida Brasil",
+   "text": "POLÍCIA NÃO ACHA O 'VENTANIA'. Carro de corrida clandestina teria sido visto pela última vez rumo ao túnel. Testemunhas falam em carros pretos sem placa.",
+   "file": "",
+   "unlock": {
+    "job": "prologo_entrega"
+   },
+   "source": "ficção do jogo",
+   "licence": "nosso",
+   "fiction": true
+  },
+  {
+   "id": "jornal_gaviao",
+   "kind": "news",
+   "title": "Helicóptero cai na Ponte",
+   "text": "GAVIÃO DO CORONEL VIRA SUCATA. Aeronave sem identificação despenca sobre a pista; tráfego parado por seis horas.",
+   "file": "",
+   "unlock": {
+    "job": "ponte_gaviao"
+   },
+   "source": "ficção do jogo",
+   "licence": "nosso",
+   "fiction": true
+  },
+  {
+   "id": "jornal_coronel",
+   "kind": "news",
+   "title": "Edição extra: o Major caiu",
+   "text": "O RIO COMEMORA NA PRAIA. O homem que mandava nas ruas perdeu a última pega.",
+   "file": "",
+   "unlock": {
+    "career_done": true
+   },
+   "source": "ficção do jogo",
+   "licence": "nosso",
+   "fiction": true
+  },
+  {
+   "id": "radio_boletim_aterro",
+   "kind": "radio",
+   "title": "Boletim: perseguição no Aterro",
+   "text": "Plantão do rádio: 'Atenção motoristas, tiroteio e perseguição no Aterro, sentido centro. Evitem a pista.'",
+   "file": "",
+   "unlock": {
+    "job": "aterro_intercept"
+   },
+   "source": "ficção do jogo",
+   "licence": "nosso",
+   "fiction": true
+  },
+  {
+   "id": "radio_boletim_ponte",
+   "kind": "radio",
+   "title": "Boletim: Ponte interditada",
+   "text": "'A Ponte segue interditada depois da queda da aeronave. Bombeiros ainda no local.'",
+   "file": "",
+   "unlock": {
+    "job": "ponte_gaviao"
+   },
+   "source": "ficção do jogo",
+   "licence": "nosso",
+   "fiction": true
+  },
+  {
+   "id": "anuncio_oficina",
+   "kind": "ad",
+   "title": "Anúncio: Ferro-Velho do Seu Dito",
+   "text": "PEÇA BOA, PREÇO DE AMIGO. Motor, câmbio, blindagem. Seu Dito: fiado só pra quem paga.",
+   "file": "",
+   "unlock": {},
+   "source": "ficção do jogo",
+   "licence": "nosso",
+   "fiction": true
+  },
+  {
+   "id": "anuncio_fita",
+   "kind": "ad",
+   "title": "Anúncio: fitas cassete",
+   "text": "GRAVE O SOM DO BAILE E LEVE NO CARRO. Fitas de 60 e 90 minutos em toda loja de discos.",
+   "file": "",
+   "unlock": {
+    "tier": 2
+   },
+   "source": "ficção do jogo",
+   "licence": "nosso",
+   "fiction": true
+  },
+  {
+   "id": "postal_perimetral",
+   "kind": "photo",
+   "title": "Cartão-postal: debaixo da Perimetral",
+   "text": "Armazéns do cais, o elevado por cima e o cheiro de óleo. Do jeito que o Juca conheceu o Porto.",
+   "file": "res://art/extras/postal_perimetral.jpg",
+   "unlock": {
+    "job": "prologo_entrega"
+   },
+   "source": "render do jogo",
+   "licence": "nosso",
+   "fiction": true
+  },
+  {
+   "id": "postal_mam",
+   "kind": "photo",
+   "title": "Cartão-postal: o museu no Aterro",
+   "text": "O bloco de concreto suspenso nos pórticos, o parque e a baía. No jogo, um museu inventado com a cara da época.",
+   "file": "res://art/extras/postal_mam.jpg",
+   "unlock": {
+    "job": "aterro_intercept"
+   },
+   "source": "render do jogo",
+   "licence": "nosso",
+   "fiction": true
+  },
+  {
+   "id": "postal_maua",
+   "kind": "photo",
+   "title": "Cartão-postal: Praça Mauá",
+   "text": "A torre branca de linhas art déco, a praça e o navio no cais.",
+   "file": "res://art/extras/postal_maua.jpg",
+   "unlock": {
+    "job": "porto_maua"
+   },
+   "source": "render do jogo",
+   "licence": "nosso",
+   "fiction": true
+  },
+  {
+   "id": "postal_arcos",
+   "kind": "photo",
+   "title": "Cartão-postal: os Arcos à noite",
+   "text": "Duas fileiras de arcos caiados, iluminados de baixo, e o bonde passando lá em cima.",
+   "file": "res://art/extras/postal_arcos.jpg",
+   "unlock": {
+    "job": "lapa_arcos"
+   },
+   "source": "render do jogo",
+   "licence": "nosso",
+   "fiction": true
+  }
+ ]
+}

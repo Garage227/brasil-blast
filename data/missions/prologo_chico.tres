@@ -1,0 +1,82 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_inv41"]
+
+[resource]
+script = ExtResource("1_inv41")
+id = "prologo_chico"
+title = "A noite do Ventania"
+type = "ambush"
+tier = 3
+requires = PackedStringArray()
+time_of_day = "night"
+pay = 0
+reputation = 0
+start_offset = 90.0
+enemies = Array[Dictionary]([{
+"kind": "sedan",
+"lane": 1.75,
+"offset": 40.0,
+"role": "chaser"
+}, {
+"kind": "sedan",
+"lane": -5.25,
+"offset": 25.0,
+"role": "chaser"
+}, {
+"kind": "pickup",
+"lane": 5.25,
+"offset": 10.0,
+"role": "chaser"
+}, {
+"kind": "sedan",
+"lane": 5.25,
+"offset": 650.0,
+"role": "chaser"
+}, {
+"kind": "pickup",
+"lane": -5.25,
+"offset": 1150.0,
+"role": "chaser"
+}, {
+"kind": "sedan",
+"lane": 1.75,
+"offset": 1700.0,
+"role": "chaser"
+}, {
+"kind": "sedan",
+"lane": -1.75,
+"offset": 1720.0,
+"role": "chaser"
+}, {
+"kind": "pickup",
+"lane": 5.25,
+"offset": 2350.0,
+"role": "chaser"
+}, {
+"kind": "sedan",
+"lane": -5.25,
+"offset": 2900.0,
+"role": "chaser"
+}])
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Bora, Ventania. Túnel ou nada.",
+"who": "Chico Ventania"
+}, {
+"event": "backup",
+"text": "Mais carro do Major entrando no Aterro. Fecha esse fastback!",
+"who": "Rádio PX"
+}, {
+"event": "half",
+"text": "Metade do Aterro. Foguete neles, mina na traseira. Vem!",
+"who": "Chico Ventania"
+}, {
+"event": "block",
+"text": "Viatura sem placa na boca do túnel... Isso não é polícia. Irmão, se tu ouvir isso...",
+"who": "Chico Ventania"
+}, {
+"event": "lose",
+"text": "Fastback contido. O carro vai pro ferro-velho. O motorista vai com a gente.",
+"who": "Rádio PX"
+}])

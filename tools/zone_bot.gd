@@ -1,0 +1,49 @@
+class_name ZoneBot
+## The test driver's brain for zone jobs (2026-12-07), shared by zone_test and loop_test:
+## how the autoplay AIDriver is set up for each zone job type, and where it steers each tick.
+
+
+static func setup(run: RunController) -> void:
+	var a := run.driver as AIDriver
+	if run.zone_job == null or a == null:
+		return
+	match run.def.type:
+		"rabo":
+			run.autoplay_guns = false
+			run.autoplay_steer = false
+			a.mode = "pursue"
+			a.ram = false
+			a.tail_gap = 75.0
+			a.top_kmh = 120.0
+		"sobrevivencia":
+			a.mode = "cruise"
+			a.cruise_kmh = 70.0
+		"pancadaria":
+			run.autoplay_steer = false
+			a.mode = "pursue"
+			a.ram = true
+			a.top_kmh = 130.0
+
+
+static func tick(run: RunController) -> void:
+	var a := run.driver as AIDriver
+	if run.zone_job == null or a == null:
+		return
+	if run.def.type == "rabo" and run.zone_job.kind != "rabo" and not run.autoplay_steer:
+		# The tail is over (the reveal): now drive for the open exit, guns on.
+		run.autoplay_steer = true
+		run.autoplay_guns = true
+		a.mode = "race"
+		a.top_kmh = 185.0
+	if run.zone_job.kind == "rabo":
+		a.target = run.zone_job._lead
+	elif run.def.type == "pancadaria":
+		var best: BBVehicle = null
+		var bd := INF
+		for e in run.enemies:
+			if not e.is_wrecked and run.ai[e].mode == "cruise" and e.kmh() > 30.0 and e.global_position.distance_to(run.player.global_position) < bd:
+				bd = e.global_position.distance_to(run.player.global_position)
+				best = e
+		a.target = best
+	elif run.def.type != "sobrevivencia" and run.zone_job.goal_point != Vector3.INF:
+		a.nav_dest = run.zone_job.goal_point

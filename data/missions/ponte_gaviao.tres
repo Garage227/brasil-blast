@@ -1,0 +1,90 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_q03b7"]
+
+[resource]
+script = ExtResource("1_q03b7")
+id = "ponte_gaviao"
+title = "O Gavião do Major"
+type = "helicoptero"
+tier = 4
+requires = PackedStringArray("aterro_ultima_fuga")
+district = "ponte"
+time_of_day = "dusk"
+phone_text = "Dona Zezé: \"A gráfica do jornal roda às cinco da manhã, em Niterói. O caderno tem que atravessar a ponte. E o Major mandou o helicóptero dele.\""
+brief = "Leve o caderno pela ponte até Niterói e derrube o helicóptero do Major antes do fim da pista. Ele para na tua frente pra atirar: é a hora de responder com a metralhadora e os foguetes. Quando ele subir, sai da linha de tiro."
+pay = 14000
+reputation = 22
+enemies = Array[Dictionary]([{
+"kind": "sedan",
+"lane": 5.25,
+"offset": 520.0,
+"role": "escort"
+}, {
+"kind": "pickup",
+"lane": -5.25,
+"offset": 1400.0,
+"role": "escort"
+}])
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Lá vem ele, por trás! Segura a pista.",
+"who": "Chico Ventania"
+}, {
+"event": "heli_hover",
+"text": "Parou na frente! Agora, agora!",
+"who": "Chico Ventania"
+}, {
+"event": "heli_rockets",
+"text": "Subiu longe... vai mergulhar! Muda de faixa!",
+"who": "Chico Ventania"
+}, {
+"event": "heli_phase2",
+"text": "Gavião Um, autorizado o uso de foguetes.",
+"who": "Rádio PX"
+}, {
+"event": "heli_phase3",
+"text": "Tá soltando fumaça! Mais um pouco!",
+"who": "Chico Ventania"
+}, {
+"event": "heli_down",
+"text": "CAIU! O Gavião caiu!",
+"who": "Chico Ventania"
+}, {
+"event": "half",
+"text": "Vão central. Niterói já aparece.",
+"who": "Dona Zezé"
+}, {
+"event": "win",
+"text": "A ponte é nossa, irmão.",
+"who": "Chico Ventania"
+}, {
+"event": "lose",
+"text": "Gavião Um acompanhando o fastback até Niterói. Unidades em terra, aguardem.",
+"who": "Rádio PX"
+}])
+chapter = "Capítulo 4 — O Major"
+intro_scene = Array[Dictionary]([{
+"text": "Escuta isso. Pá, pá, pá, pá. É o Gavião dele. Um helicóptero do tempo da guerra, com metralhadora na porta.",
+"who": "Chico Ventania"
+}, {
+"text": "E eu vou fazer o quê, jogar pedra?",
+"who": "Juca"
+}, {
+"text": "Ele precisa parar no ar pra mirar. Quando ele parar na tua frente, tu levanta o cano e esvazia. E se ele subir longe e mergulhar, sai da pista: é foguete.",
+"who": "Chico Ventania"
+}, {
+"text": "Na ponte não tem prédio, nem túnel, nem esconderijo. Só vocês e ele.",
+"who": "Dona Zezé"
+}])
+outro_scene = Array[Dictionary]([{
+"text": "O Gavião do Major caiu no meio da ponte e queimou até o fim da tarde. A gráfica rodou o caderno inteiro.",
+"who": "Narrador"
+}, {
+"text": "Aqui é o Major, em canal aberto. Ventania: Aterro, pôr do sol. Só nós dois. Sem regra.",
+"who": "Rádio PX"
+}, {
+"text": "Ele perdeu o helicóptero e o jornal. Só sobrou o carro preto e o orgulho.",
+"who": "Chico Ventania"
+}])
+weather = "overcast"

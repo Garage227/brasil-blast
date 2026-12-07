@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_vrnba"]
+
+[resource]
+script = ExtResource("1_vrnba")
+id = "porto_maua"
+title = "O navio da Praça Mauá"
+requires = PackedStringArray("prologo_entrega")
+district = "porto"
+time_of_day = "noon"
+phone_text = "Ademar: \"Um cargueiro no Cais descarregou uísque que não passou na alfândega. Duas peruas tão carregando debaixo dos guindastes. Entra pelo portão e não deixa nenhuma sair do pátio.\""
+brief = "Entre no pátio do Cais e destrua as duas peruas que carregam o uísque do cargueiro. Um sedã vermelho escolta. Os guindastes trabalham no meio da briga: olho em cima. O prédio branco do jornal fica pra trás logo na largada."
+pay = 2600
+reputation = 6
+enemies = Array[Dictionary]([{
+"kind": "wagon",
+"marker": "y_t1",
+"role": "target"
+}, {
+"kind": "wagon",
+"marker": "y_t2",
+"role": "target"
+}, {
+"kind": "sedan",
+"marker": "y_e1",
+"role": "escort"
+}])
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Tão no pátio, debaixo dos guindastes. Entra pelo portão e cola nelas.",
+"who": "Ademar"
+}, {
+"event": "target_down",
+"text": "Uma já era. A outra tá correndo entre os contêineres!",
+"who": "Ademar"
+}, {
+"event": "half",
+"text": "Metade da Avenida Brasil. Aperta.",
+"who": "Ademar"
+}, {
+"event": "win",
+"text": "Nenhum uísque chegou. O pessoal do cais vai brindar com água.",
+"who": "Ademar"
+}, {
+"event": "lose",
+"text": "Chegou no galpão. Amanhã esse uísque tá na mesa do Major.",
+"who": "Ademar"
+}])
+landmark = "maua"
+type = "caca"
+time_limit = 150.0
+layout = "porto_saude"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "s_cais"
+}, {
+"kind": "destroy",
+"role": "target"
+}, {
+"kind": "area",
+"rect": Rect2(-6, 13, 372, 213)
+}, {
+"kind": "crane",
+"a": "y_drop_a",
+"after": "target_down",
+"b": "y_drop_b"
+}])

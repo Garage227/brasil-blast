@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_uye6v"]
+
+[resource]
+script = ExtResource("1_uye6v")
+id = "zona_teste_cerco"
+title = "Teste: cerco no Porto"
+type = "cerco"
+requires = PackedStringArray()
+district = "porto"
+time_of_day = "noon"
+brief = "A polícia fechou o bairro. Saia por uma rua aberta."
+pay = 1000
+reputation = 0
+start_heat = 2
+weather = "clear"
+layout = "porto_saude"
+objectives = Array[Dictionary]([{
+"kind": "exit",
+"markers": ["x1", "x2", "x3"],
+"open": 1
+}])

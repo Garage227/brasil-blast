@@ -1,0 +1,56 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_hwjsn"]
+
+[resource]
+script = ExtResource("1_hwjsn")
+id = "copa_reveillon"
+title = "Réveillon no Posto Seis"
+type = "getaway"
+tier = 4
+requires = PackedStringArray("aterro_ultima_fuga")
+district = "copacabana"
+time_of_day = "night"
+phone_text = "Sônia Faísca: \"Virada do ano, Juca. Meio milhão de gente de branco na praia e a polícia inteira na Atlântica. A última remessa do Major vai no teu banco de trás. Atravessa Copacabana até o túnel enquanto os fogos sobem.\""
+brief = "Na noite de Réveillon, atravesse a Avenida Atlântica com a última carga do Major até o túnel, sem polícia atrás. A praia está lotada de gente de branco, fogos sobem das balsas no mar. Rádio-patrulha armada e barreiras."
+pay = 13000
+reputation = 20
+start_offset = 70.0
+start_heat = 2
+enemies = Array[Dictionary]([{
+"kind": "police",
+"lane": -5.25,
+"offset": 18.0,
+"role": "police"
+}, {
+"kind": "police",
+"lane": 5.25,
+"offset": 18.0,
+"role": "police"
+}])
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Feliz ano novo, irmão. Agora pisa!",
+"who": "Chico Ventania"
+}, {
+"event": "backup",
+"text": "Todas as unidades da Atlântica, fastback laranja no meio da festa!",
+"who": "Rádio PX"
+}, {
+"event": "heat_down",
+"text": "Perderam a gente no meio dos fogos. Segue.",
+"who": "Chico Ventania"
+}, {
+"event": "half",
+"text": "Olha o céu! Metade da praia.",
+"who": "Chico Ventania"
+}, {
+"event": "win",
+"text": "Túnel! Ano novo, vida nova.",
+"who": "Chico Ventania"
+}, {
+"event": "lose",
+"text": "Fastback contido na Atlântica. Bom ano pra nós.",
+"who": "Rádio PX"
+}])
+landmark = "reveillon"

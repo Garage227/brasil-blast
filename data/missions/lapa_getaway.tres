@@ -1,0 +1,79 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_5csmo"]
+
+[resource]
+script = ExtResource("1_5csmo")
+id = "lapa_getaway"
+title = "Fuga pela Lapa"
+type = "getaway"
+tier = 2
+requires = PackedStringArray()
+district = "lapa"
+phone_text = "Aqui é a Dona Zezé. Tem um pacote no teu banco de trás e a polícia já sabe. Atravessa a Lapa e me entrega no galpão depois dos Arcos. Mas não me traz polícia na porta, ouviu?"
+brief = "Atravesse a Lapa com o pacote e entre no galpão depois dos Arcos sem polícia atrás. A polícia começa só na cola: fique longe deles por alguns segundos para baixar o calor. Derrubar viatura sobe o calor, e com calor alto eles atiram e montam barreira. Minas (botão direito) resolvem quem cola na traseira."
+pay = 4500
+reputation = 12
+start_offset = 70.0
+start_heat = 1
+enemies = Array[Dictionary]([{
+"kind": "police",
+"lane": -5.25,
+"offset": 18.0,
+"role": "police"
+}, {
+"kind": "police",
+"lane": 5.25,
+"offset": 18.0,
+"role": "police"
+}])
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Atenção viaturas, Ventania laranja saindo da Mem de Sá!",
+"who": "Rádio PX"
+}, {
+"event": "backup",
+"text": "Mais uma viatura entrando na perseguição.",
+"who": "Rádio PX"
+}, {
+"event": "heat_down",
+"text": "Perdemos o contato visual...",
+"who": "Rádio PX"
+}, {
+"event": "half",
+"text": "Tô vendo os Arcos daqui. Vem limpo.",
+"who": "Dona Zezé"
+}, {
+"event": "win",
+"text": "Chegou inteiro e sozinho. Assim que eu gosto.",
+"who": "Dona Zezé"
+}, {
+"event": "lose",
+"text": "Esquece meu número.",
+"who": "Dona Zezé"
+}])
+chapter = "Capítulo 2 — Lapa e Santa Teresa"
+intro_scene = Array[Dictionary]([{
+"text": "O irmão do Chico. Ele falava de ti. Dizia que tu dirigia melhor que ele, só não tinha coragem.",
+"who": "Dona Zezé"
+}, {
+"text": "Antes de eu te contar qualquer coisa, tu vai me provar que é de confiança. Tem um pacote no teu banco de trás.",
+"who": "Dona Zezé"
+}, {
+"text": "A polícia já sabe dele. Atravessa a Lapa e me entrega no galpão depois dos Arcos. Mas não me traz polícia na porta.",
+"who": "Dona Zezé"
+}, {
+"text": "Atenção, unidades da Lapa: fastback laranja, placa encoberta, suspeito de transporte ilícito.",
+"who": "Rádio PX"
+}])
+outro_scene = Array[Dictionary]([{
+"text": "Bom. O pacote era jornal velho. O teste era tu.",
+"who": "Dona Zezé"
+}, {
+"text": "Agora a verdade: o Chico levava pra mim um caderno. A contabilidade do Major, tudo que ele rouba do porto, com nome e data.",
+"who": "Dona Zezé"
+}, {
+"text": "Desde que o Chico sumiu, os homens do Major rodam Santa Teresa atrás de mim. Amanhã eu desço o morro. E tu vai junto.",
+"who": "Dona Zezé"
+}])
+weather = "rain"

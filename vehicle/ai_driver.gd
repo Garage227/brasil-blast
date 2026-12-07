@@ -1,0 +1,402 @@
+class_name AIDriver
+extends Node
+## Spline AI for district runs. Follows the district path with pure pursuit, slows for bends
+## from the path curvature, and layers a behaviour on top:
+##   cruise  — hold a lane at a set speed (traffic, targets before they are spooked)
+##   flee    — like cruise, but speeds up and weaves once the player is close behind
+##   escort  — ride beside a protected car; attack the player when they come near
+##   pursue  — chase and ram the target (police); shoots if can_shoot
+##   race    — fastest line to the end of the path (pega rival)
+## Writes only the vehicle's four inputs, like PlayerDriver.
+
+@export var vehicle: BBVehicle
+var district: District
+var mode := "cruise"
+var target: BBVehicle            ## who to chase or shoot
+var protect: BBVehicle           ## who to escort
+var lane := 1.75
+var cruise_kmh := 100.0
+var top_kmh := 175.0
+var aggression := 1.0
+var can_shoot := false
+var weapons: WeaponSystem
+var hold := false                ## start line countdown: brakes on
+var _band := 1.0               ## race rubber band factor (below 1 while leading)
+var corner_grip := 0.85          ## fraction of the tyre grip the AI uses in bends
+var ram := true                  ## pursue: drive into the target when close (false = sit on its tail)
+var tail_gap := 14.0
+## How an armed escort fights once engaged:
+##   ram   — drive into the target (default, the old behaviour)
+##   flank — pull alongside with the gunner's side toward the target; now and then swipe in
+##   block — get in front in the target's lane, then brake-check it
+## Any of them breaks off below 30% chassis and runs ahead dropping whatever it has.
+var tactic := "ram"
+var min_v := 0.0                 ## escort tactics never drop below this (m/s); the test player keeps its foot down
+var swipe_every := Vector2(4.0, 7.0)   ## flank: seconds between swipes (the test player driver goes faster)
+const RAM_CLOSE := 9.0          ## m/s: the fastest an AI rammer closes on its target at contact (about 32 km/h)
+const RAM_DECEL := 4.0          ## m/s²: how hard it brakes down to that on the way in
+var _tac_t := 0.0
+var _tac_phase := ""
+var avoid_traffic := true        ## swing round slow civilian traffic (traffic itself turns this off)
+var _dodge_lat := 0.0
+var _dodge_t := 0.0
+var _lat_cmd := INF               ## rate-limited lateral target, so a lane swap at speed doesn't overshoot
+
+var s := 0.0                     ## progress along the path (m)
+var spooked := false
+var _stuck := 0.0
+var _pinned := 0.0               ## seconds without real progress (wedged on the pavement, pinned by a car)
+var _reverse := 0.0
+var _weave_t := 0.0
+var _burst := 0.0
+var _rng := RandomNumberGenerator.new()
+## Mission zones (2026-12-07): with `nav` set, `district` is this car's own ZoneRoute through the
+## street graph, re-planned as the goal moves. Everything below runs on it unchanged.
+var nav: Zone = null
+var nav_dest := Vector3.INF      ## race/cruise: where to go (INF = wander the zone)
+var _nav_t := 0.0
+var _nav_end := Vector3.INF
+var _wander := Vector3.INF
+var _nav_rev := 0                        ## the zone's graph revision this route was planned on
+var nav_nodes := PackedInt32Array()      ## if set: wander and flee only to these nodes (a yard)
+
+
+func _ready() -> void:
+	_rng.randomize()
+	if vehicle:
+		vehicle.ai_controlled = true
+	_weave_t = _rng.randf() * 10.0
+
+
+func _physics_process(delta: float) -> void:
+	if nav and vehicle and not vehicle.is_wrecked and not hold:
+		_nav_tick(delta)
+	if vehicle == null or district == null:
+		return
+	if vehicle.is_wrecked:
+		if weapons:
+			weapons.fire_primary = false
+		return
+	s = district.offset_of(vehicle.global_position)
+	var v := vehicle.linear_velocity.length()
+	if hold:
+		vehicle.throttle_input = 0.0
+		vehicle.brake_input = 0.0      # brake at a standstill would select reverse
+		vehicle.handbrake_input = true
+		vehicle.steer_input = 0.0
+		return
+	var look := clampf(v * 0.75, 9.0, 40.0)
+	var want_lat := lane
+	var want_v := cruise_kmh / 3.6
+	var aim: Vector3 = Vector3.ZERO
+	var use_point := false
+	var ram_capped := false
+	var tgt_alive := target != null and is_instance_valid(target) and not target.is_wrecked
+	var dist := 1.0e6
+	if tgt_alive:
+		dist = vehicle.global_position.distance_to(target.global_position)
+
+	if weapons:
+		weapons.fire_primary = false
+	match mode:
+		"flee":
+			if tgt_alive and dist < 70.0:
+				spooked = true
+			if spooked:
+				_weave_t += delta
+				want_lat = lane + sin(_weave_t * 0.7) * 3.0
+				want_v = (cruise_kmh + 18.0) / 3.6
+				_attack(dist, delta)        # cargo has no guns, but may lay smoke
+		"escort":
+			# A bodyguard only goes after attackers near the car it guards; chasing one far up the
+			# road leaves the escorted car to the others (loop_test 2026-12-06: the Kombi died alone).
+			var guarding := protect != null and is_instance_valid(protect) and not protect.is_wrecked
+			var near_charge := not guarding or (tgt_alive and target.global_position.distance_to(protect.global_position) < 110.0)
+			if tgt_alive and near_charge and (dist < 85.0 * aggression or (protect == null and tactic != "ram")):
+				_attack(dist, delta)
+				var plan := _tactic_plan(delta)
+				if plan.is_empty():
+					use_point = dist < 35.0
+					want_v = top_kmh / 3.6
+					aim = _intercept_point()
+				else:
+					want_lat = plan.lat
+					want_v = maxf(plan.v, min_v)
+					use_point = plan.get("ram", false)
+					if use_point:
+						aim = _intercept_point()
+			elif protect and is_instance_valid(protect) and not protect.is_wrecked:
+				var ps := district.offset_of(protect.global_position)
+				want_lat = lane
+				var gap := ps - 12.0 - s
+				want_v = protect.linear_velocity.length() + clampf(gap * 0.4, -8.0, 12.0)
+			else:
+				mode = "pursue"
+		"pursue":
+			if tgt_alive:
+				var ts := district.offset_of(target.global_position)
+				want_lat = clampf(district.lateral_of(target.global_position, ts), -6.0, 6.0)
+				want_v = top_kmh / 3.6 if ts > s - 5.0 else 25.0 / 3.6
+				if ram and dist < 40.0:
+					use_point = true
+					aim = _intercept_point()
+				elif not ram:
+					var gap := ts - s - tail_gap
+					want_v = clampf(target.linear_velocity.length() + gap * 0.5, 0.0, top_kmh / 3.6)
+				_attack(dist, delta)
+		"race":
+			want_v = top_kmh / 3.6
+			if tgt_alive:
+				# Gentle rubber band so a pega stays a fight.
+				var ts := district.offset_of(target.global_position)
+				var lead := s - ts
+				_band = clampf(1.0 - lead * 0.002, 0.85, 1.06)
+				want_v *= _band
+			want_lat = lerpf(lane, 0.0, 0.5)
+
+	var tl := vehicle.global_transform.affine_inverse() * target.global_position if tgt_alive else Vector3.ZERO
+	if tgt_alive and mode in ["pursue", "escort"] and dist < 90.0 and tl.z < 0.0 and absf(tl.x) < 3.5 and not Feel.is_player(vehicle):
+		# Ram pass (2026-12-06): a ram is a shove, not a suicide run. Close in no faster than
+		# RAM_CLOSE over the target's own speed, braking down to it on a comfortable curve, so a
+		# car that sits slow or brakes in front isn't hit at full tilt (and the rammer survives).
+		var tv := maxf(0.0, target.linear_velocity.dot(-vehicle.global_transform.basis.z))
+		var cap := tv + RAM_CLOSE + sqrt(2.0 * RAM_DECEL * maxf(0.0, dist - 6.0))
+		if cap < want_v:
+			want_v = cap
+			ram_capped = true
+	want_lat = clampf(want_lat, -District.ROAD_HALF + 1.5, District.ROAD_HALF - 1.5)
+	want_lat = district.steer_clear(s + look, district.steer_clear(s + 8.0, want_lat))
+	if avoid_traffic and not district.traffic_info.is_empty():
+		_dodge_t -= delta
+		if _dodge_t > 0.0:
+			want_lat = _dodge_lat
+		var av := district.avoid_traffic(vehicle, s, want_lat, v)
+		if av.x != want_lat:
+			_dodge_lat = av.x
+			_dodge_t = 1.2
+			want_lat = av.x
+			use_point = use_point and dist < 25.0
+		want_v = minf(want_v, av.y)
+		# Also brake for whatever sits where the car actually is (mid lane change, or aiming at a target).
+		var here := district.lateral_of(vehicle.global_position, s)
+		if absf(here - want_lat) > 1.2:
+			want_v = minf(want_v, district.avoid_traffic(vehicle, s, here, v).y)
+	if _lat_cmd == INF:
+		_lat_cmd = district.lateral_of(vehicle.global_position, s)
+	var rate := clampf(90.0 / maxf(v, 1.0), 2.5, 8.0) * delta     # m/s sideways: slower at speed
+	_lat_cmd = move_toward(_lat_cmd, want_lat, rate)
+	want_lat = _lat_cmd
+	if not use_point:
+		aim = district.point_at(s + look, want_lat)
+	# Corner speed from the bend radius ahead (v = sqrt(mu g R)).
+	var r := district.min_radius(s, s + maxf(30.0, v * 2.2))
+	# The rubber band reaches the bends too, or a leader limited by corner speed never eases off.
+	var mu := vehicle.tuning.peak_mu * vehicle.surface_multiplier * corner_grip * (minf(_band, 1.0) if mode == "race" else 1.0)
+	want_v = minf(want_v, sqrt(mu * 9.81 * r))
+	# Don't drive past the end of the corridor.
+	var to_end := district.length - 25.0 - s
+	if mode == "race" and not Feel.is_player(vehicle):
+		# Rivals lift just past the finish line, as they always have (the road runs on past it now).
+		to_end = district.goal_s() + 45.0 - s
+	if to_end < 60.0 and nav == null:      # a zone route is re-planned before its end instead
+		want_v = minf(want_v, maxf(0.0, to_end) * 0.5)
+
+	var local := vehicle.global_transform.affine_inverse() * aim
+	var ang := atan2(local.x, -local.z)
+	var steer := clampf(ang * 2.2, -1.0, 1.0)
+	var fwd := vehicle.speed
+	var throttle := clampf((want_v - fwd) * 0.35, 0.0, 1.0)
+	var brake := clampf((fwd - want_v) * (0.6 if ram_capped else 0.12), 0.0, 1.0)
+	if absf(ang) > 1.2 and fwd > 12.0:
+		brake = maxf(brake, 0.6)
+		throttle = 0.0
+
+	# Wedged for a long time (reversing hasn't freed it): put it back on the road, like a tow.
+	if absf(fwd) < 3.0 and want_v > 5.0:
+		_pinned += delta
+	else:
+		_pinned = maxf(0.0, _pinned - delta * 2.0)
+	if _pinned > 8.0:
+		_pinned = 0.0
+		var free_lat: float = District.LANES[1] if district.lateral_of(vehicle.global_position, s) < 0.0 else District.LANES[2]
+		vehicle.teleport(district.frame_at(s + 6.0, district.steer_clear(s + 6.0, free_lat), 0.9))
+		_lat_cmd = free_lat
+		return
+	# Stuck against a wall or a car: back out for a moment.
+	if _reverse > 0.0:
+		_reverse -= delta
+		vehicle.throttle_input = 0.0
+		vehicle.brake_input = 1.0
+		vehicle.steer_input = -signf(steer) if absf(steer) > 0.1 else 1.0
+		vehicle.handbrake_input = false
+		return
+	if throttle > 0.3 and absf(fwd) < 1.5:
+		_stuck += delta
+		if _stuck > 1.6:
+			_reverse = 1.3
+			_stuck = 0.0
+	else:
+		_stuck = maxf(0.0, _stuck - delta)
+	vehicle.steer_input = steer
+	vehicle.throttle_input = throttle
+	vehicle.brake_input = brake
+	vehicle.handbrake_input = false
+
+
+## Zone driving: pick the goal for the current behaviour and keep a route to it.
+func _nav_tick(delta: float) -> void:
+	_nav_t -= delta
+	var r := district as ZoneRoute
+	var stale := nav.rev != _nav_rev       # a street closed under us: re-plan now
+	if r != null and _nav_t > 0.0 and not stale:
+		return
+	_nav_t = 0.5
+	var pos := vehicle.global_position
+	var want := _nav_goal()
+	if r != null:
+		var rs := r.offset_of(pos)
+		var near_end := r.length - rs < 40.0
+		var moved := want.distance_to(_nav_end) > 15.0
+		var off := absf(r.lateral_of(pos, rs)) > r.half_at(rs) + 6.0
+		if near_end and (nav_dest == Vector3.INF or mode == "flee") and pos.distance_to(want) < 45.0:
+			_wander = Vector3.INF          # arrived: wander on (or run on) somewhere new
+			want = _nav_goal()
+			moved = true
+		if not (near_end or moved or off or stale):
+			return
+	var fwd := -vehicle.global_transform.basis.z
+	if vehicle.linear_velocity.length() > 3.0:
+		fwd = vehicle.linear_velocity.normalized()
+	var nr := nav.route(pos, fwd, want)
+	if r != null:
+		r.queue_free()
+	district = nr
+	_nav_end = want
+	_nav_rev = nav.rev
+
+
+func _nav_goal() -> Vector3:
+	var tgt_alive := target != null and is_instance_valid(target) and not target.is_wrecked
+	match mode:
+		"pursue":
+			if tgt_alive:
+				return target.global_position
+		"escort":
+			var guarding := protect != null and is_instance_valid(protect) and not protect.is_wrecked
+			if tgt_alive and (not guarding or vehicle.global_position.distance_to(target.global_position) < 85.0 * aggression):
+				return target.global_position
+			if guarding:
+				return protect.global_position
+			if tgt_alive:
+				return target.global_position
+		"flee":
+			if spooked and tgt_alive and _wander == Vector3.INF:
+				# Run for the node furthest from the hunter, out of a handful.
+				var best := -1.0
+				for k in 6:
+					var n := nav.random_node(_rng, Vector3.INF, 0.0, nav_nodes)
+					var d := nav.zdef.nodes[n].distance_to(target.global_position)
+					if d > best:
+						best = d
+						_wander = nav.zdef.nodes[n]
+	if nav_dest != Vector3.INF and mode in ["race", "cruise"]:
+		return nav_dest
+	if _wander == Vector3.INF:
+		_wander = nav.zdef.nodes[nav.random_node(_rng, vehicle.global_position, 120.0 if nav_nodes.is_empty() else 50.0, nav_nodes)]
+	return _wander
+
+
+func _tactic_plan(delta: float) -> Dictionary:
+	if tactic == "ram" and vehicle.health_fraction() > 0.3:
+		return {}
+	var ts := district.offset_of(target.global_position)
+	var tl := district.lateral_of(target.global_position, ts)
+	var tv := target.linear_velocity.length()
+	var gap_s := ts - s
+	_tac_t -= delta
+	if vehicle.health_fraction() <= 0.3:
+		# Hurt: break off, run ahead and weave, let the rear devices work.
+		_weave_t += delta
+		return {"lat": lane + sin(_weave_t * 0.9) * 2.5, "v": minf(top_kmh / 3.6, tv + 9.0)}
+	match tactic:
+		"flank":
+			# Passenger gun is on the right: sit on the target's left, unless it hugs that wall.
+			var side := -1.0 if tl > -3.5 else 1.0
+			var plan := {"lat": tl + side * 3.6, "v": clampf(tv + gap_s * 0.6, 0.0, top_kmh / 3.6)}
+			if _tac_phase == "swipe":
+				plan.lat = tl + side * 1.2
+				plan.v = tv + 2.0
+				if _tac_t <= 0.0:
+					_tac_phase = ""
+					_tac_t = _rng.randf_range(swipe_every.x, swipe_every.y)
+			elif _tac_t <= 0.0 and absf(gap_s) < 4.0 and absf(tl + side * 3.6 - district.lateral_of(vehicle.global_position, s)) < 1.5:
+				_tac_phase = "swipe"
+				_tac_t = 0.7
+			return plan
+		"block":
+			var ahead := 16.0
+			var plan := {"lat": tl, "v": clampf(tv + (gap_s + ahead) * 0.5, 0.0, top_kmh / 3.6)}
+			if gap_s > -4.0:
+				# Still behind or level: get past on the other lane first.
+				plan.lat = tl + (3.6 if tl < 0.0 else -3.6)
+				plan.v = top_kmh / 3.6
+			elif _tac_phase == "check":
+				plan.v = tv * 0.55
+				if _tac_t <= 0.0:
+					_tac_phase = ""
+					_tac_t = _rng.randf_range(5.0, 8.0)
+			elif _tac_t <= 0.0 and gap_s > -30.0:
+				_tac_phase = "check"
+				_tac_t = 1.1
+			return plan
+	return {}
+
+
+func _intercept_point() -> Vector3:
+	return target.global_position + target.linear_velocity * 0.35
+
+
+## Passenger fire in bursts with lead and spread.
+var _cannon_cd := 1.5
+var _aim_err := Vector3.ZERO
+
+
+func _attack(dist: float, delta: float) -> void:
+	if weapons == null:
+		return
+	weapons.fire_primary = false
+	weapons.fire_secondary = false
+	weapons.fire_heavy = false
+	if target == null or not is_instance_valid(target) or Feel.holding:
+		return
+	# Rear devices: oil or mines when the target sits on our tail; smoke once when chased hard.
+	if weapons.rear_sel != "" and dist < 45.0:
+		var l := vehicle.global_transform.affine_inverse() * target.global_position
+		if l.z > 6.0 and absf(l.x) < 3.0 and _rng.randf() < delta * (0.5 if weapons.rear_sel != "smoke" else 0.25):
+			weapons.fire_secondary = true
+	# Can't see to shoot from inside smoke, or through it.
+	if SmokeScreen.inside(vehicle.global_position) or SmokeScreen.blocks(vehicle.global_position, target.global_position):
+		return
+	# Broadside when the target is alongside.
+	# One shell, then a reload long enough for the player to pull away or answer back.
+	_cannon_cd -= delta
+	if weapons.heavy_sel == "cannon" and dist < 30.0 and _cannon_cd <= 0.0:
+		var la := vehicle.global_transform.affine_inverse() * target.global_position
+		if absf(la.z) < 5.0:
+			weapons.aim_point = target.global_position
+			weapons.fire_heavy = true
+			_cannon_cd = _rng.randf_range(3.5, 5.0)
+	if not can_shoot or dist > 110.0:
+		return
+	_burst -= delta
+	# Police fire in shorter bursts with longer pauses than gangsters: they mostly want you stopped.
+	var rest := 2.4 if mode == "pursue" else 1.4
+	if _burst < -rest:
+		_burst = _rng.randf_range(0.5, 1.1) if mode == "pursue" else _rng.randf_range(0.6, 1.4)
+	# Lead with the relative velocity (bullets inherit ours), plus an aim error that shrinks
+	# while the target holds a steady line: weaving and braking genuinely throw them off.
+	var t := dist / weapons.primary_speed()
+	var rel := target.linear_velocity - vehicle.linear_velocity
+	_aim_err = _aim_err.lerp(Vector3(_rng.randfn(0, 1), _rng.randfn(0, 0.3), _rng.randfn(0, 1)) * (1.0 + target.angular_velocity.length() * 3.0) * Game.enemy_aim_error() * (0.6 + dist / 45.0), delta * 2.0)
+	weapons.aim_point = target.global_position + rel * t + Vector3.UP * 0.3 + _aim_err
+	weapons.fire_primary = _burst > 0.0

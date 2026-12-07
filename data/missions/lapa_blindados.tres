@@ -1,0 +1,49 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "lapa_blindados"
+title = "Os blindados do Major"
+tier = 4
+requires = PackedStringArray()
+district = "porto"
+time_of_day = "noon"
+phone_text = "Ademar. O Major tá mudando o cofre de lugar: dois blindados saindo do cais pela Av. Brasil, com escolta e tudo. Se os dois virarem sucata ele vai ter que aparecer pessoalmente. Doze mil."
+brief = "Destrua os dois blindados do Major no Porto. Eles aguentam muito e atiram de canhão quando você emparelha. Uma caçamba armada vai de escolta."
+pay = 12000
+reputation = 20
+enemies = Array[Dictionary]([{
+"kind": "blindado",
+"lane": 1.75,
+"offset": 260.0,
+"role": "target"
+}, {
+"kind": "blindado",
+"lane": -1.75,
+"offset": 330.0,
+"role": "target"
+}, {
+"kind": "pickup",
+"lane": -5.25,
+"offset": 220.0,
+"role": "escort"
+}])
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Os dois tão na tua frente. Não emparelha com canhão apontado.",
+"who": "Ademar"
+}, {
+"event": "target_down",
+"text": "Um blindado a menos! O Major vai espumar.",
+"who": "Ademar"
+}, {
+"event": "win",
+"text": "Agora ele vai ter que vir pessoalmente.",
+"who": "Ademar"
+}, {
+"event": "lose",
+"text": "Os blindados passaram. O Major ri de nós.",
+"who": "Ademar"
+}])

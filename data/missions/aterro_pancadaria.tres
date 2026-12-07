@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_lny0u"]
+
+[resource]
+script = ExtResource("1_lny0u")
+id = "aterro_pancadaria"
+title = "Pancadaria no Aterro"
+type = "pancadaria"
+requires = PackedStringArray()
+time_of_day = "dusk"
+phone_text = "Aqui é o Bigode, do bicho. A turma do Major resolveu fazer racha no Aterro hoje, tudo de carro roubado. Tira eles da pista no muque, sem tiro, que é pra não chamar a polícia. Pago por cabeça."
+brief = "Dois minutos no Aterro: jogue os carros da turma no muro e no trânsito. Sem armas. Cada takedown paga na hora; bata a meta pelo pagamento do bico (prata e ouro pagam mais)."
+pay = 1200
+reputation = 2
+weapons_allowed = false
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Tão aí na frente. No muque, hein!",
+"who": "Bigode"
+}, {
+"event": "half",
+"text": "Metade do Aterro. Tem mais vindo.",
+"who": "Bigode"
+}, {
+"event": "hurry",
+"text": "Vinte segundos, garoto!",
+"who": "Bigode"
+}, {
+"event": "win",
+"text": "Que festa! Passa aqui pra pegar o teu.",
+"who": "Bigode"
+}, {
+"event": "lose",
+"text": "Fraquinho hoje, hein.",
+"who": "Bigode"
+}])
+time_limit = 120.0
+takedown_goal = 3

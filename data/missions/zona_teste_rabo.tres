@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mde3q"]
+
+[resource]
+script = ExtResource("1_mde3q")
+id = "zona_teste_rabo"
+title = "Teste: rabo no Porto"
+type = "rabo"
+requires = PackedStringArray()
+district = "porto"
+time_of_day = "noon"
+brief = "Siga o comprador até o esconderijo sem ser visto. Nem perto demais, nem longe demais."
+pay = 1000
+reputation = 0
+enemies = Array[Dictionary]([{
+"kind": "sedan",
+"marker": "lead",
+"role": "lead"
+}])
+weather = "clear"
+layout = "porto_saude"
+objectives = Array[Dictionary]([{
+"far": 150.0,
+"kind": "tail",
+"marker": "hideout",
+"near": 35.0
+}])

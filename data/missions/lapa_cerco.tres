@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "lapa_cerco"
+title = "Cerco na Lapa"
+type = "getaway"
+tier = 3
+requires = PackedStringArray()
+district = "santa_teresa"
+time_of_day = "dusk"
+phone_text = "Dona Zezé. Agora é sério: a rádio-patrulha cercou a ladeira e tem barreira no Largo dos Guimarães. Tu desce Santa Teresa com a mala e me encontra lá embaixo. Sem polícia atrás."
+brief = "Fuja pelas ladeiras de Santa Teresa ao entardecer, nos paralelepípedos e trilhos do bonde, com o calor no máximo. Viaturas e rádio-patrulhas na cola, barreiras com espinhos pelo caminho. Zere o calor antes do galpão."
+pay = 7500
+reputation = 15
+start_offset = 70.0
+start_heat = 2
+enemies = Array[Dictionary]([{
+"kind": "patrol",
+"lane": -5.25,
+"offset": 18.0,
+"role": "police"
+}, {
+"kind": "police",
+"lane": 5.25,
+"offset": 18.0,
+"role": "police"
+}])
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Atenção todas as viaturas: Ventania laranja em Santa Teresa, atirem nos pneus!",
+"who": "Rádio PX"
+}, {
+"event": "win",
+"text": "Chegou limpo. Toma, que tu mereceu.",
+"who": "Dona Zezé"
+}, {
+"event": "lose",
+"text": "Perdi a mala e o motorista. Que noite.",
+"who": "Dona Zezé"
+}])

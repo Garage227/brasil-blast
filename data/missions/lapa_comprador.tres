@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_cmp01"]
+
+[resource]
+script = ExtResource("1_cmp01")
+id = "lapa_comprador"
+title = "O comprador"
+type = "rabo"
+requires = PackedStringArray("aterro_intercept")
+district = "lapa"
+time_of_day = "dusk"
+phone_text = "Ademar: \"O sujeito que comprou o uísque das peruas pagou com nota nova demais. Ele tá no Lavradio agora. Segue de longe e me diz pra onde vai a mercadoria.\""
+brief = "Siga o comprador pela Lapa até onde ele guarda a carga, sem chegar perto demais e sem perder ele de vista. Não atire nele. O que tiver lá dentro, a gente vê depois."
+pay = 2200
+reputation = 6
+enemies = Array[Dictionary]([{
+"kind": "sedan",
+"marker": "buyer",
+"role": "lead"
+}])
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "É o sedã bege. Deixa ele andar, tu vem atrás com calma.",
+"who": "Ademar"
+}, {
+"event": "reveal",
+"text": "Caixote da Delegacia do Porto? Isso é apreensão da polícia... Te viram! Sai daí!",
+"who": "Ademar"
+}, {
+"event": "win",
+"text": "Saiu. Agora a gente sabe pra quem o uísque vai. E não é pra bar nenhum.",
+"who": "Ademar"
+}, {
+"event": "lose",
+"text": "Perdeu o homem. Ele vai sumir com tudo agora.",
+"who": "Ademar"
+}])
+weather = "clear"
+layout = "lapa_centro"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "s_lavradio"
+}, {
+"far": 140.0,
+"kind": "tail",
+"marker": "garagem",
+"near": 30.0
+}, {
+"heat": 2,
+"kind": "cordon",
+"markers": ["m1", "m2", "m3"],
+"men": 3
+}, {
+"kind": "exit",
+"markers": ["x1", "x2", "x3"],
+"open": 1
+}])

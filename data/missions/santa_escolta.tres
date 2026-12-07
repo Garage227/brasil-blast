@@ -1,0 +1,95 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_nq0wr"]
+
+[resource]
+script = ExtResource("1_nq0wr")
+id = "santa_escolta"
+title = "Escolta no bondinho"
+type = "escort"
+tier = 2
+requires = PackedStringArray("lapa_getaway")
+district = "santa_teresa"
+time_of_day = "dusk"
+phone_text = "Dona Zezé: \"Eu desço Santa Teresa no meu Galaxie branco às seis. Os homens do Major vão estar na ladeira. Tu anda do meu lado e eu chego viva lá embaixo. Seis mil.\""
+brief = "Proteja o Galaxie branco da Dona Zezé (marca verde) descendo Santa Teresa. Os matadores do Major vêm atrás dela, não de você: intercepte, encoste, derrube. Se ela morrer, acabou. Quanto mais inteira ela chegar, maior o bônus."
+pay = 6000
+reputation = 14
+enemies = Array[Dictionary]([{
+"kind": "sedan",
+"lane": -1.75,
+"offset": 260.0,
+"role": "hunter"
+}, {
+"kind": "sedan",
+"lane": 5.25,
+"offset": 520.0,
+"role": "hunter"
+}, {
+"kind": "pickup",
+"lane": -5.25,
+"offset": 900.0,
+"role": "hunter"
+}, {
+"kind": "sedan",
+"lane": 1.75,
+"offset": 1300.0,
+"role": "hunter"
+}])
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Tô saindo. Fica do meu lado, ouviu?",
+"who": "Dona Zezé"
+}, {
+"event": "half",
+"text": "Metade da ladeira. Meu coração não aguenta isso.",
+"who": "Dona Zezé"
+}, {
+"event": "ally_hurt",
+"text": "Tão me acertando! Cadê tu?",
+"who": "Dona Zezé"
+}, {
+"event": "ambush",
+"text": "Carro parado na ladeira, farol apagado. É emboscada!",
+"who": "Ademar"
+}, {
+"event": "win",
+"text": "Cheguei! Inteira. Quase.",
+"who": "Dona Zezé"
+}, {
+"event": "lose",
+"text": "Galaxie branco abatido na ladeira. Ninguém viu nada.",
+"who": "Rádio PX"
+}])
+chapter = "Capítulo 2 — Lapa e Santa Teresa"
+intro_scene = Array[Dictionary]([{
+"text": "Eu dirijo devagar, que o Galaxie é velho e eu também. Tu fica perto e atira em quem chegar perto de mim.",
+"who": "Dona Zezé"
+}, {
+"text": "Os sedãs vermelhos encostam do lado dela pra o carona atirar. A caçamba preta tenta entrar na frente e frear. Já conhece o jogo.",
+"who": "Ademar"
+}, {
+"text": "Ladeira, paralelepípedo e bonde. A traseira vai querer sair. Deixa ela sair um pouco e segura no volante.",
+"who": "Seu Dito"
+}])
+outro_scene = Array[Dictionary]([{
+"text": "Viva. E com a maquiagem no lugar. O Chico tinha razão sobre ti.",
+"who": "Dona Zezé"
+}, {
+"text": "O caderno não estava com ele quando o pegaram. Ele escondeu antes. A última pessoa que viu o Chico solto foi a Sônia Faísca.",
+"who": "Dona Zezé"
+}, {
+"text": "Ela só fala com quem ganha dela. Boa sorte, menino.",
+"who": "Dona Zezé"
+}])
+ally = {
+"tag": "GALAXIE",
+"colour": Color(0.92, 0.9, 0.84, 1),
+"kind": "sedan",
+"kmh": 78.0,
+"lane": 1.75,
+"model": "sedan",
+"name": "o Galaxie da Dona Zezé",
+"offset": 65.0
+}
+weather = "overcast"

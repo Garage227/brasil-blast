@@ -1,0 +1,176 @@
+# Capítulo 1 — O Ventania
+# Convertido de data/missions/*.tres: intro (job_accept), outro (job_won) e rádio de cada trampo.
+# Formato: docs/STORY_FORMAT.md. Valide com: godot --headless res://tools/story_check.tscn
+
+# ---------------------------------------------------------------- A primeira entrega (prologo_entrega)
+
+=== prologo_entrega_intro
+on: job_accept prologo_entrega
+kind: scene
+title: A primeira entrega
+Seu Dito: Motor de seis cilindros, câmbio de quatro e uma metralhadora no capô que o Chico nunca me explicou. Cuidado com ela.
+Seu Dito: Hoje é só entrega. Três caixotes, três armazéns da Saúde, a ordem tu escolhe. Tudo na porta do Ademar, no cais.
+Seu Dito: Cada caixote no porta-malas te dá um tempinho a mais, mas o carro fica pesado. E tem uma rádio-patrulha rodando o bairro: não encosta nela.
+Seu Dito: Segura o carro nas curvas, que ele é pesado. Pisa fundo saindo delas e a traseira vem junto. Isso é feature, não defeito.
+
+=== prologo_entrega_outro
+on: job_won prologo_entrega
+kind: scene
+Ademar: Então tu é o irmão do Chico. Tem a mesma cara de quem dirige rápido demais.
+Ademar: O Chico me fazia uns serviços. Peruas de contrabando, gente que não paga imposto nem respeito. Ele parava elas no Aterro.
+Ademar: Tô com um trampo desses agora. Paga bem, e o que sobrar no asfalto é teu pra levar pro Seu Dito.
+
+=== prologo_entrega_r_start
+on: job_start prologo_entrega
+kind: radio
+note: início
+Seu Dito: Vai, vai! O Ademar fecha às cinco em ponto.
+
+=== prologo_entrega_r_pickup
+on: job_event prologo_entrega pickup
+kind: radio
+note: pegou um caixote
+Seu Dito: Um no porta-malas. Vai pro próximo, que o relógio não espera.
+
+=== prologo_entrega_r_loaded
+on: job_event prologo_entrega loaded
+kind: radio
+note: carregou os três
+Seu Dito: Tudo carregado. Agora desce pro cais, porta do Ademar.
+
+=== prologo_entrega_r_alarm
+on: job_event prologo_entrega alarm
+kind: radio
+note: bateu na patrulha
+Seu Dito: Encostou na polícia? Tá maluco? Some daí, garoto!
+
+=== prologo_entrega_r_hurry
+on: job_event prologo_entrega hurry
+kind: radio
+note: tempo acabando
+Seu Dito: Tá em cima da hora, garoto! Corta esse trânsito!
+
+=== prologo_entrega_r_win
+on: job_event prologo_entrega win
+kind: radio
+note: venceu
+Ademar: Chegou. Na marca. Gostei.
+
+=== prologo_entrega_r_lose
+on: job_event prologo_entrega lose
+kind: radio
+note: perdeu
+Seu Dito: Fechou a porta na tua cara, né? Amanhã tem mais.
+
+# ---------------------------------------------------------------- Peruas do contrabando (aterro_intercept)
+
+=== aterro_intercept_intro
+on: job_accept aterro_intercept
+kind: scene
+title: Peruas do contrabando
+Ademar: Uma perua e um furgão blindado saem do porto agora, rumo ao túnel. Uísque, cigarro, vitrola. Coisa que não paga imposto.
+Ademar: A escolta anda em sedã vermelho, com um atirador no banco do carona. Eles gostam de encostar do lado. Não deixa.
+Seu Dito: A metralhadora do capô vira só um pouquinho. Mira um pouco à frente de quem corre: a bala demora a chegar.
+Seu Dito: E quando um carro desses virar sucata, passa por cima da caixa amarela. Peça boa vem da rua, não da loja.
+
+=== aterro_intercept_outro
+on: job_won aterro_intercept
+kind: scene
+Seu Dito: Olha o carimbo nesses caixotes, garoto. "Delegacia do Porto". Mercadoria apreendida que nunca chegou no depósito.
+Ademar: Coisa do Major. Ele prende a muamba de manhã e revende de noite. O Chico sabia disso.
+Ademar: Alguém já tinha pago por essa carga. Um sujeito de terno, na Lapa. Quero saber pra onde ele leva o resto.
+
+=== aterro_intercept_r_start
+on: job_start aterro_intercept
+kind: radio
+note: início
+Ademar: Elas estão na tua frente. Pisa.
+
+=== aterro_intercept_r_target_down
+on: job_event aterro_intercept target_down
+kind: radio
+note: alvo destruído
+Ademar: Uma já era. Falta a outra!
+
+=== aterro_intercept_r_half
+on: job_event aterro_intercept half
+kind: radio
+note: metade do caminho
+Ademar: Metade do Aterro. O túnel não espera.
+
+=== aterro_intercept_r_win
+on: job_event aterro_intercept win
+kind: radio
+note: venceu
+Ademar: Beleza. Passa no ferro-velho que eu acerto contigo.
+
+=== aterro_intercept_r_lose
+on: job_event aterro_intercept lose
+kind: radio
+note: perdeu
+Ademar: Que vergonha, rapaz.
+
+# ---------------------------------------------------------------- O comprador (lapa_comprador)
+
+=== lapa_comprador_intro
+on: job_accept lapa_comprador
+kind: scene
+title: O comprador
+Ademar: O homem do terno tá no Lavradio, num sedã de luxo. Pagou as peruas adiantado, com nota novinha.
+Ademar: Fica longe, mas não perde ele. Se ele te ver no retrovisor, some e leva a carga junto.
+Seu Dito: E nada de tiro, Juca. Hoje tu é sombra.
+
+=== lapa_comprador_outro
+on: job_won lapa_comprador
+kind: scene
+Juca: Uma garagem cheia, Seu Dito. Caixote até o teto, tudo com o carimbo da Delegacia do Porto.
+Seu Dito: Então é isso: o Major apreende de manhã, guarda na Lapa e revende de noite. E os homens dele vigiam a porta.
+Ademar: O Chico sabia dessa garagem. Se tu quer saber do teu irmão, começa pelo Tião Cromado. Ele correu com o Chico na última noite.
+
+# ---------------------------------------------------------------- Pega com o Tião Cromado (aterro_pega)
+
+=== aterro_pega_intro
+on: job_accept aterro_pega
+kind: scene
+title: Pega com o Tião Cromado
+Tião Cromado: Então o irmão do Chico quer conversa? Aqui conversa se faz no asfalto, laranjinha.
+Tião Cromado: Do Monumento até o túnel, sem tiro. Se tu ganhar, leva o Cometa e o que eu sei. Se perder, o Ventania é meu.
+Seu Dito: Pega não é guerra: arma travada. É curva, freio e coragem. E o Cometa dele tem mais motor que o teu.
+
+=== aterro_pega_outro
+on: job_won aterro_pega
+kind: scene
+Tião Cromado: Tá bom, tá bom. O carro é teu. Mas escuta: o Chico não fugiu.
+Tião Cromado: Naquela noite ele correu com um carro preto do Major. Ganhou. E aí uma viatura sem placa fechou ele na saída do túnel.
+Tião Cromado: Quem sabe o resto é a Dona Zezé, lá em Santa Teresa. O Chico carregava umas coisas pra ela.
+
+=== aterro_pega_r_start
+on: job_start aterro_pega
+kind: radio
+note: início
+Tião: Três, dois, um... e não chora depois.
+
+=== aterro_pega_r_go
+on: job_event aterro_pega go
+kind: radio
+note: largada
+Tião: Vai!
+
+=== aterro_pega_r_half
+on: job_event aterro_pega half
+kind: radio
+note: metade do caminho
+Tião: Tá me vendo pelo retrovisor?
+
+=== aterro_pega_r_win
+on: job_event aterro_pega win
+kind: radio
+note: venceu
+Tião: Tá bom, tá bom. A chave é tua.
+
+=== aterro_pega_r_lose
+on: job_event aterro_pega lose
+kind: radio
+note: perdeu
+Tião: Volta quando tiver motor.
+

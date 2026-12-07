@@ -1,0 +1,84 @@
+# Release compliance checklist
+
+Dev builds of Brasil Blast are for Daniel only. We use whatever assets serve the game best and log
+them here. Before ANY release build (demo, Next Fest, Early Access, 1.0), go through every row:
+confirm the licence covers a commercial Steam release, add credits, or replace the asset.
+
+Status: `use` = in dev builds now. `ok?` = probably fine, still confirm. `replace` = must be swapped
+or cleared before release.
+
+## Art
+
+| Asset | Where in the game | Source / licence as we know it | Status | What to check |
+|---|---|---|---|---|
+| Huey helicopter (bell-uh-1-iroquois-huey OBJ + textures) | Boss job ponte_gaviao: art/kit/huey/*.res, huey_*.png (combat/helicopter.gd) | Daniel's VietnamPOC_Art, FAB_FBX folder. Its Read-Me credits a FlightGear model (helijah), which is GPL. | replace | GPL art can't ship in a closed game unless relicensed. Either get the author's permission, buy a cleared model, or model our own. Also Bell UH-1 trade dress: a recognisable Bell airframe may need a licence from Bell Textron; an invented look avoids it. German SAR markings were painted out of the skin. |
+| Coconut palms (Tropical_Jungle_Pack, SM_PalmCoconut_01-04) | Aterro, Copacabana and other roadsides: art/kit/palm_*.res, palm_*.png | Fab, believed Standard licence | ok? | VN_ASSETS_v0_1.md says the library's licence scope is "private, non-commercial POC". Confirm each Fab item is Fab Standard (commercial OK, engine-agnostic) and not a personal or Epic-only licence. |
+| Any further Fab packs we adapt (SM_Roads, DefectProps, Fishing_boats, PN_ foliage) | not yet in the game | Fab | ok? | Same check per pack. |
+| Original cars, cockpits, CityKit facades, skyline | everywhere | Made by us in code | ok | Car shapes are "lookalikes" with invented names/badges: check none copies a real badge, grille logo or trade dress too closely (hero Opala SS lookalike above all). |
+| UI fonts: Racing Sans One, Saira Condensed (Bold/SemiBold/Medium), Courier Prime (Regular/Bold), Abril Fatface (art/fonts/) | all menus, HUD, Dossiê story layer (ui/ui_style.gd, ui/theme/) | Google Fonts, SIL Open Font License 1.1 (OFL_*.txt next to the fonts) | ok | OFL allows embedding in a commercial game; keep the licence files in the build and list the fonts in the credits. Don't sell the fonts on their own or rename modified copies with the reserved names. |
+| UI font: Special Elite (art/fonts/SpecialElite-Regular.ttf) | Dossiê stamps, receipts, file cards | Google Fonts, Apache License 2.0 (LICENSE_SpecialElite.txt) | ok | Keep the licence text and a credit. |
+| Weapons, hardpoint kits, mines/caltrops, vanity plates, mirror charms, hood mascots, decals, aero (art/gun_art.gd, art/vanity_art.gd) | every car's armament, garage vanity | Made by us in code; plate/decal text uses the fonts listed above | ok | Weapon shapes are generic (no real gun maker's look or marks). Plate format follows the public 1969-90 Brazilian private-plate style with invented registrations. Decal "TRI 70" refers to the 1970 Cup win as a period slogan: no CBF/FIFA marks or crests. |
+| Title backdrop art/ui/title_bg.jpg | main menu | Rendered from our own game (tools/loop_shots ui_title_night) | ok | Nothing to clear. |
+
+## Audio and music
+
+| Asset | Where | Source / licence | Status | What to check |
+|---|---|---|---|---|
+| Sonniss #GameAudioGDC bundle sounds | most SFX, engine layers (tools/make_engine_rec.py, make_engine_six.py, make_sfx_hifi.py, import_dev_audio.py) | Royalty-free, commercial use; raw files may not be redistributed on their own; no AI training | ok? | Sounds must stay processed/embedded in the game (they are, in .wav/.ogg inside the pack). Keep the Sonniss licence text with the project. |
+| District beds: sea_bed, ship_horn, samba_bar | Aterro/Porto/Lapa ambience (tools/make_district_beds.py) | Our own synthesis, no samples | ok | Nothing to clear. |
+| UI and small one-shots: phone_ring, beep, beep_go, ui_click, shift, pickup, radio_squelch, backfire, glass, scrape | Hub phone, countdown, menus, gear change, cash, radio, rocket back-blast, glass, scrapes (tools/make_ui_sfx_hifi.py, 2026-12-07) | Our own synthesis, no samples | ok | Nothing to clear. |
+| Crash layers: crumple(_2,_3), clank(_2,_3), fire_crackle | Wreck crumple, loose parts landing, burning wrecks (tools/make_crash_sfx.py) | Our own synthesis, no samples | ok | Nothing to clear. |
+| Helicopter rotor loop (audio/heli_rotor.ogg) | boss | Freesound #156906 by Rmutt, CC0 | ok | Credit optional; keep the link. |
+| Score and radio music (tools/make_music.py, make_radio.py, radio_content.py) | score cues, 4 radio stations, tapes | Original compositions rendered with GeneralUser GS SoundFont (S. Christian Collins) | ok? | GeneralUser GS licence allows use in rendered music; confirm and credit. Make sure no melody borrows a real song. |
+| Radio voices (Piper TTS, pt-BR "edresson") | radio DJs, jingles, ads | Piper voice model, CC BY 4.0 | replace | Temporary. Record real announcers (script: tools/radio_vo_script.md). If any TTS stays, CC BY needs a credit and the voice's dataset terms need a check. |
+| Any further audio or music Daniel brings in | - | - | log here | Daniel 2026-12-05: all audio/music is for his build; add each new source to this table. |
+
+## Names, places, brands
+
+| Item | Status | What to check |
+|---|---|---|
+| Real places (Aterro do Flamengo, Lapa arches, Santa Teresa, Copacabana, Ponte Rio-Niterói, Maracanã, Corcovado, Bondinho) | ok? | Place names are generally fine; the Cristo Redentor image is controlled by the Archdiocese of Rio. Check before using it in the store art or trailer. |
+| Car makes and models | ok? | Invented names and badges in-game. Check store copy and trailers too. |
+| Military/police look (Major's forces, the helicopter) | ok? | Invented insignia only; no real PM/Army crests. |
+| Reference games (Interstate '76, Episode I Racer, Driver, Burnout) | ok | Mechanics only. Never use their names in store copy beyond "inspired by" press talk, and no assets. |
+
+## Code and tools
+
+| Item | Status | What to check |
+|---|---|---|
+| Godot 4.7.2 (MIT), Jolt (MIT) | ok | Godot licence text in the credits screen / a third-party notices file. |
+| I26 reference (GPL v3) | ok | Ideas only; no code copied. Keep it that way. |
+| Daniel's CREDITS for VietnamPOC_Art | check | Several items are labelled "Fab Standard" in his notes; verify each against the Fab purchase records. |
+
+## Extras gallery (data/extras.json)
+
+Every entry has `source` and `licence` fields. In-world pieces (front pages, radio bulletins, adverts) are ours. Archive photos and films must each be checked: public domain in Brazil AND the US, or licensed, with the credit line the archive asks for. Research and sources: https://claude.ai/artifact/BiXyGQg6gB1FD6BLtfftUa
+
+## Story music slots (data/story/music.json, added 2026-12-06)
+
+Real commercial songs used as temp tracks in Daniel's dev build. The game loads them from the user folder (`user://story_songs/<cue>.mp3|ogg`), never from the project, so an export cannot carry them; `res://audio/story_songs/` also works but must stay empty in any release. **Before any release build:** confirm `audio/story_songs/` is empty or absent, and either license each song (sync + master) or replace the cue with original score. Each cue has an original-score fallback already.
+
+| Cue | Song | Artist | Status |
+|---|---|---|---|
+| maria_fumaca | Maria Fumaça (1977) | Banda Black Rio | dev only, needs licence or replacement |
+| curvas_santos | As Curvas da Estrada de Santos (1969) | Roberto Carlos | dev only, needs licence or replacement |
+| preciso_me_encontrar | Preciso Me Encontrar (1976) | Cartola | dev only, needs licence or replacement |
+| br3 | BR-3 (1970) | Tony Tornado | dev only, needs licence or replacement |
+| nem_vem | Nem Vem Que Não Tem (1967) | Wilson Simonal | dev only, needs licence or replacement |
+| som_sangue_raca | Som, Sangue e Raça (1971) | Dom Salvador e Abolição | dev only, needs licence or replacement |
+| imunizacao | Imunização Racional (Que Beleza) (1975) | Tim Maia | dev only, needs licence or replacement |
+| alquimistas | Os Alquimistas Estão Chegando (1974) | Jorge Ben | dev only, needs licence or replacement |
+| foi_um_rio | Foi Um Rio Que Passou em Minha Vida (1970) | Paulinho da Viola | dev only, needs licence or replacement |
+| velha_roupa | Velha Roupa Colorida (1976) | Elis Regina | dev only, needs licence or replacement |
+| mandamentos_black | Mandamentos Black (c. 1977) | Gerson King Combo | dev only, needs licence or replacement |
+| colecao | Coleção (1976) | Cassiano | dev only, needs licence or replacement |
+| gostava_tanto | Gostava Tanto de Você (1973) | Tim Maia | dev only, needs licence or replacement |
+| canto_ossanha | Canto de Ossanha (1966) | Baden Powell e Vinícius de Moraes | dev only, needs licence or replacement |
+| fe_cega | Fé Cega, Faca Amolada (1975) | Milton Nascimento e Beto Guedes | dev only, needs licence or replacement |
+| aquele_abraco | Aquele Abraço (1969) | Gilberto Gil | dev only, needs licence or replacement |
+
+Story text and VO: all scene text is ours. Story VO (`audio/vo/`) is empty; when lines are recorded, keep the actor releases with the takes.
+
+Bodywork pass (2026-12-06): dents, loose parts, engine bays and door cards are built in code from
+the existing car meshes (`vehicle/car_deform.gd`); sounds reuse existing `debris`, `impact` and
+`crash_heavy`. No new outside assets.

@@ -1,0 +1,76 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_fhsj8"]
+
+[resource]
+script = ExtResource("1_fhsj8")
+id = "prologo_entrega"
+title = "A primeira entrega"
+type = "coleta"
+requires = PackedStringArray()
+district = "porto"
+time_of_day = "noon"
+phone_text = "Seu Dito: \"Três caixotes de peças pro Ademar, um em cada armazém da Saúde. Ele fecha a porta do cais às cinco e não abre pra ninguém. E vê se não amassa o carro do teu irmão.\""
+brief = "Pegue os três caixotes nos armazéns da Saúde, na ordem que quiser, e leve tudo até a porta do Ademar, no cais. Cada caixote dá mais 40 s, mas pesa no carro. Uma rádio-patrulha roda o bairro: se encostar nela, a polícia vem."
+pay = 1500
+reputation = 5
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Vai, vai! O Ademar fecha às cinco em ponto.",
+"who": "Seu Dito"
+}, {
+"event": "half",
+"text": "Metade do caminho. Não larga o pé agora.",
+"who": "Seu Dito"
+}, {
+"event": "hurry",
+"text": "Tá em cima da hora, garoto! Corta esse trânsito!",
+"who": "Seu Dito"
+}, {
+"event": "win",
+"text": "Chegou. Na marca. Gostei.",
+"who": "Ademar"
+}, {
+"event": "lose",
+"text": "Fechou a porta na tua cara, né? Amanhã tem mais.",
+"who": "Seu Dito"
+}])
+chapter = "Capítulo 1 — O Ventania"
+intro_scene = Array[Dictionary]([{
+"text": "Motor de seis cilindros, câmbio de quatro e uma metralhadora no capô que o Chico nunca me explicou. Cuidado com ela.",
+"who": "Seu Dito"
+}, {
+"text": "Hoje é só entrega. Três caixotes, três armazéns da Saúde, a ordem tu escolhe. Tudo na porta do Ademar, no cais.",
+"who": "Seu Dito"
+}, {
+"text": "Segura o carro nas curvas, que ele é pesado. Pisa fundo saindo delas e a traseira vem junto. Isso é feature, não defeito.",
+"who": "Seu Dito"
+}])
+outro_scene = Array[Dictionary]([{
+"text": "Então tu é o irmão do Chico. Tem a mesma cara de quem dirige rápido demais.",
+"who": "Ademar"
+}, {
+"text": "O Chico me fazia uns serviços. Peruas de contrabando, gente que não paga imposto nem respeito. Ele parava elas no Aterro.",
+"who": "Ademar"
+}, {
+"text": "Tô com um trampo desses agora. Paga bem, e o que sobrar no asfalto é teu pra levar pro Seu Dito.",
+"who": "Ademar"
+}])
+time_limit = 75.0
+weather = "clear"
+layout = "porto_saude"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "s_entrega"
+}, {
+"kind": "pickup",
+"kg_each": 60.0,
+"markers": ["w1", "w2", "w3"],
+"seconds_each": 40.0
+}, {
+"kind": "deliver",
+"marker": "ademar"
+}, {
+"kind": "patrol",
+"count": 1
+}])

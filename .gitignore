@@ -1,0 +1,13 @@
+# Godot 4 (best practices: ignore the editor cache, keep *.import files)
+.godot/
+/android/
+
+# Builds and local junk
+/build/
+/export/
+*.exe
+*.pck
+*.tmp
+Thumbs.db
+.DS_Store
+__pycache__/

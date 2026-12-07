@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mg6ap"]
+
+[resource]
+script = ExtResource("1_mg6ap")
+id = "lapa_pancadaria"
+title = "Pancadaria na Lapa"
+type = "pancadaria"
+tier = 2
+requires = PackedStringArray()
+district = "lapa"
+time_of_day = "night"
+phone_text = "Bigode de novo. Agora é na Lapa, de madrugada, e os moleques vieram de carro forte. Rua estreita, curva fechada: é parede pra todo lado. Mesma regra: no muque."
+brief = "Cem segundos na Lapa à noite, ruas estreitas e mais gente na pista. Sem armas. Takedowns pagam na hora; bata a meta pelo bico."
+pay = 2000
+reputation = 2
+start_offset = 70.0
+weapons_allowed = false
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Lapa é parede pra todo lado. Aproveita.",
+"who": "Bigode"
+}, {
+"event": "half",
+"text": "Passou dos Arcos? Continua!",
+"who": "Bigode"
+}, {
+"event": "hurry",
+"text": "Tá acabando o tempo!",
+"who": "Bigode"
+}, {
+"event": "win",
+"text": "A Lapa vai falar disso uma semana.",
+"who": "Bigode"
+}, {
+"event": "lose",
+"text": "Na próxima, mais pé.",
+"who": "Bigode"
+}])
+time_limit = 100.0
+takedown_goal = 4

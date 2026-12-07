@@ -1,0 +1,8 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://tools/zone_preview.gd" id="1"]
+[ext_resource type="Resource" path="res://data/zones/porto_saude.tres" id="2"]
+
+[node name="ZonePreview" type="Node3D"]
+script = ExtResource("1")
+zone = ExtResource("2")

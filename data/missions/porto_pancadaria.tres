@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_lny0u"]
+
+[resource]
+script = ExtResource("1_lny0u")
+id = "porto_pancadaria"
+title = "Pancadaria no Pátio"
+type = "pancadaria"
+requires = PackedStringArray()
+time_of_day = "dusk"
+phone_text = "Aqui é o Bigode, do bicho. A turma do Major tá fazendo racha no pátio do Cais, de carro roubado, no meio dos contêineres. Joga eles nas pilhas e nas pernas dos guindastes. Sem tiro, que o vigia é meu primo. Pago por cabeça."
+brief = "Dois minutos no pátio do Cais: jogue os carros da turma nos contêineres e nas pernas dos guindastes. Sem armas. Cada takedown paga na hora; bata a meta pelo pagamento do bico (prata e ouro pagam mais)."
+pay = 1300
+reputation = 2
+weapons_allowed = false
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Tão rodando o pátio. No muque, hein!",
+"who": "Bigode"
+}, {
+"event": "half",
+"text": "Tem mais entrando pelo portão.",
+"who": "Bigode"
+}, {
+"event": "hurry",
+"text": "Vinte segundos, garoto!",
+"who": "Bigode"
+}, {
+"event": "win",
+"text": "Que festa! Passa aqui pra pegar o teu.",
+"who": "Bigode"
+}, {
+"event": "lose",
+"text": "Fraquinho hoje, hein.",
+"who": "Bigode"
+}])
+time_limit = 120.0
+takedown_goal = 3
+district = "porto"
+layout = "porto_saude"
+enemies = Array[Dictionary]([{
+"kind": "sedan",
+"marker": "y_b2",
+"role": "brawler"
+}, {
+"kind": "pickup",
+"marker": "y_b3",
+"role": "brawler"
+}])
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "y_start"
+}, {
+"kind": "area",
+"rect": Rect2(-6, 13, 372, 213)
+}, {
+"kind": "brawl",
+"max_alive": 3,
+"spawn_markers": ["y_b1", "y_b2", "y_b3", "y_b4"]
+}])

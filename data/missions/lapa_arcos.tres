@@ -1,0 +1,77 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mha8k"]
+
+[resource]
+script = ExtResource("1_mha8k")
+id = "lapa_arcos"
+title = "Samba debaixo dos Arcos"
+type = "escort"
+requires = PackedStringArray("prologo_entrega")
+district = "lapa"
+time_of_day = "night"
+phone_text = "Ademar: \"A Kombi da escola de samba leva a fantasia do mestre-sala pro ensaio, passando debaixo dos Arcos. Tem gente que não quer esse desfile na rua. Tu vai do lado dela.\""
+brief = "Proteja a Kombi da escola de samba (marca verde) à noite: duas voltas em torno dos Arcos e depois morro acima até a quadra. A turma espera nas ruas de travessa e sai quando a Kombi passa. Se a Kombi cair, acabou."
+pay = 2400
+reputation = 6
+enemies = Array[Dictionary]([{
+"kind": "sedan",
+"marker": "h1",
+"role": "hunter"
+}, {
+"kind": "sedan",
+"marker": "h2",
+"role": "hunter"
+}, {
+"kind": "sedan",
+"marker": "h3",
+"role": "hunter"
+}, {
+"kind": "pickup",
+"marker": "h4",
+"role": "hunter"
+}])
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "A Kombi saiu. Fica perto, que esse povo não respeita nem fantasia.",
+"who": "Ademar"
+}, {
+"event": "half",
+"text": "Olha o bonde lá em cima dos Arcos. Metade do caminho.",
+"who": "Ademar"
+}, {
+"event": "ally_hurt",
+"text": "Tão furando a Kombi! Tira eles de lá!",
+"who": "Ademar"
+}, {
+"event": "win",
+"text": "Chegou! O mestre-sala vai brilhar.",
+"who": "Ademar"
+}, {
+"event": "lose",
+"text": "Kombi atingida na Lapa. Fantasias espalhadas pela rua.",
+"who": "Rádio PX"
+}])
+ally = {
+"tag": "KOMBI",
+"colour": Color(0.95, 0.92, 0.85, 1),
+"kind": "van",
+"kmh": 70.0,
+"lane": 1.75,
+"model": "van",
+"name": "a Kombi da escola de samba",
+"marker": "kombi",
+"offset": 60.0
+}
+landmark = "arcos"
+layout = "lapa_centro"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "s_arcos"
+}, {
+"finish": "ensaio",
+"kind": "escort",
+"laps": 2.0,
+"loop": ["k1", "k2", "k3", "k4"],
+"wake": 60.0
+}])

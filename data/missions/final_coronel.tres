@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "final_coronel"
+title = "Major Sousa"
+type = "pega"
+tier = 4
+requires = PackedStringArray("ponte_gaviao")
+time_of_day = "dusk"
+final = true
+phone_text = "Aqui é o Major. Tu me custou dois blindados e o meu nome no jornal. Aterro, ao pôr do sol. Sem regra, sem polícia. Quem chegar no túnel inteiro fica com a cidade."
+brief = "O duelo final: corrida armada contra o Major e o seu fastback preto pelo Aterro. Chegue primeiro ao túnel ou transforme o carro dele em sucata."
+pay = 25000
+reputation = 60
+enemies = Array[Dictionary]([{
+"kind": "coronel",
+"lane": 1.75,
+"offset": 40.0,
+"role": "rival"
+}])
+rival_name = "Major"
+pink_slip = "viuva_negra"
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Reza, moleque.",
+"who": "Major"
+}, {
+"event": "go",
+"text": "Agora!",
+"who": "Major"
+}, {
+"event": "half",
+"text": "Ainda tem muito Aterro pra tu morrer.",
+"who": "Major"
+}, {
+"event": "win",
+"text": "...O Rio é teu.",
+"who": "Major"
+}, {
+"event": "lose",
+"text": "Ninguém ganha do Major.",
+"who": "Major"
+}])
+chapter = "Capítulo 4 — O Major"
+intro_scene = Array[Dictionary]([{
+"text": "Tu me custou o comboio, o caderno e o preso. Agora vai me custar o resto da tua vida curta.",
+"who": "O Major"
+}, {
+"text": "Aterro, do Monumento ao túnel. Com arma. Quem chegar inteiro fica com a cidade.",
+"who": "O Major"
+}, {
+"text": "O carro preto dele é blindado e tem óleo na traseira. Não cola atrás dele. Ataca do lado e pela frente.",
+"who": "Chico Ventania"
+}, {
+"text": "Eu te dei tudo que essa oficina tem, garoto. Agora é contigo.",
+"who": "Seu Dito"
+}])
+outro_scene = Array[Dictionary]([{
+"text": "O fastback preto do Major queimou na entrada do túnel. O jornal da manhã trouxe o caderno inteiro, nome por nome.",
+"who": "Narrador"
+}, {
+"text": "A oficina é tua agora, irmão. Eu volto a correr. Tu ficou bom demais nisso.",
+"who": "Chico Ventania"
+}, {
+"text": "E o telefone não para de tocar. Vai atender ou não vai?",
+"who": "Seu Dito"
+}])
+weather = "rain"

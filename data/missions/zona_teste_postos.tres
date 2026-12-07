@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_5mf6o"]
+
+[resource]
+script = ExtResource("1_5mf6o")
+id = "zona_teste_postos"
+title = "Teste: postos no Porto"
+type = "postos"
+requires = PackedStringArray()
+district = "porto"
+time_of_day = "noon"
+brief = "Passe pelos quatro postos na ordem que quiser."
+pay = 1000
+reputation = 0
+time_limit = 150.0
+weather = "clear"
+layout = "porto_saude"
+objectives = Array[Dictionary]([{
+"kind": "checkpoints",
+"markers": ["c1", "c2", "c3", "c4"]
+}])

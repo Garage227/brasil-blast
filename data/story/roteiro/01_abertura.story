@@ -1,0 +1,88 @@
+# ROTEIRO DE TRABALHO v0.2 — Abertura (rascunho; o Daniel reescreve depois do vertical slice)
+# Antagonista: MAJOR SOUSA (E2, 2ª Seção do Comando Militar do Leste). Substitui "o Coronel" em todo texto.
+# Formato: docs/STORY_FORMAT.md. Os beats com replaces: aposentam os antigos sem apagar nada.
+# Referências: Akira (abertura: o mundo e as facções mostrados numa perseguição, cor de noite),
+# Cidade de Deus (narrador que é o irmão "que sobrou", freeze-frames), O Agente Secreto (o regime
+# como papelada, telefone e gente educada).
+
+# ================================================================ cold open: o Rio numa perseguição
+
+=== abertura_akira
+on: prologue
+replaces: abertura_aterro
+title: Rio de Janeiro, 1974
+note: Akira. A abertura apresenta a cidade e as facções enquanto o Chico corre. Uma linha por dono de território. Cor de noite: sódio laranja, neon, farol. Narra o Juca, em retrospecto (Cidade de Deus).
+[letterbox: on]
+[shot: stage district=aterro tod=night cam=sky move=pan time=14 at=200 cars=hero_coupe,viuva_negra]
+[music: som_sangue_raca]
+> Rio de Janeiro, 1974. Asfalto novo, ponte nova, túnel novo. E cada pedaço de rua com dono.
+[shot: stage district=lapa tod=night cam=side move=pan at=400 cars=sedan,wagon people=bigode]
+Juca: O bicho é do Bigode. Ele paga por cabeça e nunca esquece um rosto. O que é um problema pra quem tem um gêmeo.
+[shot: stage district=lapa tod=night cam=low move=orbit at=300 people=mestre_surdo]
+Juca: O sábado é do Trovão Black. Quando o paredão liga, a Lapa inteira treme e a polícia finge que é trovoada.
+[shot: stage district=porto tod=night cam=wide move=push at=800 cars=patrol,patrol,blindado]
+Juca: A madrugada é da Rádio PX. Viatura com placa, viatura sem placa. As sem placa são as que tu tem que temer.
+[shot: stage district=porto tod=night cam=low move=rise at=900 cars=blindado people=major_sousa]
+Juca: E o resto é do Major. Ninguém nunca viu ele gritar. Ninguém nunca viu ele perder.
+[freeze]
+[card: Este é o Major Sousa. | Segunda Seção do Comando Militar do Leste. Prende a muamba do porto de manhã e revende de noite. A Viúva Negra é o único carro preto que a polícia não para. | who=major_sousa]
+[shot: stage district=aterro tod=night cam=cockpit move=none at=100 cars=hero_coupe people=chico]
+Juca: E esse aí é o meu irmão. Chico Ventania. Na rua ele era lenda. Em casa ele era o que comia primeiro.
+Chico Ventania: Motor feito, blindagem, foguete e mina. Ganhei o pega do Major e ele não paga aposta. Manda buscar.
+Chico Ventania: Até o túnel ninguém me pega. Bora, Ventania.
+[letterbox: off]
+
+# ================================================================ três semanas depois: a oficina, a Lia, a conta
+
+=== abertura_oficina
+on: new_career
+replaces: abertura_tres_semanas
+title: Madureira, três semanas depois
+note: Cidade de Deus (o narrador se apresenta pelo que não é). Gone in 60 Seconds (a crew aparece pela oficina: Seu Dito, a Lia na solda). Comédia de gêmeos: quem conhece nunca confunde.
+[shot: stage district=oficina tod=dusk cam=wide move=push cars=hero_coupe people=seu_dito,juca,lia]
+[music: preciso_me_encontrar]
+> Na boca do túnel, uma viatura sem placa fechou a pista. Ninguém viu o Chico sair do carro. Ninguém viu ele de novo.
+> Três semanas depois, o fastback laranja voltou pro ferro-velho do Seu Dito todo furado de bala. Quem foi buscar foi o irmão gêmeo.
+[shot: heads left=juca right=seu_dito]
+Seu Dito: Tu tá mais gordo que ele, Juca. E penteia o cabelo pro lado errado. Ninguém que conhece o Chico ia te confundir.
+Juca: A polícia diz que ele fugiu.
+Seu Dito: A polícia diz muita coisa. Essa rua não acredita em nenhuma.
+Seu Dito: Voltou pelado: sem foguete, sem mina, lataria uma peneira. O que prestava, os homens do Major arrancaram.
+[sfx: scrape]
+> Debaixo do carro, uma máscara de solda levanta.
+Lia: A metralhadora do capô ficou. Ninguém achou o parafuso escondido. Eu achei.
+Juca: E tu é...?
+Lia: A que conserta o que o teu irmão quebrava. Lia. Chave-de-Boca, se tu me irritar.
+Seu Dito: E o teu irmão me deixou três meses de oficina pendurados. Agora a conta é tua. Parcela a cada três dias.
+Seu Dito: O telefone dessa oficina não para. Faz uns trampos, paga a conta e, quem sabe, descobre onde o Chico se meteu.
+Lia: E não me traz o carro desse jeito de novo.
+
+# ================================================================ o cold open no rádio, com o Major
+
+=== prologo_chico_r_backup_major
+on: job_event prologo_chico backup
+kind: radio
+replaces: prologo_chico_r_backup
+Rádio PX: Ordem do Major. Fechem esse fastback antes do túnel.
+
+=== prologo_chico_r_block_major
+on: job_event prologo_chico block
+kind: radio
+replaces: prologo_chico_r_block
+Chico Ventania: Viatura sem placa na boca do túnel... isso não é polícia, é gente do Major. Irmão, se tu ouvir isso...
+
+=== prologo_chico_r_lose_major
+on: job_event prologo_chico lose
+kind: radio
+replaces: prologo_chico_r_lose
+Rádio PX: Fastback contido. O carro vai pro ferro-velho. O motorista vai pro Major.
+
+# ================================================================ a conta do Seu Dito
+
+=== conta_zerada_major
+on: debt_paid
+kind: phone
+replaces: conta_zerada
+note: Seu Dito fecha a conta e devolve a pergunta que importa.
+Seu Dito: Conta zerada. Quem diria, o gêmeo gordinho do Ventania honra o nome.
+Seu Dito: Agora vai ver o que o Major fez com teu irmão. E não me traz o carro desse jeito, que a Lia já reclamou.
