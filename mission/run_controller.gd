@@ -200,6 +200,8 @@ func _ready() -> void:
 			hud.hint("%s: %s" % [WeaponSystem.SPECS[id].name, GameInput.weapon_key(id, false)])
 	if def.type != "ambush":
 		hud.hint("Nitro: %s / %s" % [GameInput.key_name("boost"), GameInput.pad_text(GameInput.button_name(GameInput.pad_button("boost")))])
+	if zone_job:
+		hud.hint("Seta verde: o caminho pelas ruas até o próximo objetivo. O mapa mostra a mesma rota.")
 	var night: bool = _tod() == "night"
 	district.set_night(night or weather_kind == "storm")
 	for v in [player] + enemies:
@@ -416,8 +418,11 @@ func _spawn_enemy(kind: String, offset: float, lane: float, role: String, model 
 	v.tyre_kind = ENEMY_TYRES.get(kind, "radial")
 	# Wreck pass: enemies toughen 10% per tier (was 18%), so a tier-matched escort takes about
 	# 4 to 8 s of held trigger at a realistic hit rate instead of 10+ at tier 4.
-	v.armour_hp = spec.armour * (1.0 + 0.10 * (def.tier - 1))
-	v.chassis_hp = spec.chassis * (1.0 + 0.10 * (def.tier - 1))
+	# Tier 1 enemies are 15% softer (Ch1 polish phase 3: trigger time per kill ran 12-15 s against
+	# a 4-8 s target with the stock MG); each tier above adds 10%.
+	var hp_k := (1.0 + 0.10 * (def.tier - 1)) * (0.85 if def.tier <= 1 else 1.0)
+	v.armour_hp = spec.armour * hp_k
+	v.chassis_hp = spec.chassis * hp_k
 	v.name = "%s_%d" % [kind, enemies.size()]
 	add_child(v)
 	if xf is Transform3D:
@@ -968,8 +973,8 @@ func _spawn_ally() -> void:
 	v.model_kind = spec.get("model", e.model)
 	v.body_color = spec.get("colour", Color(0.92, 0.9, 0.84))
 	v.team = 0
-	v.armour_hp = 120.0
-	v.chassis_hp = 300.0
+	v.armour_hp = float(spec.get("armour", 120.0))      # per job in the MissionDef's ally dict
+	v.chassis_hp = float(spec.get("chassis", 300.0))
 	v.name = "Ally"
 	add_child(v)
 	if zone and spec.has("marker"):

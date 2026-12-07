@@ -56,7 +56,7 @@ outro_scene = Array[Dictionary]([{
 "text": "Tô com um trampo desses agora. Paga bem, e o que sobrar no asfalto é teu pra levar pro Seu Dito.",
 "who": "Ademar"
 }])
-time_limit = 75.0
+time_limit = 90.0
 weather = "clear"
 layout = "porto_saude"
 objectives = Array[Dictionary]([{

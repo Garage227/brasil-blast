@@ -66,8 +66,45 @@ func _ready() -> void:
 	Game.display_changed.connect(_sync_perf)
 
 
+var _guide_t := 0.0
+var _guide_on := false
+var _guide_ang := 0.0                       ## radians, 0 = straight ahead, + = to the right
+var _guide_pts: Array[Vector3] = []
+
+
+## The way to the zone job's goal through the streets, re-planned a few times a second.
+func _update_guide(delta: float) -> void:
+	_guide_on = false
+	if run == null or run.zone == null or run.zone_job == null or run.player == null or run.state != "live":
+		return
+	var goal: Vector3 = run.zone_job.goal_point
+	if goal == Vector3.INF:
+		return
+	var pp: Vector3 = run.player.global_position
+	var fwd: Vector3 = -run.player.global_transform.basis.z
+	fwd.y = 0.0
+	_guide_t -= delta
+	if _guide_t <= 0.0 or _guide_pts.is_empty():
+		_guide_t = 0.4
+		_guide_pts = run.zone.path_points(pp, fwd, goal)
+		_guide_pts[0] = pp
+	# Aim at the first corner at least 18 m away (or the goal): far enough to read as a turn.
+	var aim := goal
+	for i in range(1, _guide_pts.size()):
+		if Vector2(_guide_pts[i].x - pp.x, _guide_pts[i].z - pp.z).length() > 18.0:
+			aim = _guide_pts[i]
+			break
+	var to := aim - pp
+	to.y = 0.0
+	if to.length() < 1.0 or fwd.length() < 0.1:
+		return
+	_guide_ang = fwd.normalized().signed_angle_to(to.normalized(), Vector3.DOWN)
+	_guide_on = true
+
+
 func _process(delta: float) -> void:
 	_perf_tick()
+	_update_guide(delta)
 	if run == null or run.player == null:
 		return
 	if not _hooked:
@@ -556,6 +593,15 @@ func _draw_hud() -> void:
 		var sr := Rect2((vs.x - stw - 40 * k) * 0.5, orr.end.y + 10 * k, stw + 40 * k, 24 * k)
 		_plate(sr, Color(0.07, 0.07, 0.08, 0.75), 8 * k)
 		_text(Vector2(0, sr.position.y + 18 * k), run.objective_sub.to_upper(), sfs, UIStyle.YELLOW, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+	# Guide arrow on zone jobs (Ch1 polish phase 3): which way to turn for the next objective,
+	# along the streets, not as the crow flies. A badge left of the objective plate.
+	if _guide_on and run.objective != "":
+		var gc := Vector2(orr.position.x - 30 * k, orr.get_center().y)
+		canvas.draw_circle(gc, 21 * k, Color(0.07, 0.07, 0.08, 0.85))
+		canvas.draw_arc(gc, 21 * k, 0.0, TAU, 32, UIStyle.GOOD, 2.0 * k)
+		var d := Vector2(sin(_guide_ang), -cos(_guide_ang))
+		var sd := Vector2(-d.y, d.x)
+		canvas.draw_colored_polygon(PackedVector2Array([gc + d * 15 * k, gc - d * 9 * k + sd * 11 * k, gc - d * 4 * k, gc - d * 9 * k - sd * 11 * k]), UIStyle.GOOD)
 	# Mini-boss bar under the objective.
 	var by := obj_y + 56 * k
 	for e in run.enemies:
@@ -890,6 +936,12 @@ func _draw_map(rect: Rect2, k: float) -> void:
 		canvas.draw_multiline(sp, Color(0, 0, 0, 0.6), 5.0 * k)
 		canvas.draw_multiline(sp, UIStyle.YELLOW, 2.5 * k)
 		var zg: Vector3 = run.zone_job.goal_point if run.zone_job else Vector3.INF
+		if _guide_on and _guide_pts.size() >= 2:
+			var gl := PackedVector2Array()
+			for q in _guide_pts:
+				gl.append(to.call(Vector2(q.x, q.z)))
+			canvas.draw_polyline(gl, Color(0, 0, 0, 0.7), 5.0 * k)
+			canvas.draw_polyline(gl, UIStyle.GOOD, 2.5 * k)
 		if zg != Vector3.INF:
 			canvas.draw_circle(to.call(Vector2(zg.x, zg.z)), 5.5 * k, UIStyle.GOOD)
 	else:

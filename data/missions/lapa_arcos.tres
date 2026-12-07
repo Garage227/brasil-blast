@@ -61,7 +61,9 @@ ally = {
 "model": "van",
 "name": "a Kombi da escola de samba",
 "marker": "kombi",
-"offset": 60.0
+"offset": 60.0,
+"armour": 160.0,
+"chassis": 400.0
 }
 landmark = "arcos"
 layout = "lapa_centro"
