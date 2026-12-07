@@ -1132,7 +1132,7 @@ func _sync_perf() -> void:
 		_perf = UIStyle.label("", 15, UIStyle.YELLOW)
 		_perf.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 		_perf.offset_left = -640.0
-		_perf.offset_top = 64.0
+		_perf.offset_top = 128.0          # under the radio/tape box (56-118 at k=1)
 		_perf.offset_right = -24.0
 		_perf.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_perf.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
