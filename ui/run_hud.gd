@@ -1094,7 +1094,7 @@ func _pause_options(on: bool) -> void:
 		sc.add_child(col)
 		var op := OptionsPanel.new()
 		if Game.in_career() and not Game.prologue:
-			col.add_child(CampaignPanel.new())      # campaign options can change mid-job (Daniel 2026-12-07)
+			col.add_child(preload("res://ui/campaign_panel.gd").new())      # campaign options can change mid-job (Daniel 2026-12-07)
 			col.add_child(HSeparator.new())
 			op.career = true
 		col.add_child(op)

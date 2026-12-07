@@ -677,7 +677,7 @@ func _garage_tab() -> void:
 	rv.add_child(UIStyle.label("Na rampa: %s" % Game.car_name(), 22, UIStyle.GOOD))
 	if DisplayServer.get_name() != "headless":
 		# The car itself, live: guns, Mk, vanity and the dents it came back with.
-		var pv := CarPreview.new()
+		var pv: Control = preload("res://ui/car_preview.gd").new()   # by path: no class cache needed
 		pv.custom_minimum_size = Vector2(320, 200)
 		pv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rv.add_child(pv)
@@ -910,7 +910,7 @@ func _radio_tab() -> void:
 
 func _options_tab() -> void:
 	var vb := _scroll("Opções")
-	vb.add_child(CampaignPanel.new())
+	vb.add_child(preload("res://ui/campaign_panel.gd").new())
 	vb.add_child(HSeparator.new())
 	var op := OptionsPanel.new()
 	op.career = true

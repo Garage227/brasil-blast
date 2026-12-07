@@ -197,11 +197,14 @@ func _open_slot(n: int, fresh: bool) -> void:
 		go.call()
 
 
+const _CampaignPanel := preload("res://ui/campaign_panel.gd")
+
+
 ## A new career: pick the campaign options first (Normal is chosen), then the cold open.
 func _campaign_page(n: int) -> void:
 	_clear()
 	_page.add_child(UIStyle.heading("Carreira %d" % n, 22))
-	var cp := CampaignPanel.new()
+	var cp: _CampaignPanel = _CampaignPanel.new()   # by path: see game_state econ
 	cp.start_button = "Começar a carreira"
 	_page.add_child(cp)
 	cp.done.connect(_begin_career)

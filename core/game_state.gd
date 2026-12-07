@@ -33,7 +33,10 @@ const SLOT_NAMES := {
 }
 ## The Normal balance (prices, repairs, the tab, street money) is data: data/economy/economia.tres.
 ## These read through to it so callers keep the old names.
-var econ: EconomyDef = load("res://data/economy/economia.tres")
+## Preloaded by path, not by class_name: a game started from the .bat (no editor scan) has no
+## global class cache entry for a new class yet (grey screen, Daniel 2026-12-07).
+const _EconomyDef := preload("res://core/economy_def.gd")
+var econ: _EconomyDef = load("res://data/economy/economia.tres")
 var UPGRADE_PRICE: Array:
 	get: return econ.upgrade_price
 var SALVAGE_DISCOUNT: float:
