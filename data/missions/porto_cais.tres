@@ -11,7 +11,7 @@ requires = PackedStringArray("porto_furgao")
 district = "porto"
 time_of_day = "night"
 phone_text = "Ademar: \"Eles vieram buscar os caixotes no cais, garoto. Meus homens tão a caminho. Segura o pátio até a gente chegar.\""
-brief = "Segure o pátio do cais até a turma do Ademar chegar. Os homens do Major entram pelos dois portões e rodam os contêineres; cada carro destruído dá mais 8 s. No meio da briga, o guindaste derruba uma pilha e corta o pátio."
+brief = "Segure o pátio do cais até a turma do Ademar chegar. A Lia veio junto na caçamba da oficina: se ela cair, não deixa os homens do Major chegarem no carro. Os homens do Major entram pelos dois portões e rodam os contêineres; eles vêm em três ondas, e cada carro destruído tira 10 s do relógio. No meio da briga, o guindaste derruba uma pilha e corta o pátio."
 pay = 4000
 reputation = 9
 time_limit = 150.0
@@ -56,6 +56,27 @@ objectives = Array[Dictionary]([{
 "after": 35.0,
 "b": "y_drop_b",
 "kind": "crane"
+}])
+crew = Array[Dictionary]([{
+"id": "lia",
+"on_down": "auto",
+"side": -3.6,
+"behind": 12.0,
+"script": [{
+"bark": "hello",
+"delay": 3.0,
+"do": "say",
+"on": "start"
+}, {
+"bark": "bait",
+"do": "bait",
+"on": "crane"
+}, {
+"bark": "hurry",
+"delay": 4.0,
+"do": "say",
+"on": "hurry"
+}]
 }])
 dev_slot = "set_piece"
 dev_archetype = "Sobrevivencia"
