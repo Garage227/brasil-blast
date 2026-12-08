@@ -14,16 +14,16 @@ note: Central do Brasil: a Zezé já trata o Juca como filho e finge que não. O
 [shot: heads left=juca right=zeze]
 [music: velha_roupa]
 Dona Zezé: O Galpão Sete tem um sargento que vende qualquer coisa. Até preso. Cobra caro.
-Dona Zezé: Quarenta mil. Em dinheiro, nota velha, numa sacola de feira.
-Juca: Eu não tenho nem a parcela do Seu Dito.
-Dona Zezé: Tem uma turma na Lapa que precisa de piloto. O Ademar sabe quem é. Não pergunta o que eles fazem.
+Dona Zezé: Quarenta mil. Em tutu, nota velha, numa sacola de feira.
+Juca: Eu tô duro, Dona Zezé. Não tenho nem a parcela do Seu Dito.
+Dona Zezé: Tem uma turma da pesada na Lapa que precisa de piloto. O Ademar sabe quem é. Não pergunta o que eles fazem.
 Dona Zezé: E arruma a Sônia. Sem ela a gente não sabe o que tem no caderno.
 
 === lapa_piloto_outro
 on: job_won lapa_piloto
 note: Primeiro contato real com a Estela (PLACEHOLDER do Daniel). Ela planta o Galpão Sete: gente dela já passou por lá. Tom sério, sem discurso.
 [shot: heads left=juca right=estela]
-Estela: Dirigiu bem, motorista. Melhor do que o teu irmão, e olha que ele era bom.
+Estela: Bom de braço, motorista. Melhor do que o teu irmão, e olha que ele era bom.
 Juca: Tu conhecia o Chico?
 Estela: Ele levou uns companheiros nossos pra longe do Galpão Sete uma vez. Quem entra ali não sai igual.
 Estela: Se um dia tu precisar entrar lá, me procura. A gente sabe onde fica cada porta.
@@ -36,7 +36,7 @@ on: job_won lapa_pega
 replaces: lapa_pega_outro
 title: A noite em que tudo caiu
 note: O Império Contra-Ataca: a vitória vira derrota na mesma noite. Gone in 60 Seconds: a equipe inteira na oficina, feliz, pela única vez. Bacurau ao contrário: aqui o sistema entra na comunidade. O Agente Secreto: o Major nunca aparece, só liga. A piada dos gêmeos vira crueldade: o Brasa deixa o Juca porque "já tem o Ventania".
-Sônia Faísca: Bem pilotado. O besouro é teu, cuida dele.
+Sônia Faísca: Tá, tu é bom de braço. O besouro é teu, cuida dele.
 Sônia Faísca: O Chico tá vivo. Eu vi quando tiraram ele da viatura no cais. Galpão Sete, onde o Major guarda os blindados.
 Sônia Faísca: E o caderno ele deixou comigo. Dentro do estepe do besouro. Que agora é teu, então parabéns: tu tá carregando a prova.
 [fade: out t=0.8]
@@ -54,7 +54,7 @@ Ademar: Vou buscar gelo.
 > A luz da rua apagou. Depois a da oficina.
 [shot: stage district=oficina tod=night cam=low move=push cars=wagon,sedan,sedan people=juca,seu_dito]
 > Sem sirene. Sem farol. Um rabecão preto parado no portão, e o Sargento Brasa encostado nele, fumando.
-Sargento Brasa: Boa noite, pessoal. Festa bonita. Ninguém corre que é pior.
+Sargento Brasa: Boa noite, pessoal. Festa bonita. Ninguém corre, que é pior. Camburão pra quem fica, rabecão pra quem corre.
 ? Correr pro carro. -> carro
 ? Voltar pela Lia. -> lia
 [label: lia]
@@ -67,14 +67,14 @@ Juca: Lia!
 [label: depois]
 [sfx: glass]
 Sônia Faísca: Tira a mão de mim!
-Sargento Brasa: O estepe do besouro, rapaz. Fundo falso. Exatamente onde o teu amigo disse.
+Sargento Brasa: O estepe do besouro, rapaz. Fundo falso. Exatamente onde o teu amigo dedo-duro disse.
 > No meio da oficina, a Sônia olha pro Juca. Depois olha pra porta, pra onde o Ademar saiu.
 Dona Zezé: Juca, não. Não faz nada. Fica vivo.
 Seu Dito: Deixa as meninas! Leva o velho, porra! Leva o velho!
 [sfx: impact]
 > O Seu Dito caiu no chão da própria oficina. Levaram a Sônia, a Dona Zezé e a Lia. Levaram o caderno.
 Sargento Brasa: E esse aí?
-Rádio PX: O Ventania já tá no Galpão Sete faz três semanas, Sargento.
+Rádio PX: Negativo, Sargento. O Ventania tá no Galpão Sete faz três semanas.
 Sargento Brasa: Então esse é o gordo. Deixa. O Major não paga por gordo.
 [set: preso_sonia preso_zeze preso_lia queda_feita caderno_com_major ademar_traiu]
 [sfx: explosion]
@@ -86,7 +86,7 @@ Tião Cromado (sussurrando): Eu tava no banheiro. Juro por Deus, Juca. Eu tava n
 [shot: heads left=juca right=major_sousa]
 Major Sousa: Boa noite. O senhor Ademar mandou lembranças. Ele pediu pra eu dizer que sente muito. Eu não sinto.
 Major Sousa: O caderno está comigo. As moças estão comigo. O seu irmão está comigo.
-Major Sousa: Agora o senhor não tem mais ninguém. Vá pra casa, senhor Juca. Ainda dá tempo de ser funcionário de cartório.
+Major Sousa: Positivo, senhor Juca: agora o senhor não tem mais ninguém. Vá pra casa, senhor Juca. Ainda dá tempo de ser funcionário de cartório.
 [hangup]
 [set: oficina_queimada]
 [shot: black]
@@ -108,7 +108,7 @@ Seu Dito: O motor pegou. Seis cilindros. Esse carro é teimoso igual a família 
 Juca: Eu vou lá sozinho. Hoje.
 Seu Dito: Sozinho tu morre no portão e eles ganham mais um Ventania pra pendurar na parede.
 Seu Dito: Pra tirar gente do Galpão Sete precisa de gente. De muita gente. De gente que o Major nem sabe que existe.
-Tião Cromado: Eu conheço gente. Conheço gente pra caramba. A maioria me odeia, mas conheço.
+Tião Cromado: Eu conheço gente, bicho. Conheço gente pra caramba. A maioria me odeia, mas conheço.
 Seu Dito: Então começa ligando.
 [set: plano_comecou]
 
@@ -118,7 +118,7 @@ kind: dj
 station: suingue
 if: queda_feita !grande_fuga_feita
 note: Vanishing Point: o DJ sabe antes da polícia. Ele não pode dizer nada no ar, então diz com a música.
-Zé Agulha: Suingue noventa e quatro e um. Hoje eu não vou falar muito.
+Zé Agulha: Suingue noventa e quatro e um. Hoje não tem brasa, mora. Hoje eu não vou falar muito.
 Zé Agulha: Tem uma oficina em Madureira que amanheceu sem teto. Tem umas moças que não voltaram pra casa.
 Zé Agulha: Laranjinha, se tu tá ouvindo: a cidade tá contigo. Só não pode dizer em voz alta.
 [music: preciso_me_encontrar]

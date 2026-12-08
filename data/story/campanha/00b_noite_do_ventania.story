@@ -8,7 +8,7 @@
 on: job_start prologo_chico
 kind: radio
 note: início
-Chico Ventania: Bora, Ventania. Túnel ou nada.
+Chico Ventania: Pé na tábua, Ventania. Túnel ou nada.
 
 === prologo_chico_r_backup
 on: job_event prologo_chico backup

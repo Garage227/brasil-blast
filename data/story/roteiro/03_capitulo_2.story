@@ -22,7 +22,7 @@ Dona Zezé: Desde que o Chico sumiu, os homens dele rodam Santa Teresa atrás de
 on: job_lost lapa_getaway
 kind: scene
 once: no
-Dona Zezé: Trouxe polícia na minha porta. O Chico nunca fez isso comigo. Nem bêbado.
+Dona Zezé: Trouxe a cana na minha porta. O Chico nunca fez isso comigo. Nem bêbado.
 
 === santa_escolta_perdeu
 on: job_lost santa_escolta
@@ -34,7 +34,7 @@ Seu Dito: A Zezé saiu do Galaxie andando, graças a Deus. Mas disse que da pró
 on: job_lost lapa_pega
 kind: scene
 once: no
-Sônia Faísca: O Chico pelo menos perdia bonito. Volta pro Aterro, que lá é reta.
+Sônia Faísca: Barbeiro. O Chico pelo menos perdia bonito. Volta pro Aterro, que lá é reta.
 
 # ================================================================ a cara limpa do Major (O Agente Secreto)
 
@@ -63,7 +63,7 @@ if: marlene_cinema done:santa_escolta !preso_zeze !morto_zeze
 title: Santa Teresa, varanda da Zezé
 note: Pornochanchada. A confusão dos gêmeos cobra a conta. A Zezé sabe tudo da Lapa, inclusive isso.
 [shot: heads left=juca right=zeze]
-Dona Zezé: A Marlene do Teatro Rival passou aqui. Disse que o Chico voltou mais carinhoso e mais pesado.
+Dona Zezé: A Marlene do Teatro Rival passou aqui. Disse que o Chico voltou mais carinhoso e mais pesado. Um garanhão de padaria.
 Juca: Ela que achou.
 Dona Zezé: Ela que achou, tu que deixou. Igualzinho ao teu irmão. Só que o teu irmão pelo menos sabia dançar.
 Dona Zezé: Domingo que vem ela quer de novo. Resolve tua vida, menino. Que a dela já tá resolvida.
@@ -85,8 +85,8 @@ Dona Zezé: O fotógrafo chegou antes do sol. Disse que fotografou o teu carro s
 
 === lapa_arcos_outro
 on: job_won lapa_arcos
-Mestre Surdo: A fantasia chegou inteira e o mestre-sala vai desfilar. A Lapa te deve uma, Ventania. O outro Ventania.
+Mestre Surdo: A fantasia chegou inteira e o mestre-sala vai desfilar, brother. A Lapa te deve uma, Ventania. O outro Ventania.
 
 === lapa_pancadaria_outro
 on: job_won lapa_pancadaria
-Bigode: Contei as cabeças. Tá pago. Tu bate igualzinho ao teu irmão, Chico. Ah, é o Juca? Bate igual também.
+Bigode: Contei as cabeças. Vale o que está escrito: tá pago. Tu bate igualzinho ao teu irmão, Chico. Ah, é o Juca? Bate igual também.

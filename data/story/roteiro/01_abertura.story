@@ -33,12 +33,12 @@ Juca: O bicho é do Bigode. Ele paga por cabeça e nunca esquece um rosto. O que
 [card: O Bigode. | bars=1]
 [shot: stage district=lapa tod=night cam=passby chase=hero_coupe,viuva_negra,police_sedan at=520 speed=120 people=mestre_surdo park=truck:#1a1a1c prop=paredao pass=0.35 bars=3]
 [credit: Trilha sonora | Um paredão que a prefeitura registra como trovoada | bars=2 pos=tr]
-Juca: O sábado é do Trovão Black. Quando o paredão liga, a Lapa inteira treme e a polícia finge que é trovoada.
+Juca: O sábado é do Trovão Black. Quando a equipe liga as caixas de som, a Lapa inteira treme e a polícia finge que é trovoada.
 [freeze]
 [card: Trovão Black. | bars=1]
 [shot: stage district=porto tod=night cam=track chase=hero_coupe,viuva_negra,police_sedan,police_sedan,police_sedan at=300 speed=125 on=2 bars=2]
 [credit: Elenco de apoio | Viaturas sem placa, sem nome e sem recibo | bars=2 pos=tl]
-Juca: A madrugada é da Rádio PX. Viatura com placa, viatura sem placa. As sem placa são as que tu tem que temer.
+Juca: A madrugada é da Rádio PX. Cana de farda e cana sem placa. As sem placa são as que tu tem que temer.
 [shot: stage district=porto tod=night cam=heli chase=hero_coupe,viuva_negra,police_sedan,police_sedan,police_sedan at=500 speed=125 bars=1]
 [credit: Figurino | Tergal. Muito tergal. | bars=1 pos=tl]
 [shot: stage district=porto tod=night cam=across chase=hero_coupe,viuva_negra,police_sedan,police_sedan at=800 speed=120 people=major_sousa park=blindado pass=0.3 bars=2 mus=break]
@@ -49,15 +49,15 @@ Juca: E o resto é do Major. Ninguém nunca viu ele gritar. Ninguém nunca viu e
 [card: Este é o Major Sousa. | Segunda Seção do Comando Militar do Leste. Prende a muamba do porto de manhã e revende de noite. A Viúva Negra é o único carro preto que a polícia não para. | who=major_sousa | bars=3]
 [shot: stage district=aterro tod=night cam=bumper chase=hero_coupe,viuva_negra,police_sedan at=900 speed=125 bars=3]
 [credit: E | O gêmeo bonito (o outro é você) | bars=2 pos=tr]
-Juca: E esse aí é o meu irmão. Chico Ventania. Na rua ele era lenda. Em casa ele era o que comia primeiro.
+Juca: E esse aí é o meu irmão. Chico Ventania. Na rua ele era uma brasa. Em casa ele era o que comia primeiro.
 [freeze]
 [card: Chico Ventania. | bars=1]
 [shot: stage district=aterro tod=night cam=cockpit chase=hero_coupe,viuva_negra,police_sedan at=1100 speed=125 bars=3 mus=drop]
 [credit: Consultoria de segurança | Ninguém. Dá pra ver. | bars=3 pos=tr]
-Chico Ventania: Motor feito, blindagem, foguete e mina. Ganhei o pega do Major e ele não paga aposta. Manda buscar.
+Chico Ventania: Motor envenenado, blindagem, foguete e mina. Ganhei o pega do Major, e o homem não paga aposta: manda buscar.
 [shot: stage district=aterro tod=night cam=chase chase=hero_coupe,viuva_negra,police_sedan at=1300 speed=135 bars=2 mus=drop]
 [credit: Baseado em | Fatos que a Censura garante que não aconteceram | bars=2 pos=tl]
-Chico Ventania: Até o túnel ninguém me pega. Bora, Ventania.
+Chico Ventania: Até o túnel ninguém me pega. Pé na tábua, Ventania.
 [letterbox: off]
 
 # ================================================================ três semanas depois: a oficina, a Lia, a conta
@@ -85,8 +85,8 @@ Seu Dito: Voltou pelado: sem foguete, sem mina, lataria uma peneira. O que prest
 Lia: A metralhadora do capô ficou. Ninguém achou o parafuso escondido. Eu achei.
 Juca: E tu é...?
 Lia: A que conserta o que o teu irmão quebrava. Lia. Chave-de-Boca, se tu me irritar.
-Seu Dito: E o teu irmão me deixou três meses de oficina pendurados. Agora a conta é tua. Parcela a cada três dias.
-Seu Dito: O telefone dessa oficina não para. Faz uns trampos, paga a conta e, quem sabe, descobre onde o Chico se meteu.
+Seu Dito: E o teu irmão me deixou três meses de oficina na pendura. Agora a conta é tua. Parcela a cada três dias.
+Seu Dito: O telefone dessa oficina não para. Faz uns biscates, paga a conta e, quem sabe, descobre onde o Chico se meteu.
 Lia: E não me traz o carro desse jeito de novo.
 
 # ================================================================ o cold open no rádio, com o Major
@@ -95,7 +95,7 @@ Lia: E não me traz o carro desse jeito de novo.
 on: job_event prologo_chico backup
 kind: radio
 replaces: prologo_chico_r_backup
-Rádio PX: Ordem do Major. Fechem esse fastback antes do túnel.
+Rádio PX: QAP, todas as viaturas. Ordem do Major: fechem o fastback laranja antes do túnel. QSL?
 
 === prologo_chico_r_block_major
 on: job_event prologo_chico block
@@ -107,7 +107,7 @@ Chico Ventania: Viatura sem placa na boca do túnel... isso não é polícia, é
 on: job_event prologo_chico lose
 kind: radio
 replaces: prologo_chico_r_lose
-Rádio PX: Fastback contido. O carro vai pro ferro-velho. O motorista vai pro Major.
+Rádio PX: Elemento contido. A lata vai pro ferro-velho, o motorista vai pro Major. QTA, central.
 
 # ================================================================ a conta do Seu Dito
 
@@ -116,5 +116,5 @@ on: debt_paid
 kind: phone
 replaces: conta_zerada
 note: Seu Dito fecha a conta e devolve a pergunta que importa.
-Seu Dito: Conta zerada. Quem diria, o gêmeo gordinho do Ventania honra o nome.
+Seu Dito: Conta zerada, papo firme. Quem diria, o gêmeo gordinho do Ventania honra o nome.
 Seu Dito: Agora vai ver o que o Major fez com teu irmão. E não me traz o carro desse jeito, que a Lia já reclamou.

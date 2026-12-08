@@ -27,7 +27,7 @@ Sônia Faísca: Chegaram em Niterói. O Major agora tem arma pra uma guerra.
 on: job_event lapa_blindados target_down
 kind: radio
 replaces: lapa_blindados_r_target_down
-Ademar: Um blindado a menos! O Major vai ter que preencher formulário.
+Ademar: Um blindado a menos! Dançou. O Major vai ter que preencher formulário.
 
 === lapa_blindados_r_lose_major
 on: job_event lapa_blindados lose
