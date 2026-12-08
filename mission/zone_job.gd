@@ -492,7 +492,7 @@ func _tick_brawl(pp: Vector3, delta: float) -> void:
 	if alive.size() < int(o.get("max_alive", 4)) + def.tier and _spawn_t <= 0.0:
 		_spawn_t = 2.0
 		var spots: Array = o.get("spawn_markers", [])
-		var far := spots.filter(func(m): return pp.distance_to(zone.zdef.marker(m)) > 55.0)
+		var far := spots.filter(func(m): return pp.distance_to(zone.zdef.marker(m)) > 55.0 and _spot_clear(zone.zdef.marker(m)))
 		if not far.is_empty():
 			var m := String(far[_rng.randi() % far.size()])
 			var e: BBVehicle = run._spawn_enemy(["sedan", "pickup"][_rng.randi() % 2], 0.0, 1.75, "brawler", "", null, zone.marker_frame(m))
@@ -504,14 +504,33 @@ func _tick_brawl(pp: Vector3, delta: float) -> void:
 		var a: AIDriver = run.ai[e]
 		var d: float = pp.distance_to(e.global_position)
 		var lean: float = e.get_meta("lean_t", 0.0)
-		if a.mode == "cruise" and d < 22.0 and lean <= 0.0 and alive.filter(func(x): return run.ai[x].mode == "pursue").size() < 1:
-			a.mode = "pursue"
-			e.set_meta("lean_t", 4.0)
-		elif a.mode == "pursue":
+		# A lapping car that has bogged down (a stack corner, another car) picks a far aisle and goes.
+		if a.mode == "cruise" and lean <= 0.0:
+			var slow: float = e.get_meta("slow_t", 0.0)
+			slow = slow + delta if absf(e.kmh()) < 25.0 else 0.0
+			if slow > 3.0:
+				slow = 0.0
+				a.nav_dest = _far_yard_node(e.global_position)
+			elif a.nav_dest != Vector3.INF and e.global_position.distance_to(a.nav_dest) < 15.0:
+				a.nav_dest = _far_yard_node(e.global_position)
+			e.set_meta("slow_t", slow)
+		# Leaning is a swipe at speed through where you are, not a slow clinch: a car that comes at
+		# you fast is one you can shove into a stack (a takedown needs it doing 34 km/h or more).
+		if lean <= 0.0 and lean > -0.01 and d < 45.0 and d > 12.0 and alive.filter(func(x): return float(x.get_meta("lean_t", 0.0)) > 0.0).size() < 1:
+			lean = 4.0
+			e.set_meta("lean_t", lean)
+			a.mode = "cruise"
+			a.cruise_kmh = 72.0
+			a.ram = true
+			var through: Vector3 = pp + (pp - e.global_position).normalized() * 40.0
+			a.nav_dest = zone.zdef.nodes[zone.nearest_node(through)]
+		elif lean > 0.0:
 			lean -= delta
 			e.set_meta("lean_t", lean)
 			if lean <= 0.0:
-				a.mode = "cruise"
+				a.ram = false
+				a.cruise_kmh = _rng.randf_range(62.0, 82.0)
+				a.nav_dest = _far_yard_node(e.global_position)
 				e.set_meta("lean_t", -6.0)       # a while before it comes back
 		elif lean < 0.0:
 			e.set_meta("lean_t", minf(lean + delta, 0.0))
@@ -529,12 +548,35 @@ func _tick_brawl(pp: Vector3, delta: float) -> void:
 			run._end(false, "Tempo! %d de %d takedowns." % [n, marks[0]])
 
 
+## True when no car (enemy, traffic or you) sits within 10 m of p: never spawn one car into another.
+func _spot_clear(p: Vector3) -> bool:
+	var cars: Array = run.enemies.duplicate()
+	cars.append(run.player)
+	if run.traffic and "cars" in run.traffic:
+		cars.append_array(run.traffic.cars)
+	for c in cars:
+		if is_instance_valid(c) and Vector2(c.global_position.x - p.x, c.global_position.z - p.z).length() < 10.0:
+			return false
+	return true
+
+
+## A yard node well away from p (keeps the lapping gang spread round the aisles).
+func _far_yard_node(p: Vector3) -> Vector3:
+	var pool: Array = []
+	for n in (_keep if not _keep.is_empty() else PackedInt32Array(range(zone.zdef.nodes.size()))):
+		if zone.zdef.nodes[n].distance_to(p) > 80.0:
+			pool.append(n)
+	if pool.is_empty():
+		return Vector3.INF
+	return zone.zdef.nodes[pool[_rng.randi() % pool.size()]]
+
+
 func _brawler(e: BBVehicle) -> void:
 	var a: AIDriver = run.ai[e]
 	a.nav_nodes = _keep
 	a.mode = "cruise"
 	a.cruise_kmh = _rng.randf_range(62.0, 82.0)
-	a.nav_dest = Vector3.INF
+	a.nav_dest = _far_yard_node(e.global_position)
 	a.can_shoot = false
 	a.avoid_traffic = false
 
