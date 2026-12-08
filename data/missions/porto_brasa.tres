@@ -1,0 +1,112 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mb"]
+
+[resource]
+script = ExtResource("1_mb")
+id = "porto_brasa"
+title = "O Rabecão Volta"
+type = "cadeia"
+tier = 3
+requires = PackedStringArray("porto_galpao_sete")
+district = "porto"
+time_of_day = "night"
+pay = 6000
+reputation = 16
+chapter = "Capítulo 3 — O Resgate"
+phone_text = "Lia: \"A turma tá espalhada pelo morro, cada um numa casa. O Brasa tá rodando o Porto atrás da gente. Busca todo mundo, Juca.\""
+brief = "Depois da fuga, a turma se escondeu em três casas na Saúde. Busque os três e leve pro alto do morro antes que o Sargento Brasa ache vocês. Depois, ele vem: o Rabecão Preto de farol apagado, mais blindado e com três carros. A traseira continua sendo o ponto fraco."
+time_limit = 0.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Três casas, três amarelos no mapa. Vai rápido que o Brasa tá rodando.",
+"who": "Lia"
+}, {
+"event": "pickup",
+"text": "Um dentro! Próximo.",
+"who": "Lia"
+}, {
+"event": "stage_2",
+"text": "Viatura sem placa no cais... Rabecão Preto em patrulha.",
+"who": "Rádio PX"
+}, {
+"event": "boss_strike",
+"text": "Ele saiu da travessa! Tá na tua cola!",
+"who": "Lia"
+}, {
+"event": "boss_hidden",
+"text": "Sumiu. Escuta o motor.",
+"who": "Lia"
+}, {
+"event": "boss_weak",
+"text": "A traseira, Juca. Ele não aprendeu.",
+"who": "Seu Dito"
+}, {
+"event": "boss_phase2",
+"text": "Chamou mais três! Carro preto pra todo lado!",
+"who": "Lia"
+}, {
+"event": "boss_phase3",
+"text": "Ele tá fugindo! Não deixa!",
+"who": "Lia"
+}, {
+"event": "boss_escape",
+"text": "Escapou de novo. Ele vai voltar.",
+"who": "Lia"
+}, {
+"event": "win",
+"text": "O Rabecão não volta mais. Acabou o Brasa.",
+"who": "Lia"
+}, {
+"event": "lose",
+"text": "Volta pra oficina. A gente se esconde de novo.",
+"who": "Lia"
+}])
+weather = "rain"
+layout = "porto_saude"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "s_entrega"
+}, {
+"kind": "chain",
+"stages": [{
+"objectives": [{
+"kind": "pickup",
+"label": "Busque a turma nas casas",
+"markers": ["p1", "p2", "p3"],
+"seconds_each": 2.0
+}, {
+"kind": "deliver",
+"label": "Leve a turma pro alto do morro",
+"marker": "morro"
+}, {
+"count": 1,
+"kind": "patrol"
+}],
+"time": 150.0,
+"type": "coleta"
+}, {
+"beat": {
+"seconds": 3.0,
+"title": "O Rabecão Volta",
+"toast": "Todo mundo no morro. Agora ele vem."
+},
+"clear": true,
+"objectives": [{
+"boss": "sargento_brasa_2",
+"kind": "chefe",
+"spawn": "ph2"
+}],
+"time": 240.0,
+"type": "chefe"
+}]
+}])
+dev_archetype = "Cadeia: Coleta > Chefao (Brasa 2)"
+dev_area_km2 = 0.15
+dev_difficulty = 11
+dev_gap_m = 300.0
+dev_map_type = "Grade"
+dev_minutes_max = 6.5
+dev_minutes_min = 4.0
+dev_slot = "first_fight"
+dev_story_weight = 3

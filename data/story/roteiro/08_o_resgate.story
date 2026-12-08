@@ -58,11 +58,11 @@ Tião Cromado: Ele escreve bonito, o desgraçado.
 # ================================================================ a fuga (cena provisória até o trampo existir)
 
 === grande_fuga_cena
-on: chapter 3
+on: manual
 if: !grande_fuga_feita
 priority: 20
 title: A grande fuga do Galpão Sete
-note: PROVISÓRIO: cena que conta a fuga enquanto o trampo porto_galpao_sete não existe. Estrutura do trampo (cadeia do manual): Rabo -> Postos -> Cerco -> Fuga. Referências: Fury Road (todo mundo junto no mesmo veículo de guerra), Bacurau (a comunidade como exército), Gone in 60 Seconds (cada um no seu posto).
+note: APOSENTADA (2026-12-08): o trampo porto_galpao_sete existe agora. Era a cena que contava a fuga enquanto ele não existia. Estrutura do trampo (cadeia do manual): Rabo -> Postos -> Cerco -> Fuga. Referências: Fury Road (todo mundo junto no mesmo veículo de guerra), Bacurau (a comunidade como exército), Gone in 60 Seconds (cada um no seu posto).
 [if: seen:o_plano -> fuga]
 [shot: heads left=juca right=seu_dito]
 Seu Dito: Não deu tempo de desenhar bonito, então escuta: o Tião e tu no portão, o Surdo na Avenida Brasil, o Zé Agulha no ar. Meia-noite.
@@ -104,11 +104,13 @@ Juca: Foi a primeira vez que a rua inteira trabalhou pro mesmo lado. Não ia ser
 # ================================================================ depois da fuga: o Major declara guerra
 
 === major_guerra
-on: chapter 3
+on: job_won porto_galpao_sete
 if: queda_feita
 priority: 15
 title: Canal aberto
 note: Fury Road: o vilão transforma a perda em ritual público. PROVISÓRIO no chapter 3, logo depois da cena da fuga; quando o trampo existir, trocar por on: job_won porto_galpao_sete. Daqui em diante a morte de parceiro em trampo de história é definitiva (regra da equipe).
+[clear: preso_sonia preso_zeze preso_lia preso_tiao preso_ademar]
+[set: grande_fuga_feita chico_resgatado]
 [shot: heads left=juca right=major_sousa]
 [sfx: radio_static]
 Major Sousa: Aqui é o Major Sousa, em todas as frequências. Para os que saíram do Galpão Sete esta noite.
@@ -221,7 +223,7 @@ Marcão Turbo: E presta atenção: o Major mandou a cidade inteira atrás de voc
 # Trocar "on: manual" pelo gatilho do note, e aposentar grande_fuga_cena (replaces).
 
 === galpao_intro
-on: manual
+on: job_accept porto_galpao_sete
 title: A grande fuga do Galpão Sete
 note: GATILHO: on: job_accept porto_galpao_sete
 Seu Dito: Meia-noite em ponto. O Tião e tu no portão. O Surdo na Avenida Brasil. O Zé Agulha no ar.
@@ -230,46 +232,46 @@ Juca: Onze minutos pra tirar seis pessoas de uma cadeia do Exército.
 Tião Cromado: Dá e sobra. Eu tiro a roupa em menos.
 
 === galpao_r_start
-on: manual
+on: job_start porto_galpao_sete
 kind: radio
 note: GATILHO: on: job_start porto_galpao_sete (etapa Rabo)
 Ademar: A Kombi da guarda saiu da Mauá. Três postes de distância. Sem farol.
 
 === galpao_r_postos
-on: manual
+on: job_event porto_galpao_sete stage_2
 kind: radio
 note: GATILHO: on: job_event porto_galpao_sete <etapa Postos>
 Mestre Surdo: Paredão ligado na Avenida Brasil! Já tem mil dançando e trinta brigando!
 Zé Agulha: Atenção, viaturas, aqui é o delegado Deodoro. Todo mundo pra Avenida Brasil.
 
 === galpao_r_cerco
-on: manual
+on: job_event porto_galpao_sete stage_3
 kind: radio
 note: GATILHO: on: job_event porto_galpao_sete <etapa Cerco>
 Tião Cromado: Portão no chão! Segura o pátio, Juca, que eu vou buscar as moças!
 Lia: Quem abriu a minha cela? Fala que foi tu, Tião, que eu te dou um beijo.
 
 === galpao_r_ally_hurt
-on: manual
+on: job_event porto_galpao_sete crew_hit
 kind: radio
 note: GATILHO: on: job_event porto_galpao_sete ally_hurt
 Sônia Faísca: Tão em cima do Tião! Juca, volta!
 
 === galpao_r_fuga
-on: manual
+on: job_event porto_galpao_sete stage_4
 kind: radio
 note: GATILHO: on: job_event porto_galpao_sete <etapa Fuga>
 Chico Ventania: Tô no banco de trás de um carro que não é meu, com o meu irmão dirigindo mal. Que saudade.
 Rádio PX: Rabecão Preto em perseguição! Todas as unidades pro cais!
 
 === galpao_r_win
-on: manual
+on: job_event porto_galpao_sete win
 kind: radio
 note: GATILHO: on: job_event porto_galpao_sete win
 Seu Dito: Todo mundo fora. Todo mundo. Eu contei duas vezes.
 
 === galpao_r_lose
-on: manual
+on: job_event porto_galpao_sete lose
 kind: radio
 note: GATILHO: on: job_event porto_galpao_sete lose
 Rádio PX: Fugitivos contidos no cais. Ordem do Major: ninguém sai vivo do pátio.

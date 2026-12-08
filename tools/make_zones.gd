@@ -119,6 +119,14 @@ func _porto_saude() -> void:
 		"r1": Vector3(180, 0, 0), "r2": Vector3(180, 0, -90), "r3": Vector3(360, 0, -90), "r4": Vector3(360, 0, -180),
 		"r5": Vector3(90, 0, -180), "r6": Vector3(90, 0, -270), "morro": Vector3(40, 0, -270),
 		"ph1": Vector3(270, 0, -140), "ph2": Vector3(180, 0, -230), "ph3": Vector3(0, 0, -150), "ph4": Vector3(135, 0, -270),
+		# Carro-forte do Major (ch3 O Resgate, slot 4): the armoured van loops the quay and the hill,
+		# its escorts behind; the isca hideout up the west street.
+		"s_cf": Vector3(25, 0, -90), "cf": Vector3(300, 0, 0), "cf_e1": Vector3(340, 0, 0), "cf_e2": Vector3(360, 0, -30),
+		"q1": Vector3(90, 0, 0), "q2": Vector3(90, 0, -180), "q3": Vector3(360, 0, -180), "q4": Vector3(360, 0, 0),
+		"isca_toca": Vector3(-55, 0, -180),
+		# A Fuga do Galpão Sete (ch3 O Resgate, opener): tail the guard Kombi down the hill to the
+		# warehouse gate on the quay, then the fake-baile posts, the yard, and out by the west street.
+		"s_g7": Vector3(0, 0, -240), "g7_lead": Vector3(100, 0, -270), "g7_portao": Vector3(270, 0, 0),
 		# Cerco no Cais: in by the east gate; the Major's men come through both gates and round the stacks.
 		"s_cerco": Vector3(270, 0, 40),
 		# Pedra do Sal (landmark): the rock and its steps fill the block between x 180-270, z -180/-270.
@@ -126,7 +134,8 @@ func _porto_saude() -> void:
 	}
 	z.marker_dir = {"start": Vector3(1, 0, 0), "lead": Vector3(1, 0, 0), "s_entrega": Vector3(0, 0, 1), "s_cais": Vector3(1, 0, 0),
 		"y_start": Vector3(1, 0, 0), "maua": Vector3(1, 0, 0), "s_furgao": Vector3(-1, 0, 0), "furgao": Vector3(-1, 0, 0),
-		"s_cerco": Vector3(0, 0, 1), "s_pedra": Vector3(0, 0, -1), "pedra_do_sal": Vector3(0, 0, -1)}
+		"s_cerco": Vector3(0, 0, 1), "s_pedra": Vector3(0, 0, -1), "pedra_do_sal": Vector3(0, 0, -1),
+		"s_cf": Vector3(1, 0, 0), "cf": Vector3(-1, 0, 0), "cf_e1": Vector3(-1, 0, 0), "s_g7": Vector3(1, 0, 0), "g7_lead": Vector3(1, 0, 0)}
 	ResourceSaver.save(z, ZoneDef.DIR + z.id + ".tres")
 
 

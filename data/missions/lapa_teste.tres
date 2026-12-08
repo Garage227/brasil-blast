@@ -14,6 +14,7 @@ time_of_day = "dusk"
 pay = 2400
 reputation = 8
 weapons_allowed = false
+chapter = "Capítulo 2 — A Queda"
 phone_text = "Ademar: \"Tem uma moça querendo conhecer o piloto do carro laranja. Ela não quer papo, quer ver tu dirigir.\""
 brief = "Sônia quer ver o piloto antes de confiar o plano. Passe pelas marcas na ordem: as azuis são de passagem, as amarelas pede pra parar em cima, a rosa é cavalo de pau. Sem armas, e sem amassar o carro."
 time_limit = 150.0

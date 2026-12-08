@@ -8,7 +8,7 @@ id = "santa_escolta"
 title = "Escolta no bondinho"
 type = "escort"
 tier = 2
-requires = PackedStringArray("lapa_getaway")
+requires = PackedStringArray("lapa_teste")
 district = "santa_teresa"
 time_of_day = "dusk"
 phone_text = "Dona Zezé: \"Eu desço Santa Teresa no meu Galaxie branco às seis. Os homens do Major vão estar na ladeira. Tu anda do meu lado e eu chego viva lá embaixo. Seis mil.\""
@@ -61,7 +61,7 @@ radio = Array[Dictionary]([{
 "text": "Galaxie branco abatido na ladeira. Ninguém viu nada.",
 "who": "Rádio PX"
 }])
-chapter = "Capítulo 2 — Lapa e Santa Teresa"
+chapter = "Capítulo 2 — A Queda"
 intro_scene = Array[Dictionary]([{
 "text": "Eu dirijo devagar, que o Galaxie é velho e eu também. Tu fica perto e atira em quem chegar perto de mim.",
 "who": "Dona Zezé"

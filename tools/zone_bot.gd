@@ -7,7 +7,23 @@ static func setup(run: RunController) -> void:
 	var a := run.driver as AIDriver
 	if run.zone_job == null or a == null:
 		return
-	match run.def.type:
+	_apply(run, run.zone_job.kind)
+
+
+## The driver set-up for one kind of rules (a chained job calls it again at each stage).
+static func _apply(run: RunController, kind: String) -> void:
+	var a := run.driver as AIDriver
+	run.set_meta("bot_kind", kind)
+	run.autoplay_steer = true
+	run.autoplay_guns = true
+	a.mode = "race"
+	a.top_kmh = 185.0
+	a.ram = true
+	match kind:
+		"escort":
+			a.mode = "escort"
+			a.tactic = "ram"
+			a.top_kmh = 150.0
 		"rabo":
 			run.autoplay_guns = false
 			run.autoplay_steer = false
@@ -29,6 +45,8 @@ static func tick(run: RunController) -> void:
 	var a := run.driver as AIDriver
 	if run.zone_job == null or a == null:
 		return
+	if run.zone_job.kind != String(run.get_meta("bot_kind", run.zone_job.kind)):
+		_apply(run, run.zone_job.kind)
 	if run.def.type == "rabo" and run.zone_job.kind != "rabo" and not run.autoplay_steer:
 		# The tail is over (the reveal): now drive for the open exit, guns on.
 		run.autoplay_steer = true
@@ -37,7 +55,7 @@ static func tick(run: RunController) -> void:
 		a.top_kmh = 185.0
 	if run.zone_job.kind == "rabo":
 		a.target = run.zone_job._lead
-	elif run.def.type == "pancadaria":
+	elif run.zone_job.kind == "pancadaria":
 		var best: BBVehicle = null
 		var bd := INF
 		for e in run.enemies:
@@ -45,7 +63,7 @@ static func tick(run: RunController) -> void:
 				bd = e.global_position.distance_to(run.player.global_position)
 				best = e
 		a.target = best
-	elif run.def.type != "sobrevivencia" and run.zone_job.goal_point != Vector3.INF:
+	elif run.zone_job.kind != "sobrevivencia" and run.zone_job.goal_point != Vector3.INF:
 		a.nav_dest = run.zone_job.goal_point
 	if run.zone_job.kind == "teste":
 		var zj := run.zone_job
