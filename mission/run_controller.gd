@@ -480,6 +480,7 @@ func _spawn_enemy(kind: String, offset: float, lane: float, role: String, model 
 			a.mode = "pursue"
 			a.top_kmh = 140.0
 			a.corner_grip = 0.8
+			a.pass_slack = 7.0      # getaways: traffic slows the police more than you (loop_test 2026-12-08)
 		"chaser":
 			# Cold open: the Major's men. Those placed down the road wait until you're close.
 			a.mode = "pursue"
@@ -764,10 +765,17 @@ func _tick_intercept() -> void:
 	if targets.is_empty():
 		_end(true, "A carga virou sucata.")
 		return
+	var ps := district.offset_of(player.global_position)
 	for e in targets:
 		if ai[e].s > district.goal_s() - 10.0:
 			_end(false, "Uma perua chegou ao %s com a carga." % _end_place())
 			return
+		# A convoy keeps together: cargo that has run far ahead of a fight eases off for its
+		# escort, so being tied up by the escort costs time, not the whole job (loop_test
+		# lapa_comboio 2026-12-08: 50 s in the escort brawl, cargo 1,500 m gone, lost 3 of 3).
+		var a: AIDriver = ai[e]
+		if a.mode == "flee":
+			a.cruise_kmh = 92.0 if ai[e].s - ps < 320.0 else 66.0
 
 
 func _tick_getaway(delta: float) -> void:

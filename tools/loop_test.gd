@@ -67,6 +67,8 @@ func _next() -> void:
 	add_child(run)
 	if OS.get_environment("LT_HITS") != "":
 		run.player.hit_taken.connect(func(a, f, by): if a > 0.0: print("   HIT %.0f %s by %s t=%.1f" % [a, f, by.name if by else "-", run.t]))
+	if OS.get_environment("LT_HITS") != "" and run.ally:
+		run.ally.hit_taken.connect(func(a, f, by): if a > 0.0: print("   ALLYHIT %.0f %s by %s t=%.1f" % [a, f, by.name if by else "-", run.t]))
 	ZoneBot.setup(run)                    # zone jobs: the zone test driver's brain
 	t_log = 0.0
 	print("\n=== %s (attempt %d) ===" % [jobs[job_i], attempt + 1])

@@ -123,6 +123,15 @@ func _physics_process(delta: float) -> void:
 		# left one to overtake in, so a two-lane stretch is tight but never a rolling roadblock.
 		if district.narrow_at(me[1], 80.0):
 			d.lane = District.LANES[2]
+		else:
+			# Islands and lane drops (branches, medians): merge early and calmly, not at the kerb,
+			# where cars squeezed in side by side and stopped dead (loop_test final_coronel
+			# 2026-12-08: two stopped cars at the Aterro island at 3,520 m jammed the pega).
+			for ahead in [30.0, 60.0, 90.0]:
+				var ok := district.steer_clear(me[1] + ahead, d.lane)
+				if ok != d.lane:
+					d.lane = ok
+					break
 		var lead := _lead(me, d.lane, info, 38.0)
 		var want: float = base_kmh[car]
 		if not lead.is_empty():

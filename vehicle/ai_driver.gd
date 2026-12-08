@@ -44,6 +44,7 @@ var _lat_cmd := INF               ## rate-limited lateral target, so a lane swap
 
 var s := 0.0                     ## progress along the path (m)
 var spooked := false
+var pass_slack := -1.0      ## m/s over a slow car's speed when going round it; < 0 = no limit
 var _stuck := 0.0
 var _pinned := 0.0               ## seconds without real progress (wedged on the pavement, pinned by a car)
 var _reverse := 0.0
@@ -150,7 +151,10 @@ func _physics_process(delta: float) -> void:
 				# Gentle rubber band so a pega stays a fight.
 				var ts := district.offset_of(target.global_position)
 				var lead := s - ts
-				_band = clampf(1.0 - lead * 0.002, 0.85, 1.06)
+				# Traffic only lives around the player, so a rival far ahead has an empty road while
+				# the player threads cars: past ~150 m it eases harder (0.75 at 250 m), or one crash
+				# decides the pega (loop_test final_coronel 2026-12-08: lost by 600-850 m).
+				_band = clampf(1.0 - lead * 0.002, 0.85, 1.06) if lead < 150.0 else clampf(0.85 - (lead - 150.0) * 0.001, 0.75, 0.85)
 				want_v *= _band
 			want_lat = lerpf(lane, 0.0, 0.5)
 
@@ -170,7 +174,14 @@ func _physics_process(delta: float) -> void:
 		_dodge_t -= delta
 		if _dodge_t > 0.0:
 			want_lat = _dodge_lat
+		var lat0 := want_lat
 		var av := district.avoid_traffic(vehicle, s, want_lat, v)
+		if pass_slack >= 0.0 and av.x != lat0:
+			# Cautious passers (police with the siren on) go round slow traffic no more than
+			# pass_slack m/s faster than it, so traffic still buys a fleeing driver time.
+			var bc := district.blocker_cap(vehicle, s, lat0, v)
+			if bc < INF:
+				av.y = minf(av.y, bc + pass_slack)
 		if av.x != want_lat:
 			_dodge_lat = av.x
 			_dodge_t = 1.2
@@ -180,7 +191,7 @@ func _physics_process(delta: float) -> void:
 		# Also brake for whatever sits where the car actually is (mid lane change, or aiming at a target).
 		var here := district.lateral_of(vehicle.global_position, s)
 		if absf(here - want_lat) > 1.2:
-			want_v = minf(want_v, district.avoid_traffic(vehicle, s, here, v).y)
+			want_v = minf(want_v, district.blocker_cap(vehicle, s, here, v))
 	if _lat_cmd == INF:
 		_lat_cmd = district.lateral_of(vehicle.global_position, s)
 	var rate := clampf(90.0 / maxf(v, 1.0), 2.5, 8.0) * delta     # m/s sideways: slower at speed

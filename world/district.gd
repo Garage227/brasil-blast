@@ -267,6 +267,7 @@ func avoid_traffic(me: Node, s: float, lat: float, v: float) -> Vector2:
 	var gap: float = block[1] - s
 	var best := lat
 	var best_d := gap
+	var best_b := []
 	for off in [3.5, -3.5, 7.0, -7.0]:
 		var cand := clampf(lat + off, LANES[0], LANES[LANES.size() - 1])
 		if absf(cand - lat) < 1.5 or steer_clear(s + 20.0, cand) != cand:
@@ -276,12 +277,29 @@ func avoid_traffic(me: Node, s: float, lat: float, v: float) -> Vector2:
 		if d > best_d + 12.0 and (b.is_empty() or b[1] - s > 6.0):
 			best_d = d
 			best = cand
+			best_b = b
 	# Speed from which a firm 6 m/s² stop ends 12 m behind the slow car.
 	var lead_v: float = maxf(0.0, block[3])
 	var cap := sqrt(lead_v * lead_v + 2.0 * 6.0 * maxf(0.0, gap - 12.0))
 	if best != lat:
-		cap = maxf(cap, v * 0.9)
+		# Going round: the cap is whatever sits in the new lane, not the car being passed. (It was
+		# max(cap, 0.9 v), which bled speed every tick until the passer sat beside the slow car:
+		# loop_test final_coronel 2026-12-08 rode beside a bus at 50 km/h for 15 s.) The caller
+		# still brakes for what is where the car actually is while it moves across.
+		cap = INF
+		if not best_b.is_empty():
+			var bv: float = maxf(0.0, best_b[3])
+			cap = sqrt(bv * bv + 2.0 * 6.0 * maxf(0.0, float(best_b[1]) - s - 12.0))
 	return Vector2(best, cap)
+
+
+## Speed cap for the car straight ahead in this lane only (no lane change considered).
+func blocker_cap(me: Node, s: float, lat: float, v: float) -> float:
+	var block := _blocker(me, s, lat, clampf(v * 3.0, 30.0, 140.0))
+	if block.is_empty():
+		return INF
+	var lead_v: float = maxf(0.0, block[3])
+	return sqrt(lead_v * lead_v + 2.0 * 6.0 * maxf(0.0, float(block[1]) - s - 12.0))
 
 
 func _blocker(me: Node, s: float, lat: float, reach: float) -> Array:

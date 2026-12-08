@@ -10,7 +10,7 @@ tier = 2
 requires = PackedStringArray("lapa_getaway")
 district = "lapa"
 phone_text = "Ademar de novo. Gostei do serviço no Aterro. Agora são duas peruas e um furgão blindado cruzando a Lapa de madrugada, com escolta de gente séria. Seis mil, e nenhuma chega no fim da Lapa."
-brief = "Duas peruas e um furgão blindado atravessam a Lapa à noite, com três escoltas armadas e o blindado do Major na frente. Cuidado com a caçamba preta: tem um atirador na carroceria. Destrua os três carros de carga antes do fim da Lapa."
+brief = "Duas peruas e um furgão blindado atravessam a Lapa à noite, com duas escoltas armadas e o blindado do Major na frente. Cuidado com a caçamba preta: tem um atirador na carroceria. Destrua os três carros de carga antes do fim da Lapa."
 pay = 6000
 reputation = 15
 enemies = Array[Dictionary]([{
@@ -37,11 +37,6 @@ enemies = Array[Dictionary]([{
 "kind": "pickup",
 "lane": -5.25,
 "offset": 240.0,
-"role": "escort"
-}, {
-"kind": "sedan",
-"lane": 5.25,
-"offset": 270.0,
 "role": "escort"
 }, {
 "kind": "blindado",
