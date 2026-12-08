@@ -241,6 +241,24 @@ func _peds() -> void:
 	_check("nobody knocked down by a car they saw coming", civ.ped_n == 0, "%d" % civ.ped_n)
 	var moved: float = civ.ped_transform(first).origin.distance_to(p + fwd * 28.0 + side * 0.2 + foot)
 	_check("the diver landed somewhere else", moved > 1.4, "%.1f m" % moved)
+	# Distance rule (Daniel 2026-12-08): someone well off the car's line, on the pavement 6 m to the
+	# side, still throws themselves clear when the player's car comes past at speed; one far off doesn't.
+	var p2 := run.player.global_position
+	var f3 := run.player.linear_velocity.normalized()
+	f3.y = 0.0
+	f3 = f3.normalized()
+	var s3 := Vector3(f3.z, 0, -f3.x)
+	var near_pt := p2 + f3 * 30.0 + s3 * 6.0 + Vector3(0, -0.4, 0)
+	var far_pt := p2 + f3 * 30.0 - s3 * 40.0 + Vector3(0, -0.4, 0)
+	var _mi3 := _crowd_at([near_pt, far_pt])
+	var hooks := [0]
+	civ.dive_started.connect(func(_i, _a, _d): hooks[0] += 1)
+	var k: int = civ.pedestrian_count() - 2
+	await _drive(f3, 15.0, 300)
+	_check("off the line but close: dives anyway", civ.ped_transform(k).origin.distance_to(near_pt) > 1.5,
+		"%.1f m" % civ.ped_transform(k).origin.distance_to(near_pt))
+	_check("far away: stays put", civ.ped_transform(k + 1).origin.distance_to(far_pt) < 0.1)
+	_check("dive_started hook fires", hooks[0] >= 1, "%d" % hooks[0])
 	# A figure the nose is already on: no time to react.
 	var q := run.player.global_position
 	var f2 := run.player.linear_velocity.normalized()
