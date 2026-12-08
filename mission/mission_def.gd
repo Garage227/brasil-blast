@@ -6,7 +6,7 @@ extends Resource
 @export var id := ""
 @export var title := ""
 @export_enum("intercept", "getaway", "pega", "timed", "escort", "ambush", "pancadaria", "helicoptero", "passeio",
-	"coleta", "caca", "rabo", "cerco", "postos", "sobrevivencia", "defesa", "demolicao") var type := "intercept"
+	"coleta", "caca", "rabo", "cerco", "postos", "sobrevivencia", "defesa", "demolicao", "chefe") var type := "intercept"
 @export var tier := 1
 @export var requires: PackedStringArray = []
 @export var district := "aterro"
@@ -96,7 +96,7 @@ const DEBT_CLEARED := [
 const LANDMARK_IDS := ["porto_maua", "lapa_arcos", "porto_pedra_sal", "santa_corcovado", "aterro_bondinho", "porto_maracana",
 	"ponte_comboio", "copa_reveillon"]
 ## Side jobs: outside the story, playable from Trampo avulso.
-const EXTRA_IDS := ["lapa_comboio", "aterro_fuga", "lapa_cerco", "lapa_blindados", "aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria"]
+const EXTRA_IDS := ["lapa_brasa", "lapa_comboio", "aterro_fuga", "lapa_cerco", "lapa_blindados", "aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria"]
 ## Bicos: repeatable side jobs on the hub phone from their tier on (pay, takedown cash; no story).
 const SIDE_IDS := ["aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria"]
 ## The scene that opens a new career (before the first phone call).
@@ -109,7 +109,7 @@ const OPENING := [
 ]
 const TYPE_NAMES := {"intercept": "Interceptar", "getaway": "Fuga", "pega": "Pega", "timed": "Contra o relógio", "escort": "Escolta", "ambush": "Fuga", "pancadaria": "Pancadaria", "helicoptero": "Chefão: helicóptero",
 	"coleta": "Coleta e entrega", "caca": "Caça", "rabo": "Rabo", "cerco": "Cerco", "postos": "Postos",
-	"sobrevivencia": "Sobrevivência", "defesa": "Defesa", "demolicao": "Demolição"}
+	"sobrevivencia": "Sobrevivência", "defesa": "Defesa", "demolicao": "Demolição", "chefe": "Chefão"}
 
 
 static func all_with_extras() -> Array[MissionDef]:

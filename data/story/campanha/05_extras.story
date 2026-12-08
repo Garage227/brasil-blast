@@ -539,3 +539,75 @@ on: job_event porto_pedra_sal lose
 kind: radio
 note: lose
 Zé Agulha: O disco acabou primeiro. Fica pra próxima, ouvinte.
+
+# ---------------------------------------------------------------- Caça ao Rabecão (lapa_brasa)
+# Boss: Sargento Brasa, o Rabecão (sub-chefe, Mission Builder Manual 2026-12-08). PLACEHOLDER lines.
+
+=== lapa_brasa_intro
+on: job_accept lapa_brasa
+kind: scene
+title: Sargento Brasa, o Rabecão
+note: Cartão do chefe (padrão freeze-frame dos rivais). O braço armado do Major: não tem sirene, não tem placa, não tem pressa.
+Narrador: Sargento Brasa. Vinte anos de polícia, nenhuma foto. Dirige o Rabecão Preto, um camburão sem placa que anda de farol apagado.
+Narrador: Na Lapa dizem que, quando o Rabecão para na tua porta, ninguém te vê sair.
+Ademar: Ele tá rodando a Lapa atrás do teu carro. Hoje tu escolhe: ou caça, ou é caçado.
+
+=== lapa_brasa_r_start
+on: job_start lapa_brasa
+kind: radio
+note: start
+Ademar: Ele tá nessas ruas, de farol apagado. Escuta o motor, olha as travessas.
+
+=== lapa_brasa_r_boss_strike
+on: job_event lapa_brasa boss_strike
+kind: radio
+note: boss_strike
+Ademar: Rabecão na tua cola! Ele saiu da travessa!
+
+=== lapa_brasa_r_boss_hidden
+on: job_event lapa_brasa boss_hidden
+kind: radio
+note: boss_hidden
+Ademar: Sumiu de novo. Ele conhece essas ruas melhor que tu.
+
+=== lapa_brasa_r_boss_weak
+on: job_event lapa_brasa boss_weak
+kind: radio
+note: boss_weak
+Seu Dito: Na traseira! O estepe e o tanque ficam ali atrás. Bate ali!
+
+=== lapa_brasa_r_boss_phase2
+on: job_event lapa_brasa boss_phase2
+kind: radio
+note: boss_phase2
+Ademar: Brasa chamou os amigos. Carro preto chegando!
+
+=== lapa_brasa_r_boss_phase3
+on: job_event lapa_brasa boss_phase3
+kind: radio
+note: boss_phase3
+Ademar: Ele tá fugindo pra barreira! Não deixa sair!
+
+=== lapa_brasa_r_boss_escape
+on: job_event lapa_brasa boss_escape
+kind: radio
+note: boss_escape
+Ademar: Passou a barreira. Amanhã ele volta, e mais bravo.
+
+=== lapa_brasa_r_hurry
+on: job_event lapa_brasa hurry
+kind: radio
+note: hurry
+Ademar: O dia tá clareando. Acaba logo com isso.
+
+=== lapa_brasa_r_win
+on: job_event lapa_brasa win
+kind: radio
+note: win
+Ademar: O Rabecão virou sucata. O Brasa vai ter que explicar isso pro Major.
+
+=== lapa_brasa_r_lose
+on: job_event lapa_brasa lose
+kind: radio
+note: lose
+Ademar: O Brasa ganhou essa. Vai pra casa e conserta esse carro.

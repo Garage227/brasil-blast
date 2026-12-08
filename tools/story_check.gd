@@ -8,6 +8,7 @@ extends Node
 
 const EVENTS := ["half", "hurry", "win", "lose", "backup", "heat_down", "block", "target_down", "ally_hurt", "ambush",
 	"go", "heli_hover", "heli_rockets", "heli_phase2", "heli_phase3", "heli_down",
+	"boss_hidden", "boss_strike", "boss_weak", "boss_phase2", "boss_phase3", "boss_escape",
 	"pickup", "loaded", "alarm", "crane", "reveal"]   # zone jobs (mission/zone_job.gd)
 const SHOT_KEYS := ["district", "tod", "weather", "at", "cam", "move", "cars", "burn", "people", "landmark", "fov", "time", "img", "left", "right", "wear"]
 const TODS := ["noon", "dusk", "night", "dawn", "sunrise", "day"]

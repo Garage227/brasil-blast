@@ -106,6 +106,11 @@ func _setup_kind() -> void:
 			run.heat = maxi(run.heat, 1)
 			for i in run.heat * 2:
 				_police()
+		"chefe":
+			# Boss fight (Mission Builder Manual 2026-12-08): {kind: chefe, boss: <BossDef id>, spawn: marker}.
+			var o: Dictionary = _obj.get("chefe", {})
+			_boss = BossRunner.new()
+			_boss.setup(run, self, zone, BossDef.load_id(String(o.get("boss", ""))), String(o.get("spawn", "h1")))
 		"postos":
 			for m in _obj.get("checkpoints", {}).get("markers", zone.zdef.markers_with("c")):
 				_left.append(String(m))
@@ -128,6 +133,8 @@ func tick(delta: float) -> void:
 				_major_man(k)
 		return
 	match kind:
+		"chefe":
+			_tick_chefe(pp, delta)
 		"escort":
 			_tick_escort(pp)
 		"coleta":
@@ -492,6 +499,22 @@ func _tick_postos(pp: Vector3) -> void:
 	goal_point = zone.zdef.marker(_nearest(pp, _left))
 	if def.time_limit > 0.0 and clock <= 0.0:
 		run._end(false, "Tempo! Faltaram %d postos." % _left.size())
+
+
+var _boss: BossRunner = null
+
+## Boss fight: the BossRunner drives the boss; the job ends when he's down, you're out of time,
+## or (his last phase) he gets out through an exit.
+func _tick_chefe(pp: Vector3, delta: float) -> void:
+	if _boss == null:
+		return
+	_boss.tick(delta, pp)
+	if _boss.boss == null or not is_instance_valid(_boss.boss) or _boss.boss.is_wrecked:
+		_boss.reward()
+		run._end(true, "%s caiu." % _boss.bdef.name)
+		return
+	if def.time_limit > 0.0 and clock <= 0.0:
+		run._end(false, "Tempo! O %s sumiu na noite." % _boss.bdef.name)
 
 
 var _seen_dead := {}
