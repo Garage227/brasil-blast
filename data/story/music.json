@@ -7,6 +7,7 @@
     "pega": {"title": "Pega", "artist": "trilha Brasil Blast", "file": "res://audio/music_pega.ogg"},
     "chefe": {"title": "Chefe", "artist": "trilha Brasil Blast", "file": "res://audio/music_chefe_calm.ogg"},
     "perseguicao": {"title": "Perseguição", "artist": "trilha Brasil Blast", "file": "res://audio/music_perseguicao_calm.ogg"},
+    "abertura": {"title": "Abertura", "artist": "trilha Brasil Blast", "file": "res://audio/music_abertura.ogg", "once": true, "use": "the opening montage, cut to its bars (python3 tools/make_music.py SF2 abertura)"},
     "maria_fumaca": {"title": "Maria Fumaça", "artist": "Banda Black Rio", "year": 1977, "real": true, "fallback": "music_pega", "use": "title, pegas, final win"},
     "curvas_santos": {"title": "As Curvas da Estrada de Santos", "artist": "Roberto Carlos", "year": 1969, "real": true, "fallback": "music_noturno_calm", "use": "Chico's tape: cold open and his death"},
     "preciso_me_encontrar": {"title": "Preciso Me Encontrar", "artist": "Cartola", "year": 1976, "real": true, "fallback": "music_oficina", "use": "Juca after Chico is taken"},

@@ -15,6 +15,7 @@ extends SubViewportContainer
 ## Cast members are placeholders (coloured figures with a name) until art/characters/<id>.tscn exists.
 
 const _IDLE := preload("res://art/people/idle_motion.gd")
+const _RIG := preload("res://ui/cine_rig.gd")
 const TOD_ALIAS := {"dawn": "dusk", "sunrise": "dusk", "day": "noon", "": "dusk"}
 const KIND_COLOURS := {"sedan": Color(0.62, 0.10, 0.08), "pickup": Color(0.10, 0.10, 0.10), "van": Color(0.30, 0.36, 0.26),
 	"blindado": Color(0.22, 0.24, 0.20), "patrol": Color(0.06, 0.06, 0.07), "wagon": Color(0.30, 0.42, 0.26)}
@@ -37,6 +38,8 @@ var _cam_to := Transform3D()
 var _focus := Vector3.ZERO
 var frozen := false
 var oficina := false              ## district=oficina: the built shed instead of a street
+var rig: Node3D = null            ## ui/cine_rig.gd when the shot has chase=: moving cars, rigged camera
+var _cache := {}                  ## built stages by key, so a cut between districts never rebuilds
 var set_root: Node3D
 ## Where the cast stands in the shed, in order, with a pose each (people=a,b,c...).
 const OFICINA_SPOTS := [[Vector3(-1.6, 0, -1.25), 30.0, "point"], [Vector3(-0.45, 0, -1.95), -30.0, "cross"],
@@ -95,12 +98,20 @@ func setup(kv: Dictionary) -> void:
 	var wx := str(kv.get("weather", "clear"))
 	var key := "%s|%s|%s|%s" % [did, tod, wx, kv.get("landmark", "")]
 	if key != _built_key:
-		_build(did, tod, wx, str(kv.get("landmark", "")))
+		_use(key, did, tod, wx, str(kv.get("landmark", "")))
 		_built_key = key
+	if rig and is_instance_valid(rig):
+		rig.stop_audio()
+		rig.queue_free()
+	rig = null
+	frozen = false
+	if kv.has("chase") and district:
+		_place_chase(kv, tod)
+		_key_light(tod)
+		return
 	_place(kv)
 	_camera(kv)
 	_key_light(tod)
-	frozen = false
 
 
 ## Night and dusk: the cast stands under a street lamp. A warm sodium key from above and beside the
@@ -128,9 +139,62 @@ func _key_light(tod: String) -> void:
 	_key.look_at_from_position(from, c, Vector3.UP)
 
 
+## Switch to a built stage, building it (and keeping it) the first time. A cut back to a
+## district already seen is instant: no hitch on the music.
+func _use(key: String, did: String, tod: String, wx: String, landmark: String) -> void:
+	if root and is_instance_valid(root):
+		if _cache.values().any(func(e): return e.root == root):
+			viewport.remove_child(root)
+		else:
+			root.queue_free()
+	if _cache.has(key):
+		var e: Dictionary = _cache[key]
+		root = e.root
+		district = e.district
+		env = e.env
+		sun = e.sun
+		cam = e.cam
+		oficina = e.oficina
+		set_root = e.set_root
+		viewport.add_child(root)
+		cam.current = true
+		_cars.clear()
+		_people.clear()
+		return
+	_build(did, tod, wx, landmark)
+	_cache[key] = {"root": root, "district": district, "env": env, "sun": sun, "cam": cam, "oficina": oficina, "set_root": set_root}
+
+
+## Build stages ahead (cine mode, behind the opening title): "aterro:night,lapa:night".
+func prebuild(list: String) -> void:
+	var keep := _built_key
+	for item in list.split(",", false):
+		var parts := item.split(":")
+		var did := parts[0]
+		var tod: String = TOD_ALIAS.get(parts[1] if parts.size() > 1 else "night", parts[1] if parts.size() > 1 else "night")
+		var wx := parts[2] if parts.size() > 2 else "clear"
+		var key := "%s|%s|%s|%s" % [did, tod, wx, ""]
+		if not _cache.has(key):
+			_use(key, did, tod, wx, "")
+			_built_key = key
+		var cp := parts[3] if parts.size() > 3 else ""
+		if cp != "" and district:
+			# "aterro:night:clear:hero_coupe" also builds that car's cockpit ahead.
+			var model: String = Game.CARS[cp].model if Game.CARS.has(cp) else cp
+			var colour: Color = Game.CARS[cp].colour if Game.CARS.has(cp) else Color(0.86, 0.40, 0.07)
+			_cockpit_car(model, colour, district.frame_at(50.0, 3.6, 0.0))
+			_park_cockpits()
+	if root and keep == "":
+		pass
+
+
+func _exit_tree() -> void:
+	for e in _cache.values():
+		if is_instance_valid(e.root) and e.root.get_parent() == null:
+			e.root.free()
+
+
 func _build(did: String, tod: String, wx: String, landmark: String) -> void:
-	if root:
-		root.queue_free()
 	root = Node3D.new()
 	root.name = "Stage"
 	viewport.add_child(root)
@@ -196,6 +260,7 @@ func _place(kv: Dictionary) -> void:
 	_cars.clear()
 	_people.clear()
 	_cockpit = null
+	_park_cockpits()
 	if oficina:
 		_place_oficina(kv)
 		return
@@ -258,8 +323,56 @@ func _place(kv: Dictionary) -> void:
 		_IDLE.attach.call_deferred(p)
 
 
+## A moving chase (ui/cine_rig.gd) and the cast standing where it passes.
+func _place_chase(kv: Dictionary, tod: String) -> void:
+	for c in _cars:
+		if is_instance_valid(c):
+			c.queue_free()
+	for p in _people:
+		if is_instance_valid(p):
+			p.queue_free()
+	_cars.clear()
+	_people.clear()
+	_cockpit = null
+	_park_cockpits()
+	rig = _RIG.new()
+	rig.name = "CineRig"
+	root.add_child(rig)
+	rig.setup(self, district, cam, kv, float(kv.get("dur", 8.0)), tod in ["night", "dusk"])
+	var spot: Dictionary = rig.cast_spot()
+	var s: float = spot.s
+	var who: PackedStringArray = str(kv.get("people", "")).split(",", false)
+	for i in who.size():
+		var p := _person(who[i])
+		root.add_child(p)
+		p.global_transform = district.frame_at(s - 0.9 + 1.4 * i, float(spot.lat) + signf(float(spot.lat)) * 0.5 * (i % 2), 0.0)
+		p.set_meta("cast_id", who[i])
+		_people.append(p)
+		_IDLE.attach.call_deferred(p)
+	var parked: PackedStringArray = str(kv.get("park", "")).split(",", false)
+	for i in parked.size():
+		var id: String = parked[i]
+		var model: String = Game.CARS[id].model if Game.CARS.has(id) else id
+		var colour: Color = Game.CARS[id].colour if Game.CARS.has(id) else KIND_COLOURS.get(id, Color(0.5, 0.5, 0.5))
+		var car := CarArt.display(model, colour)
+		root.add_child(car)
+		car.global_transform = district.frame_at(s + (5.5 if i == 0 else -6.5 - 5.5 * (i - 1)), float(spot.get("park_lat", -(District.ROAD_HALF - 1.3))), 0.0)
+		_cars.append(car)
+	_focus = district.point_at(s, float(spot.lat)) + Vector3.UP * 1.3
+	_face_people(district.point_at(s, 0.0) + Vector3.UP * 1.5)
+
+
 ## A frozen real vehicle with the gameplay cockpit, so a first-person cut looks like the game.
 func _cockpit_car(model: String, colour: Color, f: Transform3D) -> Node3D:
+	# Kept per stage once built (a car with its whole cabin is the slowest thing a cut can ask for):
+	# a cine cut to the cockpit then lands on the bar instead of after a load.
+	var mkey := "cockpit_%s_%s" % [model, colour.to_html()]
+	if root.has_meta(mkey) and is_instance_valid(root.get_meta(mkey)):
+		var c: BBVehicle = root.get_meta(mkey)
+		c.visible = true
+		c.global_transform = Transform3D(f.basis, f.origin + Vector3.UP * c.tuning.com_height)
+		_cockpit = c
+		return c
 	var v := BBVehicle.new()
 	v.name = "StageCockpitCar"
 	v.tuning = Game.build_tuning()
@@ -276,7 +389,20 @@ func _cockpit_car(model: String, colour: Color, f: Transform3D) -> Node3D:
 	for n in v.find_children("Greenhouse*", "MeshInstance3D", true, false):
 		(n as MeshInstance3D).layers = 8 if String(n.name).begins_with("GreenhouseMirror") else 2
 	_cockpit = v
+	root.set_meta(mkey, v)
 	return v
+
+
+## Hide a kept cockpit car (a cut away from it): it stays built for the next cockpit cut.
+func _park_cockpits() -> void:
+	if root == null:
+		return
+	for k in root.get_meta_list():
+		if str(k).begins_with("cockpit_"):
+			var c = root.get_meta(k)
+			if is_instance_valid(c):
+				(c as Node3D).visible = false
+				(c as Node3D).global_position = Vector3(0, -500, 0)
 
 
 func _person(id: String) -> Node3D:
@@ -463,6 +589,10 @@ func _camera(kv: Dictionary) -> void:
 
 
 func _process(delta: float) -> void:
+	if rig and is_instance_valid(rig):
+		rig.frozen = frozen
+		rig.step(delta)
+		return
 	if cam == null or frozen:
 		return
 	_t = minf(_t + delta / float(params.get("time", 9.0)), 1.0)

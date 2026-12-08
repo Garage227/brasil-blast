@@ -6,13 +6,16 @@ extends Node
 ## Warnings: unknown speakers, flags read but never set, long subtitles, real-song slots without
 ## a file. Also prints VO coverage. The preview scene shows the same list (tools/story_preview.tscn).
 
-const EVENTS := ["half", "hurry", "win", "lose", "backup", "heat_down", "block", "target_down", "ally_hurt", "ambush",
+const EVENTS := ["wait", "wait_half", "alarm_early", "escape", "crew_hit", "half", "hurry", "win", "lose", "backup", "heat_down", "block", "target_down", "ally_hurt", "ambush",
 	"go", "heli_hover", "heli_rockets", "heli_phase2", "heli_phase3", "heli_down",
+	"boss_hidden", "boss_strike", "boss_weak", "boss_phase2", "boss_phase3", "boss_escape",
 	"pickup", "loaded", "alarm", "crane", "reveal"]   # zone jobs (mission/zone_job.gd)
-const SHOT_KEYS := ["district", "tod", "weather", "at", "cam", "move", "cars", "burn", "people", "landmark", "fov", "time", "img", "left", "right", "wear"]
+const SHOT_KEYS := ["district", "tod", "weather", "at", "cam", "move", "cars", "burn", "people", "landmark", "fov", "time", "img", "left", "right", "wear",
+	"chase", "speed", "gap", "on", "driver", "park", "bars", "mus", "shake", "pass", "seat_y", "seat_z"]
 const TODS := ["noon", "dusk", "night", "dawn", "sunrise", "day"]
 const WEATHERS := ["clear", "overcast", "rain", "storm"]
-const CAMS := ["wide", "low", "side", "front", "sky", "skyline", "cockpit", "close"]
+const CAMS := ["wide", "low", "side", "front", "sky", "skyline", "cockpit", "close",
+	"heli", "bumper", "track", "chase", "hood", "passby", "across", "ground"]   # the last row: chase= rigs (ui/cine_rig.gd)
 const MOVES := ["none", "push", "pull", "pan", "orbit", "rise"]
 const ENEMY_KINDS := ["sedan", "pickup", "van", "blindado", "patrol", "wagon", "rival", "coupe", "besouro", "police"]
 const LINE_MAX := 220

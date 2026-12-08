@@ -228,19 +228,20 @@ func music(name: String, volume_db := -6.0) -> void:
 
 ## A score cue from a stream that isn't one of ours by name (story cues, real-song slots in the
 ## dev build). Same crossfade as music(); `key` stops the same cue restarting.
-func music_custom(key: String, s: AudioStream, volume_db := -6.0) -> void:
+func music_custom(key: String, s: AudioStream, volume_db := -6.0, loop := true, fade := 1.2) -> void:
 	if key == _music_now:
 		return
 	music("", volume_db)
 	_music_now = key
 	if s is AudioStreamOggVorbis:
-		(s as AudioStreamOggVorbis).loop = true
+		(s as AudioStreamOggVorbis).loop = loop
 	elif s is AudioStreamMP3:
-		(s as AudioStreamMP3).loop = true
+		(s as AudioStreamMP3).loop = loop
 	_music_a.stream = s
-	_music_a.volume_db = -40.0
+	_music_a.volume_db = -40.0 if fade > 0.05 else volume_db
 	_music_a.play()
-	create_tween().tween_property(_music_a, "volume_db", volume_db, 1.2)
+	if fade > 0.05:
+		create_tween().tween_property(_music_a, "volume_db", volume_db, fade)
 
 
 ## 0 = calm stem only, 1 = the full band. Rises fast, settles slowly.
