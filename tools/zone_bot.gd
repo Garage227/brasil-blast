@@ -47,10 +47,19 @@ static func tick(run: RunController) -> void:
 		a.target = best
 	elif run.def.type != "sobrevivencia" and run.zone_job.goal_point != Vector3.INF:
 		a.nav_dest = run.zone_job.goal_point
-	if run.def.type == "piloto":
+	if run.zone_job.kind == "teste":
+		var zj := run.zone_job
+		var g: Array = zj._gates()
+		if zj._gate < g.size():
+			var gp := zj.goal_point
+			var d := Vector2(run.player.global_position.x - gp.x, run.player.global_position.z - gp.z).length()
+			a.hold = String(g[zj._gate].get("do", "pass")) == "stop" and d < 4.0
+			a.top_kmh = 70.0 if d < 40.0 else 120.0
+		run.autoplay_guns = false
+	if run.zone_job.kind == "piloto":
 		# The wheelman waits at the bank door: stop on it, then go when the crew is in.
 		var zj := run.zone_job
 		var gp := zj.goal_point
-		var near := Vector2(run.player.global_position.x - gp.x, run.player.global_position.z - gp.z).length() < 9.0
+		var near := gp != Vector3.INF and Vector2(run.player.global_position.x - gp.x, run.player.global_position.z - gp.z).length() < 9.0
 		a.hold = near and zj.p_stage in ["approach", "wait", "board"]
 		run.autoplay_guns = zj.p_stage == "escape"

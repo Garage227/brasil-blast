@@ -674,7 +674,7 @@ Estela: Pegaram um! Dirige direito, porra!
 on: job_event lapa_piloto backup
 kind: radio
 note: backup
-Rádio PX: Atenção todas as viaturas: assalto a banco na Mem de Sá, Opala em fuga.
+Rádio PX: Atenção todas as viaturas: assalto a banco na Mem de Sá, fastback laranja em fuga.
 
 === lapa_piloto_r_heat_down
 on: job_event lapa_piloto heat_down
