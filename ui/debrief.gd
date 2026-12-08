@@ -86,8 +86,9 @@ func _ready() -> void:
 	if r.success:
 		lines.append(["Pagamento", Game.money(Game.job_pay(def)), true])
 		var wb := int(r.get("weather_bonus", 0))
-		if r.bonus - wb > 0:
-			lines.append(["Bônus (escoltas, tempo)", Game.money(r.bonus - wb), true])
+		var other := int(r.bonus) - wb
+		if other > 0:
+			lines.append(["Bônus (escoltas, tempo)", Game.money(other), true])
 		if wb > 0:
 			lines.append(["Adicional de %s" % Weather.label(r.get("weather", "rain")).to_lower(), Game.money(wb), true])
 	if r.scrap_cash > 0:
@@ -201,7 +202,7 @@ func _ready() -> void:
 	if not Game.quick_mode:
 		var trig := ("job_won:" if r.success else "job_lost:") + str(r.job)
 		var paper := func():
-			if r.success and (def.landmark != "" or def.pink_slip != "" or def.final):
+			if r.success and UIStyle.story_dossie() and (def.landmark != "" or def.pink_slip != "" or def.final):
 				Newspaper.show_over(self, def, r, lines, delta, func(): b.grab_focus())
 			else:
 				b.grab_focus()

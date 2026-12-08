@@ -19,6 +19,7 @@ const MAX_W := 1240.0
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = UIStyle.theme()
+	add_to_group("restyle")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = false
 	Game.changed.connect(_rebuild)
@@ -30,6 +31,13 @@ func _ready() -> void:
 	if selected_job != "" and not selected_job in Game.completed_jobs:
 		Sfx.ui("phone_ring", -10.0)
 	_play_pending()
+
+
+## UI style picker (F10 / Options): rebuild in the new look, same tab.
+func restyle() -> void:
+	UIStyle.reopen_page = ""
+	theme = UIStyle.theme()
+	_rebuild()
 
 
 ## LB / RB (Q / E on the keyboard) flip through the tabs.
@@ -546,7 +554,13 @@ func _job_card(title: String, price: String, sub: String, note: String, cb: Call
 	sl.clip_text = true
 	r2.add_child(sl)
 	if note != "":
-		r2.add_child(UIStyle.label(("✓ " if note == "feito" else "liberado ") + note, 13, UIStyle.GOOD if note == "feito" else UIStyle.DIM))
+		var nl := UIStyle.label(("✓ " if note == "feito" else "liberado ") + note, 13, UIStyle.GOOD if note == "feito" else UIStyle.DIM)
+		# Dossiê's typewriter is wide: the lock note gets its own line instead of covering the sub-line.
+		if UIStyle.is_dossie() and note != "feito":
+			nl.clip_text = true
+			v.add_child(nl)
+		else:
+			r2.add_child(nl)
 	# On the yellow focus/hover plate the text turns ink.
 	var ink := func(on: bool):
 		for l in [tl, pl, sl]:
@@ -685,6 +699,12 @@ func _garage_tab() -> void:
 	rv.add_child(UIStyle.wrap("A gambiarra depois de cada trampo deixa tudo em %d%%. O resto é Cr$ %s por ponto." % [int(Game.GAMBIARRA_FLOOR), str(snappedf(Game.REPAIR_PER_POINT * float(Game.campaign_value("conserto")), 0.5)).trim_suffix(".0")], 13, UIStyle.DIM, 300))
 	var all_cost := Game.repair_all_cost()
 	rv.add_child(UIStyle.button("Consertar tudo  (%s)" % Game.money(all_cost), func(): Game.repair_all(), all_cost > 0 and Game.cash > 0))
+	var tab := Game.repair_on_tab_cost()
+	if tab > 0:
+		# Not enough cash: the rest goes on Seu Dito's tab (with his cut), so a bad run never strands you.
+		var tb := UIStyle.button("Conserto no fiado  (+%s na conta do Seu Dito)" % Game.money(tab), func(): Game.repair_on_tab(), true)
+		tb.tooltip_text = "Usa o que tem no caixa e põe o resto, mais 20%, na dívida."
+		rv.add_child(tb)
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 10)

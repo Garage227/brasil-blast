@@ -50,6 +50,8 @@ func _in_grace() -> bool:
 
 
 func _ready() -> void:
+	add_to_group("run_hud")          # F2 bug-report toast (GameInput)
+	add_to_group("restyle")          # UI style picker (F10 / Options)
 	_born_ms = Time.get_ticks_msec()
 	_born_frame = Engine.get_process_frames()
 	layer = 5
@@ -173,6 +175,10 @@ func callout(title: String, sub: String, good := true) -> void:
 
 
 var _cf := UIStyle.font("display")
+## UI style picker: Dossiê draws the HUD as paper slips (ink text, stamps). _paper holds this
+## frame's paper rects in screen space so text landing on one is inked instead of shadowed.
+var _dz := false
+var _paper: Array[Rect2] = []
 
 
 func _draw_callout(vs: Vector2, k: float) -> void:
@@ -187,6 +193,15 @@ func _draw_callout(vs: Vector2, k: float) -> void:
 	# the dashboard; in chase view it sits high, above the horizon. Smaller than before.
 	var size := int(44 * k * punch)
 	var y := _callout_y(vs, k, size)
+	if _dz:
+		_stamp(Vector2(vs.x * 0.5, y - size * 0.32), String(_callout.title).to_upper(), size, -6.0,
+			Color(UIStyle.P_STAMP.lightened(0.15) if _callout.good else UIStyle.P_STAMP, a))
+		var sfs := int(15 * k)
+		var stw := font.get_string_size(_callout.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x
+		if _callout.sub != "":
+			_plate(Rect2((vs.x - stw) * 0.5 - 10 * k, y + 10 * k, stw + 20 * k, 22 * k), Color(0.07, 0.07, 0.08, 0.8 * a), 0)
+		_text(Vector2(0, y + 26 * k), _callout.sub, sfs, Color(UIStyle.TEXT, a), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+		return
 	var sh := Color(0, 0, 0, 0.8 * a)
 	for o in [Vector2(4, 4), Vector2(-2, 3), Vector2(3, -2)]:
 		canvas.draw_string(_cf, Vector2(0, y) + o * k, _callout.title, HORIZONTAL_ALIGNMENT_CENTER, vs.x, size, sh)
@@ -267,6 +282,12 @@ func _callout_y(vs: Vector2, k: float, size: int) -> float:
 	for f in slots:
 		if _slot_free(_band(vs.y * f, size * 0.85, 34 * k, vs)):
 			return vs.y * f
+	# All three preferred rows taken (aim point + lane + a radio line at once): walk the screen
+	# for any clear row before giving up and covering something (target_test cover 2026-12-08).
+	for i in range(2, 18):
+		var f := 0.06 + i * 0.05
+		if _slot_free(_band(vs.y * f, size * 0.85, 34 * k, vs)):
+			return vs.y * f
 	return vs.y * slots[0]
 
 
@@ -299,6 +320,10 @@ func _flair_y(vs: Vector2, k: float) -> float:
 	var slots: Array = [0.78, 0.86, 0.24] if cockpit else [0.33, 0.20, 0.80]
 	var h := 26 * k * maxf(1, _flair.size())
 	for f in slots:
+		if _slot_free(_band(vs.y * f, 22 * k, h, vs)):
+			return vs.y * f
+	for i in range(2, 18):
+		var f := 0.06 + i * 0.05
 		if _slot_free(_band(vs.y * f, 22 * k, h, vs)):
 			return vs.y * f
 	return vs.y * slots[0]
@@ -408,6 +433,9 @@ func _project(cam: Camera3D, p: Vector3) -> Variant:
 
 
 func _text(pos: Vector2, s: String, size: int, col := WHITE, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	if _dz and _on_paper(pos, size, align, width):
+		canvas.draw_string(font, pos, s, align, width, size, UIStyle.on_paper(col))
+		return
 	canvas.draw_string(font, pos + Vector2(2, 2), s, align, width, size, SHADOW)
 	canvas.draw_string(font, pos, s, align, width, size, col)
 
@@ -419,6 +447,8 @@ func _draw_hud() -> void:
 	var k := vs.y / 720.0
 	var v := run.player
 	var cam := run.cams.current_camera() if run.cams else null
+	_dz = UIStyle.is_dossie()
+	_paper.clear()
 	# --- Damage flash.
 	if _flash > 0.0:
 		var c := Color(0.8, 0.05, 0.02, 0.35 * _flash)
@@ -681,9 +711,12 @@ func _draw_hud() -> void:
 		var bf := UIStyle.font("body")
 		var box := _radio_rect(vs, k)
 		var w := box.size.x
-		canvas.draw_rect(box, Color(0.05, 0.05, 0.06, 0.78))
-		canvas.draw_string(hf, box.position + Vector2(20 * k, 20 * k), String(rd.who).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * k), UIStyle.YELLOW)
-		canvas.draw_multiline_string(bf, box.position + Vector2(20 * k, 42 * k), rd.text, HORIZONTAL_ALIGNMENT_LEFT, w - 40 * k, bfs, -1, UIStyle.TEXT)
+		if _dz:
+			_plate(box, Color(0.05, 0.05, 0.06, 0.78), 0)
+		else:
+			canvas.draw_rect(box, Color(0.05, 0.05, 0.06, 0.78))
+		canvas.draw_string(hf, box.position + Vector2(20 * k, 20 * k), String(rd.who).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * k), UIStyle.P_STAMP if _dz else UIStyle.YELLOW)
+		canvas.draw_multiline_string(bf, box.position + Vector2(20 * k, 42 * k), rd.text, HORIZONTAL_ALIGNMENT_LEFT, w - 40 * k, bfs, -1, UIStyle.P_INK if _dz else UIStyle.TEXT)
 	# --- Toasts: right side, yellow caps.
 	var ty := vs.y * 0.36
 	for tt in _toasts:
@@ -705,10 +738,14 @@ func _draw_hud() -> void:
 		canvas.draw_string(df, Vector2(0, vs.y * 0.44), ct, HORIZONTAL_ALIGNMENT_CENTER, vs.x, cs, UIStyle.YELLOW if n > 0 else UIStyle.TEXT)
 	if not _banner.is_empty():
 		var bt := vs.y * 0.38
-		canvas.draw_rect(Rect2(-fr.position.x, bt, fr.position.x * 2 + vs.x, 118 * k), Color(0.05, 0.05, 0.06, 0.82))
-		_stripe_band(-fr.position.x, fr.position.x + vs.x, bt + 118 * k, 3 * k)
 		var df2 := UIStyle.font("display")
-		canvas.draw_string(df2, Vector2(0, bt + 64 * k), String(_banner.title).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, vs.x, int(54 * k), UIStyle.YELLOW if _banner.good else UIStyle.BAD)
+		if _dz:
+			_plate(Rect2(vs.x * 0.18, bt, vs.x * 0.64, 118 * k), Color(0.05, 0.05, 0.06, 0.9), 0)
+			_stamp(Vector2(vs.x * 0.5, bt + 46 * k), String(_banner.title).to_upper(), int(46 * k), -3.0, UIStyle.P_GOOD if _banner.good else UIStyle.P_STAMP)
+		else:
+			canvas.draw_rect(Rect2(-fr.position.x, bt, fr.position.x * 2 + vs.x, 118 * k), Color(0.05, 0.05, 0.06, 0.82))
+			_stripe_band(-fr.position.x, fr.position.x + vs.x, bt + 118 * k, 3 * k)
+			canvas.draw_string(df2, Vector2(0, bt + 64 * k), String(_banner.title).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, vs.x, int(54 * k), UIStyle.YELLOW if _banner.good else UIStyle.BAD)
 		_text(Vector2(0, bt + 98 * k), _banner.sub, int(18 * k), UIStyle.TEXT, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
 	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 	_xf = Transform2D.IDENTITY
@@ -754,9 +791,10 @@ func _draw_tags(vs: Vector2, k: float) -> void:
 			guard += 1
 		placed.append(r)
 		var a: float = g.col.a * (0.8 if far else 1.0)
-		canvas.draw_rect(r, Color(0.06, 0.06, 0.07, 0.8 * a))
-		canvas.draw_rect(Rect2(r.position, Vector2(2.0 * k, r.size.y)), Color(g.col, a))
-		canvas.draw_string(font, r.position + Vector2(2.0 * k, fs + 2.0 * k), txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 2.0 * k, fs, Color(UIStyle.TEXT, maxf(a, 0.92)))
+		var paper := _dz
+		canvas.draw_rect(r, Color(UIStyle.P_PAPER, 0.88 * a) if paper else Color(0.06, 0.06, 0.07, 0.8 * a))
+		canvas.draw_rect(Rect2(r.position, Vector2((3.0 if paper else 2.0) * k, r.size.y)), Color(g.col, a))
+		canvas.draw_string(font, r.position + Vector2(2.0 * k, fs + 2.0 * k), txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 2.0 * k, fs, Color(UIStyle.P_INK if paper else UIStyle.TEXT, maxf(a, 0.92)))
 
 
 ## The HUD frame for the "hud_width" setting: 16:9 / 21:9 centred, or the whole screen.
@@ -771,19 +809,59 @@ func _frame(vs: Vector2) -> Rect2:
 func _plate(r: Rect2, col: Color, slant: float) -> void:
 	if r.size.x <= 0.0:
 		return
+	var k := canvas.size.y / 720.0
+	var light := UIStyle._near(Color(col, 1.0), UIStyle.YELLOW)
+	if _dz and col.a > 0.3 and r.size.y > 14.0 * k and (light or col.get_luminance() < 0.15):
+		# Dossiê: dark plates become paper slips, manila ones file cards with a stamp rule.
+		canvas.draw_rect(Rect2(r.position + Vector2(2, 3) * k, r.size), Color(0, 0, 0, 0.35 * col.a))
+		canvas.draw_rect(r, Color(UIStyle.P_MANILA if light else UIStyle.P_PAPER, clampf(col.a + 0.15, 0.55, 0.96)))
+		canvas.draw_rect(r, Color(UIStyle.P_STAMP if light else UIStyle.P_SOFT, 0.7 * col.a), false, (2.0 if light else 1.0) * k)
+		_paper.append(_xf * r)
+		return
 	_poly(PackedVector2Array([r.position + Vector2(slant, 0), Vector2(r.end.x, r.position.y),
 		r.end - Vector2(slant, 0), Vector2(r.position.x, r.end.y)]), col)
 
 
 ## The hero's triple stripe as a thin band (yellow, orange, red) from x0 to x1 at y.
 func _stripe_band(x0: float, x1: float, y: float, h: float) -> void:
+	if _dz:
+		return
 	for i in 3:
 		canvas.draw_rect(Rect2(x0, y + i * h, x1 - x0, h), UIStyle.STRIPE[i])
 
 
 ## Text with no drop shadow (on plates).
 func _text_flat(pos: Vector2, s: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	if _dz and _on_paper(pos, size, align, width):
+		col = UIStyle.on_paper(col)
 	canvas.draw_string(font, pos, s, align, width, size, col)
+
+
+## Is this text's anchor on one of this frame's paper slips? (Dossiê ink vs shadowed text.)
+func _on_paper(pos: Vector2, size: int, align: int, width: float) -> bool:
+	var q := pos + Vector2(0, -size * 0.35)
+	if align == HORIZONTAL_ALIGNMENT_CENTER and width > 0.0:
+		q.x += width * 0.5
+	elif align == HORIZONTAL_ALIGNMENT_RIGHT and width > 0.0:
+		q.x += width - 4.0
+	q = _xf * q
+	for r in _paper:
+		if r.has_point(q):
+			return true
+	return false
+
+
+## A rubber stamp in the HUD frame (UIDossie.stamp resets the canvas transform; this keeps _xf).
+func _stamp(centre: Vector2, text: String, fs: int, angle_deg: float, col: Color) -> void:
+	var f := UIStyle.font("stamp")
+	var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var r := Rect2(Vector2(-tw * 0.5 - fs * 0.4, -fs * 0.75), Vector2(tw + fs * 0.8, fs * 1.25))
+	canvas.draw_set_transform_matrix(_xf * Transform2D(deg_to_rad(angle_deg), centre))
+	canvas.draw_rect(r, Color(UIStyle.P_PAPER, 0.55 * col.a))
+	canvas.draw_rect(r, col, false, maxf(2.0, fs * 0.07))
+	canvas.draw_rect(r.grow(-fs * 0.12), col, false, maxf(1.0, fs * 0.035))
+	canvas.draw_string(f, Vector2(-tw * 0.5, fs * 0.32), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	canvas.draw_set_transform_matrix(_xf)
 
 
 func _gear_text(v: BBVehicle) -> String:
@@ -818,6 +896,13 @@ func _draw_speed_compact(br: Vector2, k: float, v: BBVehicle) -> void:
 	var fs := int(44 * k)
 	var tw := df.get_string_size(sp, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var x0 := br.x - 70 * k - tw
+	if _dz:
+		var pr := Rect2(x0 - 14 * k, br.y - fs * 0.85, br.x - x0 + 18 * k, fs * 1.1)
+		_plate(pr, Color(0.07, 0.07, 0.08, 0.8), 0)
+		canvas.draw_string(df, Vector2(x0, br.y), sp, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UIStyle.P_INK)
+		_text_flat(Vector2(br.x - 58 * k, br.y), _gear_text(v), int(26 * k), UIStyle.P_STAMP)
+		_draw_nitro(Vector2(br.x - 230 * k, br.y - 62 * k), 200 * k, 10 * k, k, v)
+		return
 	canvas.draw_string(df, Vector2(x0 + 3 * k, br.y + 3 * k), sp, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.7))
 	canvas.draw_string(df, Vector2(x0, br.y), sp, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UIStyle.TEXT)
 	_text(Vector2(br.x - 58 * k, br.y), _gear_text(v), int(26 * k), UIStyle.YELLOW)
@@ -826,7 +911,12 @@ func _draw_speed_compact(br: Vector2, k: float, v: BBVehicle) -> void:
 
 func _draw_speed_dial(c: Vector2, k: float, v: BBVehicle) -> void:
 	var r := 76.0 * k
-	canvas.draw_circle(c, r, Color(0.07, 0.07, 0.08, 0.85))
+	if _dz:
+		canvas.draw_circle(c + Vector2(2, 3) * k, r, Color(0, 0, 0, 0.35))
+		canvas.draw_circle(c, r, Color(UIStyle.P_PAPER, 0.94))
+		canvas.draw_arc(c, r - 4 * k, 0, TAU, 48, Color(UIStyle.P_SOFT, 0.7), 1.0 * k)
+	else:
+		canvas.draw_circle(c, r, Color(0.07, 0.07, 0.08, 0.85))
 	# Rev arc: segments from 7 o'clock round to 2 o'clock; red past 92%.
 	var rpm_f := clampf(v.engine_rpm / v.tuning.redline_rpm, 0.0, 1.0)
 	var n := 18
@@ -842,10 +932,10 @@ func _draw_speed_dial(c: Vector2, k: float, v: BBVehicle) -> void:
 	var df := UIStyle.font("display")
 	var sp := "%d" % absi(int(v.kmh()))
 	var fs := int(48 * k)
-	canvas.draw_string(df, Vector2(c.x - r, c.y + 14 * k), sp, HORIZONTAL_ALIGNMENT_CENTER, r * 2, fs, UIStyle.TEXT)
-	canvas.draw_string(font, Vector2(c.x - r, c.y + 38 * k), "KM/H", HORIZONTAL_ALIGNMENT_CENTER, r * 2, int(13 * k), UIStyle.DIM)
+	canvas.draw_string(df, Vector2(c.x - r, c.y + 14 * k), sp, HORIZONTAL_ALIGNMENT_CENTER, r * 2, fs, UIStyle.P_INK if _dz else UIStyle.TEXT)
+	canvas.draw_string(font, Vector2(c.x - r, c.y + 38 * k), "KM/H", HORIZONTAL_ALIGNMENT_CENTER, r * 2, int(13 * k), UIStyle.P_SOFT if _dz else UIStyle.DIM)
 	var df2 := UIStyle.font("display")
-	canvas.draw_string(df2, Vector2(c.x - r, c.y - 30 * k), _gear_text(v), HORIZONTAL_ALIGNMENT_CENTER, r * 2, int(24 * k), UIStyle.YELLOW)
+	canvas.draw_string(df2, Vector2(c.x - r, c.y - 30 * k), _gear_text(v), HORIZONTAL_ALIGNMENT_CENTER, r * 2, int(24 * k), UIStyle.P_STAMP if _dz else UIStyle.YELLOW)
 	_draw_nitro(Vector2(c.x - r - 160 * k, c.y + r - 4 * k), 140 * k, 10 * k, k, v)
 
 
@@ -933,8 +1023,8 @@ func _draw_map(rect: Rect2, k: float) -> void:
 		var sp := PackedVector2Array()
 		for p in seg:
 			sp.append(to.call(p))
-		canvas.draw_multiline(sp, Color(0, 0, 0, 0.6), 5.0 * k)
-		canvas.draw_multiline(sp, UIStyle.YELLOW, 2.5 * k)
+		canvas.draw_multiline(sp, Color(0, 0, 0, 0.25 if _dz else 0.6), 5.0 * k)
+		canvas.draw_multiline(sp, UIStyle.P_SOFT if _dz else UIStyle.YELLOW, 2.5 * k)
 		var zg: Vector3 = run.zone_job.goal_point if run.zone_job else Vector3.INF
 		if _guide_on and _guide_pts.size() >= 2:
 			var gl := PackedVector2Array()
@@ -945,8 +1035,8 @@ func _draw_map(rect: Rect2, k: float) -> void:
 		if zg != Vector3.INF:
 			canvas.draw_circle(to.call(Vector2(zg.x, zg.z)), 5.5 * k, UIStyle.GOOD)
 	else:
-		canvas.draw_polyline(pl, Color(0, 0, 0, 0.6), 6.0 * k)
-		canvas.draw_polyline(pl, UIStyle.YELLOW, 3.0 * k)
+		canvas.draw_polyline(pl, Color(0, 0, 0, 0.25 if _dz else 0.6), 6.0 * k)
+		canvas.draw_polyline(pl, UIStyle.P_STAMP if _dz else UIStyle.YELLOW, 3.0 * k)
 		var gp := run.district.point_at(run.goal)
 		canvas.draw_circle(to.call(Vector2(gp.x, gp.z)), 4.5 * k, UIStyle.GOOD)
 	for e in run.enemies:
@@ -960,6 +1050,16 @@ func _draw_map(rect: Rect2, k: float) -> void:
 
 
 # ---------------------------------------------------------------- pause
+
+## UI style picker (F10 / Options): the HUD reads UIStyle every frame; fonts and the pause card
+## are rebuilt here (the card only while it is closed).
+func restyle() -> void:
+	font = UIStyle.font("head")
+	_cf = UIStyle.font("display")
+	if pause_panel and is_instance_valid(pause_panel) and not pause_panel.visible:
+		pause_panel.queue_free()
+		_build_pause()
+
 
 func _build_pause() -> void:
 	# Full-screen dim so the menu reads over a busy cockpit, a Faixa card in the middle, and pages

@@ -101,6 +101,10 @@ func _ready() -> void:
 	else:
 		bcar.grab_focus.call_deferred()
 	_intro_page()
+	# Back from a UI style switch made on the Options page: land on Options again.
+	if UIStyle.reopen_page == "options":
+		UIStyle.reopen_page = ""
+		_options_page()
 
 
 var _panel: PanelContainer
@@ -289,17 +293,34 @@ func _options_page() -> void:
 func _credits_page() -> void:
 	_clear()
 	_page.add_child(UIStyle.heading("Créditos", 22))
-	for l in [
+	# Scrolls: the third-party notices a Steam release has to carry (docs/COMPLIANCE.md), 2026-12-08.
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(600, 520)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_page.add_child(sc)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(col)
+	var pairs := [
 		["Criação e direção", "Daniel"],
 		["Código, carros, cidade e música", "feitos à mão para este jogo"],
-		["Sons gravados", "Sonniss #GameAudioGDC Bundle (royalty-free)"],
-		["Instrumentos da trilha", "GeneralUser GS, de S. Christian Collins"],
-		["Motor", "Godot Engine 4 · física Jolt"],
 		["Carros", "todos inventados; qualquer semelhança é homenagem à rua"],
-	]:
-		_page.add_child(UIStyle.label(l[0], 14, UIStyle.DIM))
-		_page.add_child(UIStyle.label(l[1], 18, UIStyle.TEXT))
-	_page.add_child(UIStyle.wrap("Rio de Janeiro, anos 70: Aterro do Flamengo, Arcos da Lapa e muito asfalto quente.", 15, UIStyle.DIM, 560))
+		["Sons gravados", "Sonniss #GameAudioGDC Bundle (royalty-free)"],
+		["Rotor do helicóptero", "Freesound #156906, Rmutt (CC0)"],
+		["Instrumentos da trilha", "GeneralUser GS, de S. Christian Collins"],
+		["Vozes do rádio (temporárias)", "Piper TTS, voz pt-BR \"edresson\" (CC BY 4.0)"],
+		["Palmeiras", "Tropical Jungle Pack (Fab)"],
+		["Fontes", "Racing Sans One, Saira Condensed, Courier Prime, Abril Fatface (SIL Open Font License 1.1) · Special Elite (Apache 2.0)"],
+		["Motor", "Godot Engine 4 (MIT) · física Jolt (MIT)"],
+	]
+	for l in pairs:
+		col.add_child(UIStyle.label(l[0], 14, UIStyle.DIM))
+		col.add_child(UIStyle.wrap(l[1], 18, UIStyle.TEXT, 560))
+	col.add_child(UIStyle.wrap("Rio de Janeiro, anos 70: Aterro do Flamengo, Arcos da Lapa e muito asfalto quente.", 15, UIStyle.DIM, 560))
+	col.add_child(UIStyle.label("Licença do Godot Engine", 14, UIStyle.DIM))
+	col.add_child(UIStyle.wrap(Engine.get_license_text(), 11, UIStyle.DIM, 560))
+	col.add_child(UIStyle.wrap("As licenças completas das fontes estão em art/fonts/ dentro do jogo.", 11, UIStyle.DIM, 560))
 
 
 ## Darkens the left side under the menu so it reads over the street.
