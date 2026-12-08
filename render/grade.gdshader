@@ -84,10 +84,11 @@ void fragment() {
 		c *= 1.0 - vignette * dot(d, d) * 2.2;
 	}
 	// Ordered dither on the internal pixels, a taste of the 16-bit era. Options "Pontilhado" on =
-	// 1: 34 levels a channel, midway between the old light (48) and strong (20) steps (Daniel
-	// 2026-12-07). 2 = strong, 20 levels with a little grain (art tools only). Clássico keeps its own.
+	// 1: 17 levels a channel, twice the step of the old 34-level midpoint (Daniel 2026-12-08:
+	// "dithering on can be 2x strong"; Off stays the default). 2 = art tools, 20 levels with a
+	// little grain. Clássico keeps its own.
 	if (dither > 0 && !classic) {
-		float lv = dither == 1 ? 34.0 : 20.0;
+		float lv = dither == 1 ? 17.0 : 20.0;
 		if (dither == 2) {
 			c += (hash(pix + fract(TIME) * 91.0) - 0.5) * 0.02;
 		}

@@ -228,8 +228,60 @@ static func _ring(st: SurfaceTool, c: Vector3, r: float, thick: float, b: Basis,
 		_box(st, mid, Vector3(thick, thick, seg.length() + thick * 0.5), bb, col)
 
 
+## Which seats a model gets, 1970s Brazil: sport coupés high-back buckets with the headrest
+## built in, the Fusca low buckets, sedans, taxis, patrol cars and workhorses a front bench.
+static func _seat_style(kind: String) -> String:
+	if kind in ["coupe", "rival", "cometa", "furacao", "viuva"]:
+		return "bucket_high"
+	if kind in ["besouro", "beetle", "besouro_civ"]:
+		return "bucket"
+	return "bench"
+
+
+## One seat: cushion with pleats and side bolsters, a reclined back with vertical pleats, piping
+## round the top, a darker shell behind, and (high-back) a headrest block in one piece with it.
+## `base` = middle of the cushion's rear edge at cushion-top height; heights are in figure scale.
+static func _seat(st: SurfaceTool, base: Vector3, w: float, sc: float, back_h: float, headrest: bool, col: Color, rake: Basis) -> void:
+	var rib := col.darkened(0.14)
+	var pipe := col.lightened(0.16)
+	var shell := col.darkened(0.38)
+	var depth := 0.50 * sc
+	var cz := base.z - depth * 0.5
+	# Cushion: a base, pleat ribs on top, bolsters at the sides.
+	_box(st, Vector3(base.x, base.y - 0.07 * sc, cz), Vector3(w, 0.12 * sc, depth), Basis(), shell.lightened(0.1))
+	var n := maxi(3, int(round(w / (0.11 * sc))))
+	var pw := (w - 0.10 * sc) / n
+	for k in n:
+		var x := base.x - (w - 0.10 * sc) * 0.5 + pw * (k + 0.5)
+		_box(st, Vector3(x, base.y - 0.005, cz + 0.01), Vector3(pw * 0.86, 0.035 * sc, depth * 0.9), Basis(), col if k % 2 == 0 else rib)
+	for sx: float in [-1.0, 1.0]:
+		_box(st, Vector3(base.x + sx * (w * 0.5 - 0.025 * sc), base.y + 0.01, cz), Vector3(0.06 * sc, 0.06 * sc, depth * 0.95), Basis(), pipe)
+	# Back: pivots at the cushion's rear edge.
+	var h := back_h * sc
+	var th := 0.12 * sc
+	var bc := base + rake * Vector3(0, h * 0.5, th * 0.5)
+	_box(st, bc + rake * Vector3(0, 0, th * 0.15), Vector3(w, h, th * 0.7), rake, shell)                 # shell behind
+	var m := maxi(3, int(round(w / (0.12 * sc))))
+	var bw := (w - 0.10 * sc) / m
+	for k in m:
+		var x := -(w - 0.10 * sc) * 0.5 + bw * (k + 0.5)
+		_box(st, bc + rake * Vector3(x, -0.02 * sc, -th * 0.3), Vector3(bw * 0.88, h * 0.82, 0.04 * sc), rake, col if k % 2 == 0 else rib)
+	for sx: float in [-1.0, 1.0]:
+		_box(st, bc + rake * Vector3(sx * (w * 0.5 - 0.03 * sc), 0, -th * 0.25), Vector3(0.07 * sc, h, th * 0.6), rake, col)
+	_box(st, bc + rake * Vector3(0, h * 0.5, -th * 0.1), Vector3(w, 0.05 * sc, th * 0.9), rake, pipe)
+	if headrest:
+		var hw := minf(w * 0.62, 0.30 * sc)
+		var hh := 0.24 * sc
+		var hc := base + rake * Vector3(0, h + hh * 0.5 - 0.02 * sc, th * 0.45)
+		_box(st, hc, Vector3(hw, hh, th * 0.85), rake, col)
+		_box(st, hc + rake * Vector3(0, 0, th * 0.12), Vector3(hw + 0.01, hh + 0.01, th * 0.62), rake, shell)
+		_box(st, hc + rake * Vector3(0, hh * 0.5, -th * 0.05), Vector3(hw, 0.035 * sc, th * 0.8), rake, pipe)
+
+
 static func _cabin_mesh(v: BBVehicle, model: MeshInstance3D, fit: Dictionary, dims: Vector3) -> ArrayMesh:
-	var col := _vinyl(v)
+	var col: Color = InteriorPaint.theme(v.model_kind, v.body_color).seat
+	if v.team in [1, 2]:
+		col = _vinyl(v)                               # the Major's men and the patrol: plain dark vinyl
 	var key := "%s|%.3f|%.3f|%.2f|%s|%d" % [v.model_kind, model.scale.x, model.scale.z, model.position.y, col.to_html(), v.team]
 	if _cabins.has(key):
 		return _cabins[key]
@@ -242,23 +294,27 @@ static func _cabin_mesh(v: BBVehicle, model: MeshInstance3D, fit: Dictionary, di
 	var dark := col.darkened(0.45)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tilt := Basis(Vector3.RIGHT, deg_to_rad(-14.0))
+	var tilt := Basis(Vector3.RIGHT, deg_to_rad(14.0))     # backs recline toward the rear (+z)
+	# Seats rebuilt after the 2026-12-08 playtest ("Car seat": the old flat back stopped at the
+	# driver's shoulder blades, so through the rear glass you saw a beige head-and-shoulders blob
+	# that read as a ghost seat). Now: period seats in the car's own upholstery (the cockpit's
+	# InteriorPaint theme), pleated, piped, with a darker shell on the back, sized to the seated
+	# figure so the back and headrest cover him from behind.
+	var style := _seat_style(v.model_kind)
+	var back_z := pos.z + 0.12 * sc                 # front face of the back, just behind his spine
+	if style == "bench":
+		_seat(st, Vector3(0, seat_y, back_z), cx * 2.0 + 0.34 * sc, sc, 0.58, false, col, tilt)
+	else:
+		for side: float in [-1.0, 1.0]:
+			_seat(st, Vector3(cx * side, seat_y, back_z), 0.50 * sc, sc, 0.66 if style == "bucket_high" else 0.56, style == "bucket_high", col, tilt)
 	for side: float in [-1.0, 1.0]:
-		var x := cx * side
-		# Bucket: cushion in three pleated strips, a raked back with a rolled top.
-		for k in 3:
-			_box(st, Vector3(x + (k - 1) * 0.15 * sc, seat_y - 0.05, head_z - 0.12), Vector3(0.14 * sc, 0.1, 0.48 * sc), Basis(), col if k != 1 else piping)
-		var back_c := Vector3(x, seat_y + 0.28 * sc, head_z + 0.17)
-		_box(st, back_c, Vector3(0.46 * sc, 0.58 * sc, 0.11), tilt, col)
-		_box(st, back_c + tilt * Vector3(0, 0.29 * sc, 0.0), Vector3(0.46 * sc, 0.06, 0.14), tilt, piping)
 		# Door card with an armrest.
 		var room := cx + 0.27 * sc
 		_box(st, Vector3(room * side, seat_y + 0.12, head_z - 0.05), Vector3(0.04, 0.34, 0.95), Basis(), dark)
 		_box(st, Vector3((room - 0.05) * side, seat_y + 0.16, head_z + 0.0), Vector3(0.07, 0.05, 0.32), Basis(), col)
 	# Rear bench and parcel shelf, if the roof carries on behind the front seats.
 	var bench_z := head_z + 0.78
-	_box(st, Vector3(0, seat_y - 0.07, bench_z), Vector3(cx * 2.0 + 0.36, 0.12, 0.46), Basis(), col)
-	_box(st, Vector3(0, seat_y + 0.20 * sc, bench_z + 0.24), Vector3(cx * 2.0 + 0.36, 0.5 * sc, 0.1), tilt, col)
+	_seat(st, Vector3(0, seat_y - 0.04, bench_z + 0.23), cx * 2.0 + 0.36, sc, 0.50, false, col, tilt)
 	_box(st, Vector3(0, seat_y + 0.46 * sc, bench_z + 0.42), Vector3(cx * 2.0 + 0.4, 0.04, 0.3), Basis(), dark)
 	# Dash top under the windscreen, a lighter gauge pod, and the wheel in front of the driver.
 	var dash_z := head_z - 0.78
