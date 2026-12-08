@@ -117,7 +117,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_rng.randomize()
 	add_child(_LOD.new())                 # distance culling for AI car detail and road props
-	civilians = _CIV.new()                # people dive clear; civilian fines and the job score
+	civilians = _CIV.new()                # people dive clear; civilian tally for the feel log
 	civilians.run = self
 	add_child(civilians)
 	var args := OS.get_cmdline_user_args()
@@ -1264,15 +1264,9 @@ func _end(success: bool, reason: String, totalled := false) -> void:
 	bonus -= int(get_meta("pay_cut", 0))      # Frágil (JobMods): hits cost pay
 	var wbonus := int(Game.job_pay(def) * Weather.pay_bonus(weather_kind)) if success and not Game.prologue else 0
 	bonus += wbonus
-	# Job score (Daniel 2026-12-08): clean run, kills, every hostile down; civilian fines.
-	var score: Dictionary = {}
-	if civilians and not Game.prologue and def.type != "pega":
-		score = civilians.score(success, kills, traffic != null or civilians.pedestrian_count() > 0)
-		bonus += int(score.net)
-		bonus = maxi(bonus, -Game.job_pay(def))      # fines eat the pay, never more
 	var ws: WeaponSystem = gunner.weapons
 	result = {
-		"weather": weather_kind, "weather_bonus": wbonus, "score": score,
+		"weather": weather_kind, "weather_bonus": wbonus,
 		"job": def.id, "success": success, "reason": reason, "totalled": totalled,
 		"bonus": bonus if success else 0, "scrap_cash": scrap_cash, "salvage": salvage, "salvage_weapons": salvage_weapons,
 		"kills": kills, "time": t,

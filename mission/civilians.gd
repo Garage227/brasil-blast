@@ -5,11 +5,9 @@ extends Node
 ##    watches every moving car's path for the next ~0.9 s and makes anyone standing in it dive
 ##    clear, lie a moment, and get up where they landed. Someone who never got the chance to
 ##    react (you swerved at them up close) is knocked down and stays down.
-## 2. The job score. Won jobs pay bonuses for a clean run (no civilian hurt), per hostile
-##    destroyed and for clearing every hostile; civilians cost fines: rams, stray shots, people
-##    run down, and a big one for shooting a civilian ON PURPOSE. "On purpose" = the hit lands
-##    while the reticle has been blue (civilian) on that car for EconomyDef.intent_seconds.
-##    All numbers live in data/economy/economia.tres.
+## 2. A tally of civilians the player hurt (cars rammed or shot, people run down), for the
+##    feel log only. No money rides on it: Daniel 2026-12-08 dropped the job score ("only the
+##    job matters now, no bonuses and deductions").
 ##
 ## Added by RunController through a preload (no class_name: the .bat launch has no class scan).
 
@@ -25,7 +23,6 @@ const LIE_TIME := 1.2
 const GETUP_TIME := 0.55
 const CRASH_DEDUPE := 3.0               ## one ram incident per civilian car per this long (s)
 const SHOT_DEDUPE := 4.0                ## one shot incident per civilian car per this long (s)
-const INTENT_GRACE := 0.6               ## the shot may land this long after the reticle leaves (bullet flight)
 
 enum { IDLE, ALERT, DIVE, LIE, GETUP, DOWN }
 
@@ -50,25 +47,18 @@ var _gathered := false
 var _gather_tries := 0
 var _rng := RandomNumberGenerator.new()
 
-# --- civilians' cars and the reticle
+# --- civilians' cars
 var _civ_cars := {}                     ## BBVehicle -> true (connected)
 var _scan_t := 0.0
-var aim_civ: Node = null                ## civilian car under the reticle now
-var aim_civ_t := 0.0                    ## how long the reticle has been blue on it (s)
-var _intent_last := {}                  ## civilian car -> last time it had been blue long enough
 var _last_crash := {}
 var _last_shot := {}
-var _last_intent := {}
 var _t := 0.0
 
 # --- tallies
 var crash_n := 0
 var shot_n := 0
-var intent_n := 0
 var ped_n := 0
 var dived := 0                          ## people who got clear (for tests and the feel log)
-var _hostiles := {}                     ## every hostile car seen this job (instance id -> true)
-var _hostiles_down := {}
 
 
 func _ready() -> void:
@@ -84,7 +74,6 @@ func _physics_process(delta: float) -> void:
 	if _scan_t <= 0.0:
 		_scan_t = 0.25
 		_scan_cars()
-	_track_aim(delta)
 	if not _pos.is_empty():
 		_watch_paths()
 		_animate(delta)
@@ -232,7 +221,6 @@ func _knock(id: int, fwd: Vector3, sp: float, by_player: bool, car: Node) -> voi
 	Sfx.at("impact", _pos[id], -8.0, 0.12, 0.08)
 	if by_player:
 		ped_n += 1
-		_fine_toast("Atropelou um pedestre", Game.econ.civ_ped_fine)
 	if car is BBVehicle and Feel.is_player(car):
 		Feel.knock(Vector3(0, 0, -1), 0.2)        # head forward: a small, ugly bump
 
@@ -328,32 +316,9 @@ func _scan_cars() -> void:
 		if car.team == 4 and not _civ_cars.has(car):
 			_civ_cars[car] = true
 			car.hit_taken.connect(_on_civ_hit.bind(car))
-	if run:
-		for e in run.get("enemies"):
-			if is_instance_valid(e) and str(run.roles.get(e, "")) != "rival":
-				var iid: int = e.get_instance_id()
-				if not _hostiles.has(iid):
-					_hostiles[iid] = true
-					e.destroyed.connect(func(_by): _hostiles_down[iid] = true)
 	for k in _civ_cars.keys():
 		if not is_instance_valid(k):
 			_civ_cars.erase(k)
-
-
-func _track_aim(delta: float) -> void:
-	var g: Node = run.get("gunner") if run else null
-	var hv: BBVehicle = WeaponSystem.vehicle_of(g.aim_hit) if g and is_instance_valid(g) else null
-	if hv and hv.team == 4 and not hv.is_wrecked:
-		if hv == aim_civ:
-			aim_civ_t += delta
-		else:
-			aim_civ = hv
-			aim_civ_t = 0.0
-		if aim_civ_t >= Game.econ.intent_seconds:
-			_intent_last[hv] = _t
-	else:
-		aim_civ = null
-		aim_civ_t = 0.0
 
 
 func _on_civ_hit(amount: float, _facing: String, attacker: Node, car: BBVehicle) -> void:
@@ -362,7 +327,7 @@ func _on_civ_hit(amount: float, _facing: String, attacker: Node, car: BBVehicle)
 	if car.last_hit_crash:
 		if amount < 3.0 or _t - float(_last_crash.get(car, -99.0)) < CRASH_DEDUPE:
 			return
-		# Only when the player drove into them: a cab rear-ending you is not your fine.
+		# Only when the player drove into them: a cab rear-ending you does not count.
 		var pv: Vector3 = (attacker as Node3D).get("linear_velocity") if attacker is RigidBody3D else Vector3.ZERO
 		var to_civ := car.global_position - (attacker as Node3D).global_position
 		pv.y = 0.0
@@ -374,57 +339,14 @@ func _on_civ_hit(amount: float, _facing: String, attacker: Node, car: BBVehicle)
 			return
 		_last_crash[car] = _t
 		crash_n += 1
-		_fine_toast("Bateu num civil", Game.econ.civ_crash_fine)
-		return
-	if _t - float(_intent_last.get(car, -99.0)) <= INTENT_GRACE:
-		# On purpose: once per car per window (a burst is one decision, not twenty fines).
-		if _t - float(_last_intent.get(car, -99.0)) < SHOT_DEDUPE:
-			return
-		_last_intent[car] = _t
-		_last_shot[car] = _t
-		intent_n += 1
-		_fine_toast("Tiro de propósito em civil", Game.econ.civ_intent_fine)
 		return
 	if _t - float(_last_shot.get(car, -99.0)) < SHOT_DEDUPE:
 		return
 	_last_shot[car] = _t
 	shot_n += 1
-	_fine_toast("Tiro em civil", Game.econ.civ_shot_fine)
 
 
-func _fine_toast(what: String, fine: int) -> void:
-	var hud: Node = run.get("hud") if run else null
-	if hud and is_instance_valid(hud) and hud.has_method("toast"):
-		hud.toast("%s: - %s" % [what, Game.money(int(round(fine * Game.money_mult())))], 2.2)
-
-
-# ---------------------------------------------------------------- the score
+# ---------------------------------------------------------------- telemetry
 
 func incidents() -> int:
-	return crash_n + shot_n + intent_n + ped_n
-
-
-## Money lines for a finished job. Everything already scaled by the campaign money option;
-## "net" is what RunController adds to the job's bonus (it keeps pay + bonus >= 0).
-func score(success: bool, kills: int, civilians_present: bool) -> Dictionary:
-	var e: EconomyDef = Game.econ
-	var mm := Game.money_mult()
-	var s := {
-		"crash_n": crash_n, "shot_n": shot_n, "intent_n": intent_n, "ped_n": ped_n,
-		"kills": kills, "hostiles": _hostiles.size(), "hostiles_down": _hostiles_down.size(),
-		"clean": civilians_present and incidents() == 0,
-		"all_enemies": _hostiles.size() >= 2 and _hostiles_down.size() >= _hostiles.size(),
-		"clean_cash": 0, "kill_cash": 0, "all_cash": 0,
-		"crash_cash": 0, "shot_cash": 0, "intent_cash": 0, "ped_cash": 0, "net": 0,
-	}
-	if not success:
-		return s
-	s.clean_cash = int(round(e.clean_bonus * mm)) if s.clean else 0
-	s.kill_cash = int(round(e.kill_bonus * kills * mm))
-	s.all_cash = int(round(e.all_enemies_bonus * mm)) if s.all_enemies else 0
-	s.crash_cash = int(round(e.civ_crash_fine * crash_n * mm))
-	s.shot_cash = int(round(e.civ_shot_fine * shot_n * mm))
-	s.intent_cash = int(round(e.civ_intent_fine * intent_n * mm))
-	s.ped_cash = int(round(e.civ_ped_fine * ped_n * mm))
-	s.net = s.clean_cash + s.kill_cash + s.all_cash - s.crash_cash - s.shot_cash - s.intent_cash - s.ped_cash
-	return s
+	return crash_n + shot_n + ped_n

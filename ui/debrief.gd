@@ -86,22 +86,11 @@ func _ready() -> void:
 	if r.success:
 		lines.append(["Pagamento", Game.money(Game.job_pay(def)), true])
 		var wb := int(r.get("weather_bonus", 0))
-		var jsc: Dictionary = r.get("score", {})
-		var other := int(r.bonus) - wb - int(jsc.get("net", 0))
+		var other := int(r.bonus) - wb
 		if other > 0:
 			lines.append(["Bônus (escoltas, tempo)", Game.money(other), true])
 		if wb > 0:
 			lines.append(["Adicional de %s" % Weather.label(r.get("weather", "rain")).to_lower(), Game.money(wb), true])
-		# Job score: what you did with the guns and who got in the way (mission/civilians.gd).
-		for row in [["clean_cash", "Serviço limpo (nenhum civil ferido)", ""], ["kill_cash", "Inimigos abatidos ×%d", "kills"],
-				["all_cash", "Limpou a área (todos os inimigos)", ""]]:
-			if int(jsc.get(row[0], 0)) > 0:
-				var lbl: String = row[1] % int(jsc[row[2]]) if row[2] != "" else row[1]
-				lines.append([lbl, Game.money(int(jsc[row[0]])), true])
-		for row in [["crash_cash", "Batidas em civis ×%d", "crash_n"], ["shot_cash", "Tiros perdidos em civis ×%d", "shot_n"],
-				["intent_cash", "Tiro de propósito em civil ×%d", "intent_n"], ["ped_cash", "Pedestres atropelados ×%d", "ped_n"]]:
-			if int(jsc.get(row[0], 0)) > 0:
-				lines.append([row[1] % int(jsc[row[2]]), "- " + Game.money(int(jsc[row[0]])), false])
 	if r.scrap_cash > 0:
 		lines.append(["Sucata vendida na hora", Game.money(r.scrap_cash), true])
 	if int(r.get("takedown_cash", 0)) > 0:

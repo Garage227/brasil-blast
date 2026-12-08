@@ -29,14 +29,3 @@ extends Resource
 @export var escort_bonus := 1200                                    ## at full health of the escorted car
 @export var escort_kill_bonus := 300                                ## per hunter killed on an escort
 
-@export_group("Job score")
-## Bonuses on a won job (Daniel 2026-12-08). All pay x the campaign's money option.
-@export var clean_bonus := 300                                      ## not one civilian touched
-@export var kill_bonus := 60                                        ## per hostile destroyed
-@export var all_enemies_bonus := 400                                ## every hostile on the job destroyed
-## Deductions from the job's pay (never below zero for the job).
-@export var civ_crash_fine := 120                                   ## rammed a civilian car
-@export var civ_ped_fine := 250                                     ## ran a pedestrian down (they dive clear unless you swerve into them)
-@export var civ_shot_fine := 80                                     ## stray shots into a civilian car
-@export var civ_intent_fine := 600                                  ## shot a civilian on purpose (see intent_seconds)
-@export_range(0.2, 4.0, 0.1) var intent_seconds := 1.5              ## reticle blue on that civilian this long before the hit = on purpose

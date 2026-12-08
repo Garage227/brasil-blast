@@ -5,8 +5,8 @@ extends Node
 ##   price    chassis reinforcement follows economia.tres's weapon_price_mult
 ##   report   F2 writes a screenshot-less report with the game state (headless: no image)
 ##   idle     a cast figure breathes and glances; talking moves the gesture arm
-##   peds     people in a car's path dive clear; one the car is already on gets knocked (and fined)
-##   score    civilian fines (ram, stray shot, shot on purpose after the blue-reticle hold) and bonuses
+##   peds     people in a car's path dive clear; one the car is already on gets knocked
+##   score    civilians hurt are tallied for the feel log; no money moves (job score dropped)
 ## Run: godot --headless --fixed-fps 120 res://tools/polish_test.tscn [-- --only=attach,lod]
 
 const _LOD := preload("res://render/lod.gd")
@@ -245,9 +245,9 @@ func _peds() -> void:
 	var q := run.player.global_position
 	var f2 := run.player.linear_velocity.normalized()
 	var _mi2 := _crowd_at([q + f2 * 1.2 + Vector3(0, -0.4, 0)])
-	var cash_fine: int = civ.ped_n
+	var ped0: int = civ.ped_n
 	await _drive(f2, 15.0, 30)
-	_check("a late one is knocked down and fined", civ.ped_n == cash_fine + 1, "ped_n %d" % civ.ped_n)
+	_check("a late one is knocked down", civ.ped_n == ped0 + 1, "ped_n %d" % civ.ped_n)
 	await _frames(80)
 	var up: Vector3 = civ.ped_transform(civ.pedestrian_count() - 1).basis.y
 	_check("and stays down", up.y < 0.3, "up.y %.2f" % up.y)
@@ -255,74 +255,26 @@ func _peds() -> void:
 
 
 func _score() -> void:
-	print("SCORE: civilian fines and the intent rule")
+	# Daniel 2026-12-08: no job score. Civilians hurt are counted for the feel log, never charged.
+	print("SCORE: civilians are tallied, never billed")
 	await _start("aterro_intercept")
 	var civ: Node = run.civilians
-	run.gunner.process_mode = Node.PROCESS_MODE_DISABLED   # the test holds the reticle itself
 	var a := _parked("sedan")
-	var b := _parked("van")
 	a.team = 4
-	b.team = 4
 	civ._scan_cars()
 	await _frames(5)
-	# A stray hit: reticle nowhere near it.
-	run.gunner.aim_hit = null
 	a.apply_hit(5.0, a.global_position, run.player)
-	_check("stray shot = one small fine", civ.shot_n == 1 and civ.intent_n == 0, "shot %d intent %d" % [civ.shot_n, civ.intent_n])
-	# Brief blue (0.4 s) is still a stray shot.
-	run.gunner.aim_hit = b
-	await _frames(48)
-	b.apply_hit(5.0, b.global_position, run.player)
-	_check("blue for 0.4 s is not on purpose", civ.intent_n == 0 and civ.shot_n == 2, "shot %d intent %d" % [civ.shot_n, civ.intent_n])
-	# Held blue past intent_seconds, then fire: on purpose.
-	run.gunner.aim_hit = a
-	await _frames(int((Game.econ.intent_seconds + 0.2) * 120))
-	a.apply_hit(5.0, a.global_position, run.player)
-	a.apply_hit(5.0, a.global_position, run.player)
-	_check("held blue %.1f s then hit = on purpose (once)" % Game.econ.intent_seconds, civ.intent_n == 1, "intent %d" % civ.intent_n)
-	# A ram.
-	run.gunner.aim_hit = null
-	run.player.linear_velocity = (b.global_position - run.player.global_position).normalized() * 12.0
-	b._crash_pending = true
-	b.apply_hit(9.0, b.global_position, run.player, true)
-	b._crash_pending = false
-	run.player.linear_velocity = Vector3.ZERO
-	a.linear_velocity = (run.player.global_position - a.global_position).normalized() * 12.0
-	var c0: int = civ.crash_n
-	civ._last_crash.clear()
+	_check("a stray shot is tallied", civ.shot_n == 1, "shot %d" % civ.shot_n)
+	run.player.linear_velocity = (a.global_position - run.player.global_position).normalized() * 12.0
 	a._crash_pending = true
 	a.apply_hit(9.0, a.global_position, run.player, true)
 	a._crash_pending = false
-	a.linear_velocity = Vector3.ZERO
-	_check("a civilian driving into you is not your fine", civ.crash_n == c0, "crash %d" % civ.crash_n)
-	_check("ram = crash fine", civ.crash_n == 1, "crash %d" % civ.crash_n)
-	# Hits from anyone else cost the player nothing.
-	a.apply_hit(5.0, a.global_position, b)
-	_check("someone else's hit is not the player's fine", civ.incidents() == 4, "%d" % civ.incidents())
-	var e: EconomyDef = Game.econ
-	var sc: Dictionary = civ.score(true, 3, true)
-	var want := int(round((e.kill_bonus * 3 - e.civ_crash_fine - e.civ_shot_fine * 2 - e.civ_intent_fine) * Game.money_mult()))
-	_check("score adds up from economia.tres", int(sc.net) == want and not sc.clean, "%d vs %d" % [sc.net, want])
-	var fail: Dictionary = civ.score(false, 3, true)
-	_check("a lost job pays no bonus and no fine", int(fail.net) == 0)
-	# The run's end puts it in the result; pay + bonus never below zero.
+	run.player.linear_velocity = Vector3.ZERO
+	_check("a ram is tallied", civ.crash_n == 1, "crash %d" % civ.crash_n)
+	a.apply_hit(5.0, a.global_position, a)
+	_check("someone else's hit is not the player's", civ.incidents() == 2, "%d" % civ.incidents())
 	run._end(true, "teste")
 	var r: Dictionary = run.result
-	_check("result carries the score", r.has("score") and int(r.score.get("intent_n", 0)) == 1)
-	_check("fines never take more than the pay", Game.job_pay(run.def) + int(r.bonus) >= 0, "pay %d bonus %d" % [Game.job_pay(run.def), r.bonus])
-	await _end_run()
-	# Clean run with every hostile down.
-	await _start("aterro_intercept")
-	var c2: Node = run.civilians
-	var h1 := _parked("sedan")
-	var h2 := _parked("pickup")
-	c2._hostiles.clear()                  # the job's own spawns were removed by _start
-	c2._hostiles_down.clear()
-	c2._scan_cars()
-	h1.wreck()
-	h2.wreck()
-	await _frames(3)
-	var s2: Dictionary = c2.score(true, 2, true)
-	_check("clean + all enemies pays both", s2.clean and s2.all_enemies and int(s2.clean_cash) > 0 and int(s2.all_cash) > 0,
-		"clean %d all %d" % [s2.clean_cash, s2.all_cash])
+	_check("no score in the result", not r.has("score"))
+	_check("civilians cost the player nothing", int(r.bonus) >= 0, "bonus %d" % r.bonus)
 	await _end_run()
