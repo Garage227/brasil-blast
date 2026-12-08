@@ -84,10 +84,13 @@ static func apply(env: Environment, sun: DirectionalLight3D, name: String, weath
 	var p: Dictionary = with_weather(PRESETS[name], weather)
 	if match_look and name == "noon" and weather in ["clear", ""]:
 		p = p.duplicate()
-		p.fog_density = float(p.fog_density) * 0.55
-		p.fog_sky = 0.18
-		p.fog_color = Color(0.80, 0.80, 0.74)
-		p.sky_horizon = Color(0.80, 0.80, 0.72)
+		# Cityscape pass (2026-12-08, "great sky"): a deep Rio blue overhead, a pale blue horizon
+		# instead of cream, and thinner haze so the far landmarks and the sea keep their colour.
+		p.fog_density = float(p.fog_density) * 0.40
+		p.fog_sky = 0.12
+		p.fog_color = Color(0.74, 0.80, 0.84)
+		p.sky_top = Color(0.20, 0.44, 0.80)
+		p.sky_horizon = Color(0.70, 0.80, 0.88)
 	if env.sky.sky_material is ShaderMaterial:
 		var sh := env.sky.sky_material as ShaderMaterial
 		sh.set_shader_parameter("sky_top", p.sky_top)

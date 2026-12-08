@@ -57,9 +57,11 @@ const POINTS := {
 		Vector2(-10, -2620), Vector2(30, -2860), Vector2(130, -3060), Vector2(280, -3170), Vector2(440, -3220),
 		Vector2(560, -3300), Vector2(610, -3470), Vector2(520, -3640), Vector2(400, -3810), Vector2(380, -4000),
 		Vector2(440, -4200)],
-	"copacabana": [Vector2(0, 0), Vector2(0, -300), Vector2(30, -620), Vector2(90, -930), Vector2(170, -1230),
-		Vector2(230, -1540), Vector2(260, -1860), Vector2(250, -2180), Vector2(210, -2500), Vector2(170, -2820),
-		Vector2(160, -3140), Vector2(190, -3460), Vector2(260, -3760), Vector2(340, -4000)],
+	# Elevado da Orla (cityscape build 2026-12-08): the avenue climbs onto a 10 m seawall terrace so
+	# the car looks down over the sand to the Atlantic, then comes back down at the Leme end.
+	"copacabana": [Vector3(0, 0, 0), Vector3(0, 0, -300), Vector3(30, 2, -620), Vector3(90, 8, -930), Vector3(170, 10, -1230),
+		Vector3(230, 10, -1540), Vector3(260, 10, -1860), Vector3(250, 10, -2180), Vector3(210, 10, -2500), Vector3(170, 10, -2820),
+		Vector3(160, 8, -3140), Vector3(190, 3, -3460), Vector3(260, 0, -3760), Vector3(340, 0, -4000)],
 	# Vector3 = (x, height, z): the road climbs and dives.
 	"porto": [Vector3(0, 0, 0), Vector3(0, 0, -260), Vector3(-60, 0, -520), Vector3(-200, 0, -700),
 		Vector3(-330, 0, -820), Vector3(-380, 0, -1040), Vector3(-370, 3, -1180), Vector3(-360, 9, -1290),
@@ -478,6 +480,8 @@ func _static_box(xf: Transform3D, size: Vector3, surface := "concrete") -> void:
 # ---------------------------------------------------------------- build
 
 const HILLY := ["porto", "santa_teresa", "ponte"]
+## Raised over flat ground: the road body is the collision, the ground stays at 0 (the beach).
+const RAISED := ["copacabana"]
 const ROAD_SURFACE := {"santa_teresa": "cobble"}
 const DISPLAY_NAMES := {"aterro": "Aterro", "lapa": "Lapa", "copacabana": "Copacabana", "porto": "Porto e Av. Brasil",
 	"santa_teresa": "Santa Teresa", "ponte": "Ponte Rio–Niterói"}
@@ -513,6 +517,9 @@ func _ground() -> void:
 			_quad(Vector3(-3000, -60, 2000), Vector3(3000, -60, 2000), Vector3(3000, -60, -5000), Vector3(-3000, -60, -5000), grass.darkened(0.3))
 	else:
 		_quad(Vector3(-3000, 0, 2000), Vector3(3000, 0, 2000), Vector3(3000, 0, -5000), Vector3(-3000, 0, -5000), grass)
+		if district_id in RAISED:
+			_road_body()
+			_raised_sides()
 
 
 ## Hilly districts: the road surface itself is the collision, a trimesh following every climb and crest.
@@ -540,6 +547,68 @@ func _road_body() -> void:
 	sb.set_meta("surface_name", surf)
 	sb.set_meta("surface_grip", TrackKit.SURFACES.get(surf, 1.0))
 	add_child(sb)
+
+
+## Raised districts: the city side is a paved terrace at road height with a retaining face at its
+## back; the sea side drops 10 m to the sand down a seawall with buttresses and drain arches.
+func _raised_sides() -> void:
+	var wall := Color(0.70, 0.67, 0.60)
+	var stain := Color(0.52, 0.50, 0.46)
+	var back := ROAD_HALF + WALK + 70.0
+	var sea := ROAD_HALF + WALK + 0.8
+	_tstrip("paving", -back, -(ROAD_HALF + WALK), -0.05)
+	var s := 0.0
+	var i := 0
+	while s < length:
+		var e := minf(s + STEP, length)
+		var a := point_at(s, sea)
+		var b := point_at(e, sea)
+		if a.y > 0.3 or b.y > 0.3:
+			var a0 := Vector3(a.x, 0.0, a.z)
+			var b0 := Vector3(b.x, 0.0, b.z)
+			_quad(a + Vector3.UP * 0.02, b + Vector3.UP * 0.02, b0, a0, wall if i % 2 == 0 else wall.darkened(0.04))
+			# A dark tide-and-rain band along the foot.
+			var o := right_at(s) * 0.05
+			_quad(a0 + o + Vector3.UP * minf(1.4, a.y), b0 + o + Vector3.UP * minf(1.4, b.y), b0 + o + Vector3.UP * 0.01, a0 + o + Vector3.UP * 0.01, stain)
+			var ca := point_at(s, -back)
+			var cb := point_at(e, -back)
+			_quad(Vector3(ca.x, 0.0, ca.z), Vector3(cb.x, 0.0, cb.z), cb + Vector3.DOWN * 0.05, ca + Vector3.DOWN * 0.05, wall.darkened(0.1))
+		s = e
+		i += 1
+	# Buttresses every 24 m and a drain arch every fourth bay, read from the sand and the air.
+	s = 12.0
+	i = 0
+	while s < length:
+		var p := point_at(s, sea)
+		if p.y > 2.0:
+			var f := forward_at(s)
+			var out := right_at(s)
+			var b := Basis.looking_at(f, Vector3.UP)
+			var foot := Vector3(p.x, 0.0, p.z)
+			_obox(Transform3D(b, foot + out * 0.6 + Vector3.UP * p.y * 0.5), Vector3(1.2, p.y, 1.4), wall.lightened(0.05))
+			_obox(Transform3D(b, foot + out * 0.45 + Vector3.UP * (p.y - 0.6)), Vector3(0.9, 0.5, 24.0), wall.lightened(0.08))
+			if i % 4 == 2:
+				_obox(Transform3D(b, foot + out * 0.04 + f * 12.0 + Vector3.UP * 1.1), Vector3(0.06, 2.2, 3.0), Color(0.16, 0.15, 0.14))
+		s += 24.0
+		i += 1
+
+
+## A point on the flat ground (y = 0) beside the road: beach items under the raised avenue.
+func _ground_at(s: float, lateral: float) -> Vector3:
+	var p := point_at(s, lateral)
+	if district_id in RAISED:
+		p.y = 0.0
+	return p
+
+
+## _tstrip on the flat ground.
+func _tstrip_ground(key: String, l0: float, l1: float, y: float) -> void:
+	var s := 0.0
+	while s < length:
+		var e := minf(s + STEP, length)
+		kit.quad(key, _ground_at(s, l0) + Vector3.UP * y, _ground_at(e, l0) + Vector3.UP * y,
+			_ground_at(e, l1) + Vector3.UP * y, _ground_at(s, l1) + Vector3.UP * y)
+		s = e
 
 
 func _road() -> void:
@@ -907,11 +976,24 @@ func _aterro_scenery() -> void:
 	# Park on the right: lawn, palms, then the seawall and the bay.
 	_tstrip("lawn", ROAD_HALF + WALK + 0.8, ROAD_HALF + WALK + 34.0, 0.02)
 	_strip(ROAD_HALF + WALK + 34.0, ROAD_HALF + WALK + 37.0, 0.6, Color(0.70, 0.68, 0.62))
-	_tstrip("sea", ROAD_HALF + WALK + 37.0, ROAD_HALF + WALK + 900.0, -0.4)
+	_add_ocean(ROAD_HALF + WALK + 37.0, Ocean.BAY)
 	s = 15.0
 	while s < length - 60.0:
 		_palm(point_at(s, ROAD_HALF + WALK + _rng.randf_range(4.0, 28.0)))
 		s += _rng.randf_range(14.0, 26.0)
+	# The park's shade trees in loose groves, and rows of imperial palms on the city side.
+	var tr := RandomNumberGenerator.new()
+	tr.seed = 1965
+	s = 40.0
+	while s < length - 80.0:
+		for g in tr.randi_range(1, 3):
+			_tree(point_at(s + tr.randf_range(-12.0, 12.0), ROAD_HALF + WALK + tr.randf_range(8.0, 30.0)), tr.randf_range(6.5, 9.0), tr)
+		s += tr.randf_range(55.0, 110.0)
+	s = 300.0
+	while s < length - 200.0:
+		for k in 8:
+			_imperial_palm(point_at(s + k * 9.0, -(ROAD_HALF + 2.2)), tr.randf_range(19.0, 23.0), tr)
+		s += tr.randf_range(700.0, 1000.0)
 	s = 20.0
 	var k := 0
 	while s < length - 40.0:
@@ -1010,7 +1092,17 @@ func _pedestrians() -> void:
 
 ## The bay under the bridge, at sea level far below the deck.
 func _ponte_water() -> void:
-	_quad(Vector3(-4000, -1.0, 2500), Vector3(4000, -1.0, 2500), Vector3(4000, -1.0, -7000), Vector3(-4000, -1.0, -7000), Color(0.14, 0.34, 0.42))
+	var o := Ocean.plane(Vector3(0, 0, -2250), Vector2(4500, 5200), -1.0, Ocean.BAY)
+	o.top_level = true
+	add_child(o)
+
+
+## The sea beside the route (cityscape pass 2026-12-08): render/ocean.gdshader via world/ocean.gd.
+## It sits just above the ground plane (the old "sea" strips sat under it and never showed).
+func _add_ocean(shore_lat: float, preset: Dictionary) -> void:
+	var o := Ocean.along(self, shore_lat, 0.04, preset)
+	o.top_level = true
+	add_child(o)
 
 
 ## The bridge: box girder under the deck, piers down to the water every 80 m (taller on the
@@ -1255,13 +1347,12 @@ func _copacabana_scenery() -> void:
 			FACADES[_rng.randi() % FACADES.size()])
 		s += w + _rng.randf_range(1.0, 4.0)
 	_street_furniture(-1.0, 0.0, length - 90.0)
-	_tstrip("sand", ROAD_HALF + WALK + 0.8, ROAD_HALF + WALK + 70.0, 0.02)
-	_strip(ROAD_HALF + WALK + 70.0, ROAD_HALF + WALK + 74.0, 0.01, Color(0.92, 0.93, 0.90))   # surf
-	_tstrip("sea", ROAD_HALF + WALK + 74.0, ROAD_HALF + WALK + 1200.0, -0.3)
+	_tstrip_ground("sand", ROAD_HALF + WALK + 0.8, ROAD_HALF + WALK + 70.0, 0.02)
+	_add_ocean(ROAD_HALF + WALK + 70.0, Ocean.ATLANTIC)   # surf bands come from the water shader
 	s = 40.0
 	while s < length - 80.0:
 		var lat := ROAD_HALF + WALK + _deco.randf_range(14.0, 60.0)
-		var p := point_at(s, lat)
+		var p := _ground_at(s, lat)
 		var b := Basis.looking_at(forward_at(s), Vector3.UP)
 		var r := _deco.randf()
 		if r < 0.55:
@@ -1278,7 +1369,7 @@ func _copacabana_scenery() -> void:
 		s += _deco.randf_range(14.0, 30.0)
 	s = 25.0
 	while s < length - 60.0:
-		_palm(point_at(s, ROAD_HALF + WALK + _rng.randf_range(1.5, 4.0)))
+		_palm(_ground_at(s, ROAD_HALF + WALK + _rng.randf_range(2.5, 5.0)))
 		s += _rng.randf_range(30.0, 50.0)
 	# Lifeguard posts on the sand every 700 m or so (art pass 2026-12-05): a white cabin on
 	# stilts with a red band, a lookout deck, a flag on a pole, the post number on a board.
@@ -1295,7 +1386,7 @@ func _copacabana_scenery() -> void:
 
 func _lifeguard_post(s: float, lat: float, num: int) -> void:
 	var b := Basis.looking_at(-right_at(s), Vector3.UP)    # the cabin faces the sea side
-	var p := point_at(s, lat)
+	var p := _ground_at(s, lat)
 	var white := Color(0.95, 0.94, 0.90)
 	var red := Color(0.80, 0.16, 0.12)
 	for x in [-1.6, 1.6]:
@@ -1661,7 +1752,125 @@ func _clump(c: Vector3, rad: Vector3, b: Basis, col: Color, r: RandomNumberGener
 
 
 ## A shade tree: a leaning trunk that forks, and a broad canopy of overlapping clumps.
+## Rio's street and park trees (cityscape build 2026-12-08). Each district has its own mix; the
+## species is picked from the spot, so a tree never changes between runs.
+const TREE_MIX := {
+	"aterro": ["amendoeira", "flamboyant", "ipe_amarelo", "amendoeira", "generic"],
+	"copacabana": ["amendoeira", "amendoeira", "flamboyant", "generic"],
+	"lapa": ["amendoeira", "generic", "ipe_roxo", "generic"],
+	"santa_teresa": ["flamboyant", "generic", "ipe_amarelo", "ipe_roxo", "generic"],
+	"porto": ["amendoeira", "generic", "generic"],
+	"ponte": ["generic"],
+}
+
+
 func _tree(p: Vector3, h: float, r: RandomNumberGenerator) -> void:
+	var mix: Array = TREE_MIX.get(district_id, ["generic"])
+	var pick: String = mix[absi(hash(Vector2i(roundi(p.x), roundi(p.z)))) % mix.size()]
+	match pick:
+		"amendoeira":
+			_amendoeira(p, h * 1.15, r)
+			return
+		"flamboyant":
+			_flamboyant(p, h * 1.1, r)
+			return
+		"ipe_amarelo":
+			_ipe(p, h * 1.2, r, [Color(0.98, 0.82, 0.16), Color(0.95, 0.74, 0.10), Color(1.0, 0.88, 0.30)])
+			return
+		"ipe_roxo":
+			_ipe(p, h * 1.1, r, [Color(0.78, 0.40, 0.66), Color(0.70, 0.32, 0.60), Color(0.86, 0.52, 0.74)])
+			return
+	_generic_tree(p, h, r)
+
+
+func _trunk(a: Vector3, b: Vector3, w: float, col: Color) -> void:
+	var d := b - a
+	_obox(Transform3D(Basis.looking_at(d.normalized(), Vector3.FORWARD if absf(d.normalized().y) > 0.99 else Vector3.UP), (a + b) * 0.5), Vector3(w, w, d.length()), col)
+
+
+## Amendoeira (tropical almond): a straight trunk with horizontal tiers of branches, flat layered
+## pads of big leaves, some of them turned red and orange.
+func _amendoeira(p: Vector3, h: float, r: RandomNumberGenerator) -> void:
+	var bark := Color(0.34, 0.30, 0.26)
+	var top := p + Vector3.UP * h
+	_trunk(p, top, 0.34, bark)
+	var greens := [Color(0.16, 0.38, 0.14), Color(0.22, 0.44, 0.16), Color(0.14, 0.32, 0.12), Color(0.20, 0.40, 0.15)]
+	var reds := [Color(0.72, 0.22, 0.10), Color(0.86, 0.46, 0.12)]
+	var tiers := 4
+	for t in tiers:
+		var y := h * (0.42 + 0.17 * t)
+		var spread := h * (0.55 - 0.09 * t)
+		var arms := 4 if t < 2 else 3
+		for k in arms:
+			var a := TAU * k / arms + t * 0.7 + r.randf() * 0.5
+			var dir := Vector3(cos(a), 0.12, sin(a))
+			var tip := p + Vector3.UP * y + dir * spread
+			_trunk(p + Vector3.UP * y, tip, 0.14, bark.lightened(0.05))
+			var col: Color = reds[r.randi() % reds.size()] if r.randf() < 0.18 else greens[r.randi() % greens.size()]
+			_clump(tip - dir * spread * 0.25 + Vector3.UP * 0.25, Vector3(spread * 0.55, h * 0.06, spread * 0.55), Basis(Vector3.UP, a), col, r)
+	_clump(top, Vector3(h * 0.16, h * 0.07, h * 0.16), Basis(), greens[0], r)
+	_obox(Transform3D(Basis(), p + Vector3.UP * 0.12), Vector3(1.2, 0.24, 1.2), Color(0.55, 0.52, 0.47))
+
+
+## Flamboyant: a short trunk forking low into a wide flat umbrella, the crown splashed with
+## scarlet flowers over feathery green.
+func _flamboyant(p: Vector3, h: float, r: RandomNumberGenerator) -> void:
+	var bark := Color(0.42, 0.38, 0.32)
+	var fork := p + Vector3.UP * h * 0.38
+	_trunk(p, fork, 0.42, bark)
+	var reds := [Color(0.90, 0.20, 0.08), Color(0.96, 0.34, 0.10), Color(0.82, 0.14, 0.08)]
+	var greens := [Color(0.24, 0.44, 0.16), Color(0.30, 0.50, 0.18)]
+	for k in 4:
+		var a := TAU * k / 4.0 + r.randf() * 0.6
+		var tip := fork + Vector3(cos(a) * h * 0.45, h * 0.36, sin(a) * h * 0.45)
+		_trunk(fork, tip, 0.22, bark)
+	var crown := p + Vector3.UP * h * 0.82
+	for i in 12:
+		var a := r.randf() * TAU
+		var d := sqrt(r.randf()) * h * 0.62
+		var c := crown + Vector3(cos(a) * d, r.randf_range(-0.05, 0.08) * h, sin(a) * d)
+		var col: Color = reds[r.randi() % reds.size()] if r.randf() < 0.62 else greens[r.randi() % greens.size()]
+		_clump(c, Vector3(h * 0.22, h * 0.07, h * 0.22), Basis(Vector3.UP, a), col, r)
+	_obox(Transform3D(Basis(), p + Vector3.UP * 0.12), Vector3(1.2, 0.24, 1.2), Color(0.55, 0.52, 0.47))
+
+
+## Ipê in bloom: a slender, crooked trunk and an open round crown that is all flowers, no leaves.
+func _ipe(p: Vector3, h: float, r: RandomNumberGenerator, blooms: Array) -> void:
+	var bark := Color(0.30, 0.26, 0.22)
+	var mid := p + Vector3(r.randf_range(-0.6, 0.6), h * 0.45, r.randf_range(-0.6, 0.6))
+	var top := p + Vector3(r.randf_range(-0.8, 0.8), h * 0.78, r.randf_range(-0.8, 0.8))
+	_trunk(p, mid, 0.3, bark)
+	_trunk(mid, top, 0.22, bark)
+	for k in 3:
+		var a := TAU * k / 3.0 + r.randf()
+		_trunk(mid, top + Vector3(cos(a), 0.1, sin(a)) * h * 0.25, 0.12, bark)
+	_foliage(top + Vector3.UP * h * 0.08, Vector3(h * 0.48, h * 0.32, h * 0.48), r, 9, blooms)
+	_obox(Transform3D(Basis(), p + Vector3.UP * 0.12), Vector3(1.2, 0.24, 1.2), Color(0.55, 0.52, 0.47))
+
+
+## Imperial palm: a smooth grey column 20 m and more, a green crownshaft, a small crown of
+## arching fronds. Planted in rows, as on the old avenues of Flamengo and Botafogo.
+func _imperial_palm(p: Vector3, h: float, r: RandomNumberGenerator) -> void:
+	var grey := Color(0.68, 0.66, 0.62)
+	_trunk(p, p + Vector3.UP * h * 0.86, 0.62, grey)
+	_obox(Transform3D(Basis(), p + Vector3.UP * 0.6), Vector3(0.9, 1.2, 0.9), grey.darkened(0.08))     # swollen foot
+	_static_box(Transform3D(Basis(), p + Vector3.UP * 1.5), Vector3(0.7, 3.0, 0.7))
+	var shaft := p + Vector3.UP * h * 0.86
+	_trunk(shaft, shaft + Vector3.UP * h * 0.08, 0.5, Color(0.36, 0.52, 0.26))
+	var crown := shaft + Vector3.UP * h * 0.08
+	var frond := Color(0.20, 0.40, 0.16)
+	for k in 9:
+		var a := TAU * k / 9.0 + r.randf() * 0.3
+		var out := Vector3(cos(a), 0, sin(a))
+		var mid := crown + out * h * 0.13 + Vector3.UP * h * 0.06
+		var tip := crown + out * h * 0.24 + Vector3.DOWN * h * 0.05
+		for seg in [[crown, mid], [mid, tip]]:
+			var d: Vector3 = seg[1] - seg[0]
+			var b := Basis.looking_at(d.normalized(), Vector3.UP)
+			_obox(Transform3D(b, (seg[0] + seg[1]) * 0.5), Vector3(h * 0.05, 0.06, d.length()), frond.lightened(0.06 * (k % 3)))
+
+
+func _generic_tree(p: Vector3, h: float, r: RandomNumberGenerator) -> void:
 	var bark := Color(0.36, 0.28, 0.20)
 	var lean := Vector3(r.randf_range(-0.25, 0.25), 0, r.randf_range(-0.25, 0.25))
 	var top := p + Vector3.UP * h * 0.62 + lean * h * 0.2

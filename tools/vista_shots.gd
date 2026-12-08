@@ -1,0 +1,109 @@
+extends Control
+## xvfb-run godot --rendering-driver opengl3 --rendering-method gl_compatibility --resolution 1720x720 res://tools/vista_shots.tscn -- --out=DIR [--only=copa,aterro]
+## Cityscape check (2026-12-08): landmark, sea and tree reads from the road in every district,
+## at the time of day each shot names. Prefix match on --only (comma list).
+
+var out_dir := "user://shots"
+var only := ""
+
+## [name, job, fraction of the route, lateral m, turn deg (+ = right), view (0 cockpit, 1 chase), time]
+const SHOTS := [
+	["copa_a_noon", "aterro_ultima_fuga", 0.12, 5.25, 0.0, 1, "noon"],
+	["copa_b_noon", "aterro_ultima_fuga", 0.50, 5.25, 0.0, 1, "noon"],
+	["copa_z_air", "aterro_ultima_fuga", 0.50, 5.25, 70.0, 9, "noon"],
+	["copa_c_sea", "aterro_ultima_fuga", 0.50, 5.25, 55.0, 0, "noon"],
+	["copa_d_dusk", "aterro_ultima_fuga", 0.80, 5.25, 0.0, 1, "dusk"],
+	["copa_e_back", "aterro_ultima_fuga", 0.70, 5.25, 180.0, 1, "dusk"],
+	["copa_f_night", "aterro_ultima_fuga", 0.45, 5.25, 0.0, 1, "night"],
+	["aterro_a_noon", "aterro_intercept", 0.20, 5.25, 0.0, 1, "noon"],
+	["aterro_b_bay", "aterro_intercept", 0.55, 5.25, 60.0, 0, "noon"],
+	["aterro_c_back", "aterro_intercept", 0.55, 5.25, 180.0, 1, "dusk"],
+	["lapa_a_dusk", "lapa_getaway", 0.30, 5.25, 0.0, 1, "dusk"],
+	["porto_a_noon", "porto_maua", 0.30, 5.25, 0.0, 1, "noon"],
+	["santa_a_dusk", "santa_escolta", 0.50, 1.75, 0.0, 1, "dusk"],
+	["ponte_a_noon", "ponte_comboio", 0.55, 5.25, 0.0, 1, "noon"],
+	["ponte_b_back", "ponte_comboio", 0.55, 5.25, 180.0, 1, "dusk"],
+]
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="):
+			out_dir = a.substr(6)
+		elif a.begins_with("--only="):
+			only = a.substr(7)
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	Game.save_path = "user://save_shots.json"
+	Game.reset_new_game()
+	Game.tier = 4
+	for s: Array in SHOTS:
+		if only != "" and not _wanted(str(s[0])):
+			continue
+		await _at(s)
+	get_tree().quit()
+
+
+func _wanted(n: String) -> bool:
+	for p in only.split(","):
+		if n.begins_with(p):
+			return true
+	return false
+
+
+func _at(s: Array) -> void:
+	var job: String = s[1]
+	var def: Resource = load("res://data/missions/%s.tres" % job)
+	var keep: String = def.time_of_day
+	def.time_of_day = s[6]
+	Game.current_job = job
+	RunController.force_autoplay = true
+	RunController.force_embedded = true
+	var g: GameRoot = load("res://mission/run.tscn").instantiate()
+	add_child(g)
+	await _frames(3)
+	var r: RunController = g.world
+	for e in r.enemies.duplicate():
+		r._remove_enemy(e)
+	r.state = "live"
+	r.takeover = false
+	r.autoplay_guns = false
+	if r.get("hud"):
+		r.hud.visible = false
+	r.driver.process_mode = Node.PROCESS_MODE_DISABLED
+	var d := r.district
+	for o in d.find_children("Ocean", "", true, false):
+		var arr: Array = (o as MeshInstance3D).mesh.surface_get_arrays(0)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var cp := d.point_at(d.route_length * float(s[2]))
+		var best := 1e9
+		for v in vs:
+			best = minf(best, Vector2(v.x - cp.x, v.z - cp.z).length())
+		print("ocean verts ", vs.size(), " nearest to cam ", best, " cam ", cp, " v0 ", vs[0], " parent ", o.get_parent().name)
+	var f := d.frame_at(d.route_length * float(s[2]), float(s[3]), 0.9)
+	f.basis = f.basis * Basis(Vector3.UP, deg_to_rad(-float(s[4])))
+	r.player.teleport(f)
+	r.player.linear_velocity = Vector3.ZERO
+	if int(s[5]) == 9:      # the car frozen 40 m up, nose down: a look over the water
+		r.player.freeze = true
+		r.player.teleport(Transform3D(f.basis * Basis(Vector3.RIGHT, deg_to_rad(-28.0)), f.origin + Vector3.UP * 40.0))
+	r.cams.set_view(0 if int(s[5]) == 9 else int(s[5]))
+	await _frames(40)
+	r.cams.snap()
+	await _frames(4)
+	await _shot(str(s[0]))
+	g.queue_free()
+	def.time_of_day = keep
+	await _frames(3)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+func _shot(n: String) -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(out_dir.path_join(n + ".png"))
+	print("shot ", n)

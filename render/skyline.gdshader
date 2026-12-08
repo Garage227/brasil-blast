@@ -21,12 +21,17 @@ void fragment() {
 	if (dot(n, -VERTEX) < 0.0) { n = -n; }
 	NORMAL = n;
 	float d = length(VERTEX);
-	float f = 1.0 - exp(-d * haze);
+	// Haze capped (cityscape pass 2026-12-08): a landmark never fades into the sky; it stays a
+	// clearly darker silhouette at noon (research doc, section 4, "Contrast").
+	float f = min(1.0 - exp(-d * haze), 0.48);
 	vec3 c = COLOR.rgb;
 	ALBEDO = c * (1.0 - f * 0.7);
 	ROUGHNESS = 1.0;
 	vec3 em = bb_horizon * f * 0.75;
-	if (COLOR.a < 0.75) {
+	if (COLOR.a < 0.4) {
+		// Floodlit faces (the statue, bridge lamps): white by day, glowing at night.
+		em += COLOR.rgb * (bb_lamp_glow > 0.5 ? 1.5 : 0.12);
+	} else if (COLOR.a < 0.75) {
 		// Windows (2026-12-07: whole wall cells used to light up and merge into glowing blobs):
 		// one opening per 4 x 3.2 m cell, antialiased, with wall between. Dark glass by day, a
 		// scatter lit warm at night. Where a cell gets smaller than a few pixels the pattern
