@@ -525,8 +525,18 @@ func _spawn_enemy(kind: String, offset: float, lane: float, role: String, model 
 			a.cruise_kmh = 58.0
 		"rival":
 			a.mode = "race"
-			a.top_kmh = {"aterro_pega_marcao": 171.0, "aterro_pega": 170.0}.get(def.id, 178.0)   # Copacabana's long straights favour the V8; Tião is the first pega, on a stock car
+			a.top_kmh = {"aterro_pega_marcao": 171.0, "aterro_pega": 165.0}.get(def.id, 178.0)   # Copacabana's long straights favour the V8; Tião is the first pega, on a stock car
 			a.corner_grip = {"aterro_pega": 0.79}.get(def.id, 0.84) * Game.rival_grip_mult()    # the long twisty Lapa made 0.9 unbeatable for anyone short of perfect
+			# The rival tunes up too (ch1 review v2 2026-12-08: three tier-2 parts bought before
+			# Tião's pega won it by 325 m). Each speed part (engine, gearbox, tyres) above the job's
+			# tier gives him +1.5% speed and grip, up to +6%, so the shop still helps but doesn't buy
+			# the race. Handling parts don't count: they already cost the player handling (D6).
+			var over := 0
+			for slot in ["engine", "gearbox", "tyres"]:
+				over += maxi(0, int(Game.upgrades.get(slot, 1)) - def.tier)
+			var tune_k := 1.0 + minf(0.015 * over, 0.06)
+			a.top_kmh *= tune_k
+			a.corner_grip *= tune_k
 			a.can_shoot = def.weapons_allowed
 	add_child(a)
 	# Loadouts: the base gun, plus tier extras (oil for escorts from tier 2, smoke for cargo).
