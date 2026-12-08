@@ -463,26 +463,27 @@ static func _waves() -> ImageTexture:
 		return c * _stone(x, y, 8))
 
 
-## The Aterro promenade: an abstract black-and-white Portuguese-stone pattern of rounded,
-## interlocking shapes with a grey accent (after the 60s park promenades, invented), tileable,
-## page 4 m x 4 m along the path.
+## The building-side promenade (playtest 2026-12-08: the round blotches read as noise): a crisp
+## abstract pattern of interlocking blocks in black, white and brown-red Portuguese stone, after
+## the 1970s Copacabana promenades (invented layout, not a copy). 0.5 m cells, 4 m tile along
+## the path, straight edges on the pixel grid so it stays sharp at native resolution.
+const MOSAIC := [
+	"00111000", "00111022", "00000022", "22000000",
+	"22001110", "00001110", "01100000", "01100022"]
+
+
 static func _mosaic() -> ImageTexture:
 	var s := 512
-	var white := Color(0.90, 0.88, 0.82)
-	var black := Color(0.11, 0.11, 0.12)
-	var grey := Color(0.54, 0.54, 0.52)
+	var cols := [Color(0.90, 0.88, 0.82), Color(0.11, 0.11, 0.12), Color(0.52, 0.22, 0.16)]
 	return _bytes_tex(s, func(x: int, y: int) -> Color:
-		var u := float(x) / s
-		var v := float(y) / s
-		var f := sin(TAU * u) * cos(TAU * v) + 0.55 * sin(TAU * (2.0 * u + v))
-		var gx := TAU * cos(TAU * u) * cos(TAU * v) + 0.55 * TAU * 2.0 * cos(TAU * (2.0 * u + v))
-		var gy := -TAU * sin(TAU * u) * sin(TAU * v) + 0.55 * TAU * cos(TAU * (2.0 * u + v))
-		var g := maxf(Vector2(gx, gy).length() / s, 1e-4)
-		var c := white
-		var d1 := (f - 0.45) / g          # pixels past the black edge
-		c = c.lerp(black, clampf(d1 / 1.2 + 0.5, 0.0, 1.0))
-		var d2 := (-0.95 - f) / g
-		c = c.lerp(grey, clampf(d2 / 1.2 + 0.5, 0.0, 1.0))
+		var cx := x / 64
+		var cy := y / 64
+		var c: Color = cols[int(MOSAIC[cy][cx])]
+		# A thin joint of mortar where two colours meet, so the blocks read as laid stone.
+		var lx := x % 64
+		var ly := y % 64
+		if (lx == 0 and MOSAIC[cy][cx] != MOSAIC[cy][(cx + 7) % 8]) or (ly == 0 and MOSAIC[cy][cx] != MOSAIC[(cy + 7) % 8][cx]):
+			c = c.lerp(Color(0.55, 0.54, 0.50), 0.5)
 		return c * _stone(x, y, 8))
 
 

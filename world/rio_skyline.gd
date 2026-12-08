@@ -45,7 +45,6 @@ func _ready() -> void:
 		_far_shore(c, 2300.0, 3600.0, 260)
 	_st.generate_normals()
 	_build_caps()
-	_build_halos()
 	var mi := MeshInstance3D.new()
 	mi.mesh = _st.commit()
 	var m := ShaderMaterial.new()
@@ -53,10 +52,15 @@ func _ready() -> void:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	for sm in _statues:
+		add_child(sm)
 
 
 var _caps: Array = []      ## [centre, radius, thickness] of each cloud cap
-var _halos: Array = []     ## [centre, radius] of each floodlit glow (the Cristo)
+const _CRISTO := preload("res://world/cristo.gd")
+var _statues: Array = []   ## the statue's MeshInstance3D, added after the skyline mesh
+var cristo_top := Vector3.ZERO   ## the statue's feet (vista_shots frames it)
+var cristo_size := 30.0          ## the statue's height in metres, as built
 
 
 ## Cloud caps: a ring of flattened puffs around each listed peak, one transparent mesh.
@@ -82,25 +86,6 @@ func _build_caps() -> void:
 	mi.mesh = st.commit()
 	var m := ShaderMaterial.new()
 	m.shader = load("res://render/cloud_cap.gdshader")
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
-
-
-func _build_halos() -> void:
-	if _halos.is_empty():
-		return
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for h in _halos:
-		_puff(st, h[0], Vector3.ONE * float(h[1]))
-		_puff(st, h[0] + Vector3.DOWN * float(h[1]) * 0.6, Vector3(1.6, 0.9, 1.6) * float(h[1]))    # light spilling on the summit
-	st.generate_normals()
-	var mi := MeshInstance3D.new()
-	mi.name = "Halos"
-	mi.mesh = st.commit()
-	var m := ShaderMaterial.new()
-	m.shader = load("res://render/halo.gdshader")
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
@@ -440,20 +425,91 @@ func _ridge(p: Vector3, span: float, height: float) -> void:
 		_quad(a + Vector3.UP * maxf(h0, 2.0), b + Vector3.UP * maxf(h1, 2.0), b + away, a + away, FOREST.darkened(0.25))
 
 
-## The statue on the steep peak: arms open, readable only as a silhouette against the sky.
-## Cityscape pass 2026-12-08: a proper figure (pedestal, robe widening to the feet, head, arms
-## with hands) and floodlit at night (alpha 0.25 faces glow in render/skyline.gdshader).
-func _statue(top: Vector3, k: float) -> void:
-	# Floodlit soapstone (2026-12-08, Daniel: light it like the real one): warm white, and a glow
-	# around it at night (render/halo.gdshader), the dark peak below.
-	var white := Color(0.97, 0.93, 0.84, 0.25)
-	_halos.append([top + Vector3.UP * 20.0 * k, 34.0 * k])
-	_box(top + Vector3.UP * 4.0 * k, Vector3(9, 8, 9) * k, white)            # pedestal
-	_box(top + Vector3.UP * 13.0 * k, Vector3(7.0, 10, 5.0) * k, white)      # robe, lower
-	_box(top + Vector3.UP * 22.0 * k, Vector3(5.6, 8, 4.2) * k, white)       # robe, upper
-	_box(top + Vector3.UP * 27.5 * k, Vector3(28, 3.0, 3.2) * k, white)      # arms
-	_box(top + Vector3.UP * 28.0 * k, Vector3(4.4, 4, 3.6) * k, white)       # shoulders
-	_box(top + Vector3.UP * 32.0 * k, Vector3(2.6, 3.6, 2.8) * k, white)     # head
+## The statue on the peak (2026-12-08, Daniel: "one of the 7 modern wonders"): its own mesh and
+## material (world/cristo.gd, render/cristo.gdshader), real proportions, facing the city below,
+## floodlit from the terrace at night. k scales it up so the figure reads at distance.
+func _statue(top: Vector3, k: float, toward: Vector3) -> void:
+	cristo_top = top
+	cristo_size = _CRISTO.H * k
+	var mi := MeshInstance3D.new()
+	mi.name = "Cristo"
+	mi.mesh = _CRISTO.build(k)
+	var face := Vector3(toward.x, 0.0, toward.z).normalized()
+	if face.length() < 0.5:
+		face = Vector3.BACK
+	mi.transform = Transform3D(Basis.looking_at(-face, Vector3.UP), top)    # local +Z faces the city
+	var m := ShaderMaterial.new()
+	m.shader = load("res://render/cristo.gdshader")
+	m.set_shader_parameter("height", _CRISTO.H * k)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 64.0
+	_statues.append(mi)
+
+
+## The Corcovado: a steep granite peak, not a cone. Concave forested flanks flaring at the foot,
+## the upper third bare rock on the faces turned to the city (the sheer face), leaning a little
+## toward the viewer, a small summit terrace for the statue, and the Tijuca ridge running away
+## to one side in lower forested shoulders. Smooth per-vertex colour.
+func _corcovado(p: Vector3, k: float, toward: Vector3) -> Vector3:
+	var nz := FastNoiseLite.new()
+	nz.seed = 710
+	nz.frequency = 0.35
+	nz.fractal_octaves = 2
+	var h := 710.0 * k
+	var rad := 400.0 * k
+	var side := toward.cross(Vector3.UP).normalized()
+	var ta := atan2(toward.z, toward.x)
+	var seg := 72
+	var rings := 28
+	var grid := []
+	var cols := []
+	for j in rings + 1:
+		var t := float(j) / rings
+		var row := []
+		var crow := []
+		# Convex shoulders and a steep crown (a concave profile read as a circus tent).
+		var w := pow(maxf(1.0 - pow(t, 2.0), 0.0), 0.85) * (1.0 + 0.25 * pow(1.0 - t, 3.0)) + 0.045 * t
+		var lean := toward * rad * 0.22 * t * t                  # the head of the peak hangs toward the city
+		for i in seg:
+			var a := TAU * i / seg
+			var dir := Vector3(cos(a), 0, sin(a))
+			var face := cos(a - ta)                              # 1 = turned to the viewer
+			var lobe := 1.0 + 0.16 * nz.get_noise_2d(cos(a) * 2.0, sin(a) * 2.0 + t * 1.5)
+			# The ridge: one side runs out long and low.
+			var ridge := 0.65 * pow(maxf(dir.dot(side), 0.0), 3.0) * pow(1.0 - t, 2.0)
+			var r := rad * w * lobe * (1.0 + ridge) * (0.92 if face > 0.3 else 1.0)
+			var y := t * h + 8.0 * nz.get_noise_2d(cos(a) * 3.0 + 30.0, t * 6.0) * t * (1.0 - t)
+			row.append(p + lean + dir * r + Vector3.UP * y)
+			var rock := nz.get_noise_2d(cos(a) * 6.0 + 11.0, sin(a) * 6.0 + t * 5.0)
+			var c := FOREST.lerp(FOREST_LIT, 0.5 + 0.5 * nz.get_noise_2d(cos(a) * 9.0, sin(a) * 9.0 + t * 7.0))
+			var bare := smoothstep(0.62, 0.88, t) * (0.45 + 0.55 * face) + 0.30 * rock - 0.12
+			if t > 0.95:
+				bare = 1.0
+			# Weathered, dark-streaked granite: pale rock vanished into the haze at dusk and noon.
+			c = c.lerp(Color(0.30, 0.29, 0.28).lerp(Color(0.19, 0.18, 0.19), 0.5 + 0.5 * rock), clampf(bare * 2.2, 0.0, 1.0))
+			if t < 0.05:
+				c = c.lerp(Color(0.30, 0.34, 0.22), 0.4)
+			crow.append(c)
+		grid.append(row)
+		cols.append(crow)
+	for j in rings:
+		for i in seg:
+			var i1 := (i + 1) % seg
+			_quadc(grid[j][i], grid[j][i1], grid[j + 1][i1], grid[j + 1][i], cols[j][i], cols[j][i1], cols[j + 1][i1], cols[j + 1][i])
+	# The summit: close the top ring with a flat terrace.
+	var top: Array = grid[rings]
+	var tc := Vector3.ZERO
+	for v in top:
+		tc += v
+	tc /= top.size()
+	for i in seg:
+		_quadc(top[i], top[(i + 1) % seg], tc, tc, GRANITE_DARK, GRANITE_DARK, GRANITE_DARK, GRANITE_DARK)
+	# The Tijuca massif behind and to the side: lower forested shoulders.
+	_peak(p + side * 820.0 * k - toward * 260.0 * k, 560.0 * k, 450.0 * k, 0.75)
+	_peak(p + side * 1500.0 * k - toward * 520.0 * k, 650.0 * k, 390.0 * k, 0.8)
+	_peak(p - side * 640.0 * k - toward * 380.0 * k, 460.0 * k, 320.0 * k, 0.75)
+	return tc
 
 
 func _box(c: Vector3, s: Vector3, col: Color) -> void:
@@ -540,7 +596,7 @@ func _legacy_landmarks() -> void:
 				_rock(p, 200.0 * l[3], 220.0 * l[3], 1.8, 0.6)
 			"corcovado":
 				_peak(p, 520.0 * l[3], 710.0 * l[3], 0.55)
-				_statue(p + Vector3.UP * 710.0 * l[3], 1.6 * l[3])
+				_statue(p + Vector3.UP * 710.0 * l[3], 1.6 * l[3], (_centre() - p).normalized())
 			"irmaos":
 				_peak(p, 260.0, 530.0, 0.5)
 				_peak(p + (district.right_at(district.route_length * 0.5) * 380.0), 230.0, 470.0, 0.5)
@@ -602,14 +658,14 @@ const MAX_DIST := 4300.0       ## and never further than this (inside the hill r
 ## (research doc section 4: hero landmarks >= 8 deg). Clamped so nothing turns cartoonish.
 const TARGET_DEG := {"pao": 12.0, "urca": 7.0, "corcovado": 13.0, "irmaos": 10.0, "gavea": 9.0, "morro": 6.0, "tijuca": 7.0}
 const REAL_H := {"pao": 396.0, "urca": 220.0, "corcovado": 710.0, "irmaos": 533.0, "gavea": 844.0, "morro": 230.0, "tijuca": 500.0}
-const STATUE_DEG := 3.4        ## the statue alone, so the cross reads at any distance (3.4: Daniel 2026-12-08, "scale it a bit to show more")
-## Forced perspective: a landmark swung to this bearing (degrees from the road, - = left) so it
-## sits in the forward view. Aterro: the Cristo over the city ahead-left for the cold open.
-## [degrees, fraction of the route the bearing is taken from]
-## Placed past the end of the route on that bearing, so it stands over the tunnel ahead.
-## Third value: the peak's scale, low enough that the floodlit statue sits inside the cockpit's
-## windscreen (about 12 degrees above the horizon).
-const NUDGE := {"aterro": {"corcovado": [2.0, 0.08, 0.66]}}
+const STATUE_DEG := 2.3        ## the statue alone (real ~0.5 deg at 4 km): big enough that robe, arms and head read, small enough to stay a statue on a mountain
+## Forced perspective (research doc: move landmarks a little): [degrees off the route's forward
+## direction (- = left, inland), fraction of the route the bearing is taken from, distance m].
+## The real Corcovado is behind the cold open. The street's buildings hide anything off the
+## road's axis, so it is moved to stand 2 km past the end of the avenue, a touch left, over the
+## city: it fills the vanishing point the whole run, inland, never over the water (playtest
+## 2026-12-08). Fraction 1.0 = the bearing and distance are taken from the route's end.
+const NUDGE := {"aterro": {"corcovado": [-8.0, 1.0, 2000.0]}}
 
 
 func _shared_map(c: Vector3) -> void:
@@ -637,16 +693,17 @@ func _shared_map(c: Vector3) -> void:
 		var p := c + dir * game_d
 		if NUDGE.get(district.district_id, {}).has(key):
 			var nd: Array = NUDGE[district.district_id][key]
-			var s0 := district.route_length * float(nd[1])
+			var s0 := minf(district.route_length * float(nd[1]), district.length)
 			var f0 := district.forward_at(s0).rotated(Vector3.DOWN, deg_to_rad(float(nd[0])))
-			p = district.point_at(s0) + f0 * (district.length - s0 + 1100.0)
+			p = district.point_at(s0) + f0 * float(nd[2])
 			dir = (p - c).normalized()
-			min_clear = 0.0
+			if OS.has_environment("BB_SKY_DEBUG"):
+				print("nudge ", key, " start ", district.point_at(s0), " fwd ", f0, " p ", p, " len ", district.length, " end ", district.point_at(district.length), " c ", c)
 		p.y = 0.0
 		# Mountains and morros stand inland, never between the road and the water (Daniel,
 		# playtest 2026-12-08: "não tem morro na frente do mar"). The sea is on the right.
 		var nudged: bool = NUDGE.get(district.district_id, {}).has(key)
-		if kind in LAND_ONLY and district.district_id in SEA_RIGHT and not nudged:
+		if kind in LAND_ONLY and district.district_id in SEA_RIGHT and not nudged:    # a nudge is placed inland by hand
 			var so := district.offset_of(p)
 			var lat := district.lateral_of(p, so)
 			if lat > -min_clear:
@@ -662,8 +719,6 @@ func _shared_map(c: Vector3) -> void:
 		if TARGET_DEG.has(kind):
 			var real_deg := rad_to_deg(atan(float(REAL_H[kind]) / view_d))
 			k = clampf(float(TARGET_DEG[kind]) / real_deg, 0.75, 1.6)
-		if nudged and (NUDGE[district.district_id][key] as Array).size() > 2:
-			k = float(NUDGE[district.district_id][key][2])
 		if OS.has_environment("BB_SKY_DEBUG"):
 			print("sky %s %s d=%.0f view=%.0f k=%.2f rel=%.0f deg" % [district.district_id, key, c.distance_to(p), view_d, k, rad_to_deg(f.signed_angle_to(dir, Vector3.DOWN))])
 		_build(kind, p, k, view_d, c)
@@ -677,6 +732,14 @@ func _clear_of_route(p: Vector3, dist: float) -> bool:
 			return false
 		s += 60.0
 	return true
+
+
+## Where a player typically stands: the mean of five points along the route.
+func _view_point() -> Vector3:
+	var t := Vector3.ZERO
+	for i in 5:
+		t += district.point_at(district.route_length * (0.1 + 0.2 * i))
+	return t / 5.0
 
 
 ## Typical distance a player sees it from: the mean over five points along the route.
@@ -698,10 +761,9 @@ func _build(kind: String, p: Vector3, k: float, view_d: float, c: Vector3) -> vo
 		"urca":
 			_rock(p, 230.0 * k, 220.0 * k, 1.7, 0.5)
 		"corcovado":
-			_peak(p, 470.0 * k, 710.0 * k, 0.62)
-			var sk := clampf(STATUE_DEG / rad_to_deg(atan(38.0 / view_d)), 1.0, 6.0)
-			_statue(p + Vector3.UP * 708.0 * k, sk)
-			_caps.append([p + Vector3.UP * 600.0 * k, 260.0 * k, 90.0 * k])
+			var summit := _corcovado(p, k, toward)
+			var sk := clampf(STATUE_DEG / rad_to_deg(atan(38.0 / view_d)), 1.0, 4.0)
+			_statue(summit + Vector3.UP * 1.0, sk, _view_point() - summit)
 		"irmaos":
 			var side := toward.cross(Vector3.UP)
 			_peak(p - side * 210.0 * k, 240.0 * k, 533.0 * k, 0.45)

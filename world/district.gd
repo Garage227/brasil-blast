@@ -710,7 +710,7 @@ func _road() -> void:
 		if district_id == "copacabana":
 			key = "waves" if side > 0.0 else "mosaic"
 		elif district_id == "aterro":
-			key = "mosaic" if side > 0.0 else "paving"
+			key = "waves" if side > 0.0 else "paving"     # the seafront calçadão (playtest 2026-12-08)
 		elif district_id == "ponte":
 			key = "concrete"
 		_tstrip(key, minf(l0, l1), maxf(l0, l1), 0.03)

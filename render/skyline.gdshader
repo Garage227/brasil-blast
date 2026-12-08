@@ -27,7 +27,9 @@ void fragment() {
 	vec3 c = COLOR.rgb;
 	ALBEDO = c * (1.0 - f * 0.7);
 	ROUGHNESS = 1.0;
-	vec3 em = bb_horizon * f * 0.75;
+	// At night the far hills stay dark silhouettes against the sky (playtest 2026-12-08: a pale
+	// cone under the statue).
+	vec3 em = bb_horizon * f * (bb_lamp_glow > 0.5 ? 0.30 : 0.75);
 	if (COLOR.a < 0.4) {
 		// Floodlit faces (the statue, bridge lamps): white by day, glowing at night.
 		em += COLOR.rgb * vec3(1.0, 0.95, 0.85) * (bb_lamp_glow > 0.5 ? 2.6 : 0.18);

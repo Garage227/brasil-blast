@@ -41,6 +41,16 @@ const SHOTS := [
 	["pro_d_cristo", "prologo_chico", 0.03, 1.75, 0.0, 0, "night"],
 	["pro_f_cristo", "prologo_chico", 0.20, 1.75, 0.0, 0, "night"],
 	["pro_g_cristo", "prologo_chico", 0.35, 1.75, 0.0, 1, "night"],
+	# View 8: a long lens from the car to the statue (turn = field of view). View 7: a close
+	# orbit of the statue itself (turn = bearing around it), to check the model.
+	["pro_h_zoom", "prologo_chico", 0.03, 1.75, 6.0, 8, "night"],
+	["pro_i_zoomday", "prologo_chico", 0.03, 1.75, 6.0, 8, "noon"],
+	["pro_j_close", "prologo_chico", 0.03, 1.75, 0.0, 7, "night"],
+	["pro_k_closeday", "prologo_chico", 0.03, 1.75, 35.0, 7, "noon"],
+	["pro_l_peak", "prologo_chico", 0.03, 1.75, 24.0, 8, "dusk"],
+	["pro_o_lens", "prologo_chico", 0.10, 1.75, 30.0, 8, "noon"],
+	["pro_m_dusk", "prologo_chico", 0.20, 1.75, 0.0, 1, "dusk"],
+	["pro_n_noon", "prologo_chico", 0.10, 1.75, 0.0, 1, "noon"],
 	["pro_e_walk", "prologo_chico", 0.12, 10.0, 0.0, 1, "noon"],
 	["copa_w_walk", "aterro_ultima_fuga", 0.40, 10.0, 0.0, 1, "noon"],
 	["aterro_a_noon", "aterro_intercept", 0.20, 5.25, 0.0, 1, "noon"],
@@ -115,17 +125,41 @@ func _at(s: Array) -> void:
 			best = minf(best, Vector2(v.x - cp.x, v.z - cp.z).length())
 		print("ocean verts ", vs.size(), " nearest to cam ", best, " cam ", cp, " v0 ", vs[0], " parent ", o.get_parent().name)
 	var f := d.frame_at(d.route_length * float(s[2]), float(s[3]), 0.9)
-	f.basis = f.basis * Basis(Vector3.UP, deg_to_rad(-float(s[4])))
+	if int(s[5]) < 7:
+		f.basis = f.basis * Basis(Vector3.UP, deg_to_rad(-float(s[4])))
 	r.player.teleport(f)
 	r.player.linear_velocity = Vector3.ZERO
 	if int(s[5]) == 9:      # the car frozen 40 m up, nose down: a look over the water
 		r.player.freeze = true
 		r.player.teleport(Transform3D(f.basis * Basis(Vector3.RIGHT, deg_to_rad(-28.0)), f.origin + Vector3.UP * 40.0))
-	r.cams.set_view(0 if int(s[5]) == 9 else int(s[5]))
+	r.cams.set_view(0 if int(s[5]) >= 7 else int(s[5]))
 	await _frames(40)
 	r.cams.snap()
 	await _frames(4)
+	var lens: Camera3D = null
+	if int(s[5]) == 7 or int(s[5]) == 8:
+		var sky := d.find_children("RioSkyline", "", true, false)
+		var top: Vector3 = sky[0].get("cristo_top") if sky.size() > 0 else Vector3.ZERO
+		var sz: float = sky[0].get("cristo_size") if sky.size() > 0 else 30.0
+		lens = Camera3D.new()
+		lens.far = 20000.0
+		r.cams.process_mode = Node.PROCESS_MODE_DISABLED
+		r.add_child(lens)
+		if int(s[5]) == 8:
+			var eye := f.origin + Vector3.UP * 1.2
+			lens.fov = float(s[4])
+			lens.look_at_from_position(eye, top + Vector3.UP * sz * (0.5 if s[4] < 10.0 else -4.0))
+		else:
+			var flat := (f.origin - top)
+			flat.y = 0.0
+			var dir := flat.normalized().rotated(Vector3.UP, deg_to_rad(float(s[4])))
+			lens.fov = 30.0
+			lens.look_at_from_position(top + dir * sz * 3.2 + Vector3.UP * sz * 0.2, top + Vector3.UP * sz * 0.45)
+		lens.make_current()
+		await _frames(6)
 	await _shot(str(s[0]))
+	if lens:
+		lens.queue_free()
 	g.queue_free()
 	if def:
 		def.time_of_day = keep
