@@ -953,11 +953,18 @@ func reinforce_step() -> Array:
 	return Arsenal.REINFORCE[lv] if lv < Arsenal.REINFORCE.size() else []
 
 
+## Price of the next reinforcement step after economia.tres's weapon_price_mult (0 when maxed).
+func reinforce_price() -> int:
+	var st := reinforce_step()
+	return 0 if st.is_empty() else int(round(int(st[1]) * econ.weapon_price_mult / 50.0)) * 50
+
+
 func buy_reinforce() -> bool:
 	var st := reinforce_step()
-	if st.is_empty() or (not playtest and tier < int(st[0])) or int(st[1]) > cash:
+	var p := reinforce_price()
+	if st.is_empty() or (not playtest and tier < int(st[0])) or p > cash:
 		return false
-	cash -= int(st[1])
+	cash -= p
 	reinforce[current_car] = int(reinforce.get(current_car, 0)) + 1
 	save_game()
 	changed.emit()

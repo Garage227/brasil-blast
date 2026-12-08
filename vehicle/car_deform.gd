@@ -42,6 +42,11 @@ var _hinged := {}                ## part id -> {pivot, axis, rest, max, ang, vel
 var _regions := {}               ## part id -> {target index -> PackedInt32Array of triangle starts}
 var _rng := RandomNumberGenerator.new()
 var _pending_loose: Array[String] = []
+var _pending_ops: Array[Callable] = []   ## deferred crash work (creases, torn panels), one per frame
+## Hostile cars near the camera copy their mesh for denting ahead of time, one car per frame,
+## so the killing frame doesn't pay the 2-3 ms first-dent copy (perf pass 2026-12-08).
+const PREWARM_RANGE := 70.0
+static var _warm_frame := -1
 
 
 static func enabled_for(v: BBVehicle) -> bool:
@@ -83,6 +88,42 @@ func _carry_over() -> void:
 			var wp := car.global_transform * lp
 			_dent(wp, (car.global_position - wp).normalized(), 22.0)
 	refresh(0.0, true)
+	seat_attachments()
+
+
+## Pieces bolted to a panel (mascot and scoop on the bonnet, chin spoiler on the front bumper,
+## ducktail or wing on the boot lid) follow that panel: they swing with it while it hangs and
+## leave with it. Safe to call again (VanityArt.dress calls it after dressing a damaged car).
+func seat_attachments() -> void:
+	if not is_instance_valid(car):
+		return
+	for n in car.get_tree().get_nodes_in_group(CarArt.ATTACH_GROUP) if car.is_inside_tree() else []:
+		if not car.is_ancestor_of(n):
+			continue
+		var p := String((n as Node).get_meta("panel", ""))
+		if p == "" or not state.has(p):
+			continue
+		match int(state[p]):
+			1:
+				_ride_hinge(n as Node3D, p)
+			2:
+				(n as Node).queue_free()
+
+
+func _attachments_on(part: String) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for c in car.get_children():
+		if c is Node3D and (c as Node).is_in_group(CarArt.ATTACH_GROUP) and String((c as Node).get_meta("panel", "")) == part:
+			out.append(c as Node3D)
+	return out
+
+
+func _ride_hinge(n: Node3D, part: String) -> void:
+	if not _hinged.has(part):
+		return
+	var pivot: Node3D = _hinged[part].pivot
+	if is_instance_valid(pivot) and n.get_parent() != pivot:
+		n.reparent(pivot, true)
 
 
 func _parts_for_kind() -> Array[String]:
@@ -166,19 +207,31 @@ func crash(world_point: Vector3, hit_dir: Vector3, impact: bool) -> void:
 	var amount := 34.0 if impact else 24.0
 	_dent(world_point, dir, amount)
 	var side := dir.cross(Vector3.UP).normalized()
-	_dent(world_point + side * 0.55 + Vector3.UP * 0.15, dir, amount * 0.6)
-	_dent(world_point - side * 0.55 - Vector3.UP * 0.05, dir, amount * 0.5)
+	# The killing frame does the main crumple only; the two side creases and the torn panels follow
+	# one per frame (a frame is 8-16 ms, the mesh rebuild is throttled to 80 ms anyway), which took
+	# wreck stage 1 from ~5-6 ms to ~2 ms in the cloud (perf pass 2026-12-08).
+	var wp2 := world_point + side * 0.55 + Vector3.UP * 0.15
+	var wp3 := world_point - side * 0.55 - Vector3.UP * 0.05
+	_pending_ops.append(func() -> void: _dent(wp2, dir, amount * 0.6))
+	_pending_ops.append(func() -> void: _dent(wp3, dir, amount * 0.5))
 	var lp := car.global_transform.affine_inverse() * world_point
 	var f := "front"
 	if absf(lp.x) * 1.6 > absf(lp.z):
 		f = "right" if lp.x > 0.0 else "left"
 	elif lp.z > 0.0:
 		f = "rear"
-	for p in FACING_PARTS.get(f, []):
+	var torn: Array = FACING_PARTS.get(f, [])
+	var at := 0
+	for p in torn:
 		if state.has(p) and int(state[p]) < 2:
-			_detach(p, false, dir * 4.0)
+			var push := dir * 4.0
+			var part: String = p
+			_pending_ops.insert(at, func() -> void:
+				if state.has(part) and int(state[part]) < 2:
+					_detach(part, false, push))
+			at += 1
 	for p in state:
-		if int(state[p]) == 0:
+		if int(state[p]) == 0 and not p in torn:
 			_pending_loose.append(p)      # one per frame, so the killing frame stays light
 
 
@@ -212,7 +265,15 @@ func blow_apart(push: Vector3) -> void:
 	var n := 0
 	for p in order:
 		if state.has(p) and int(state[p]) < 2 and (n < 3 or _rng.randf() < 0.4):
-			_detach(p, false, push * 1.5)
+			# Hanging parts are already cut and leave for free; a part still on needs a cut
+			# (~2.5 ms), so only the first of those goes in the blast frame.
+			if n == 0 or int(state[p]) == 1:
+				_detach(p, false, push * 1.5)
+			else:
+				var part := p
+				_pending_ops.append(func() -> void:
+					if state.has(part) and int(state[part]) < 2:
+						_detach(part, false, push * 1.5))
 			n += 1
 	var wi := _rng.randi() % car.wheels.size()
 	if not lost_wheels.has(wi):
@@ -346,10 +407,45 @@ func _dent(world_point: Vector3, world_dir: Vector3, amount: float) -> void:
 				cur[i] = nv
 			sd.cur = cur
 	_dirty = true
+	_knock_attachments(world_point, world_dir, depth, r)
+
+
+## A dent under a bolted-on piece knocks it too: pushed in with the skin and bent a few degrees,
+## so a hood gun or a mascot never floats over a crumpled bonnet. Capped so it stays usable.
+func _knock_attachments(world_point: Vector3, world_dir: Vector3, depth: float, r: float) -> void:
+	for c in car.get_children():
+		if not (c is Node3D and (c as Node).is_in_group(CarArt.ATTACH_GROUP)):
+			continue
+		var n := c as Node3D
+		var d := n.global_position.distance_to(world_point)
+		if d >= r * 1.3:
+			continue
+		var k := 1.0 - d / (r * 1.3)
+		var base: Vector3 = n.get_meta("rest_pos", n.position)
+		n.set_meta("rest_pos", base)
+		var ld := (car.global_transform.basis.inverse() * world_dir).normalized()
+		var np := n.position + ld * depth * k * 0.7
+		if np.distance_to(base) > MAX_SHIFT * 0.6:
+			np = base + (np - base).normalized() * MAX_SHIFT * 0.6
+		n.position = np
+		var bend := clampf(depth * k * 0.9, 0.0, 0.07)
+		var axis := ld.cross(Vector3.UP)
+		if axis.length() > 0.01 and absf(n.get_meta("bent", 0.0)) < 0.16:
+			n.set_meta("bent", float(n.get_meta("bent", 0.0)) + bend)
+			n.rotate_object_local(n.basis.inverse() * axis.normalized(), bend)
 
 
 func _process(delta: float) -> void:
-	if not _pending_loose.is_empty():
+	if not _pending_ops.is_empty():
+		_pending_ops.pop_front().call()
+	elif not _owned and model and car.ai_controlled and car.team in [1, 2, 3] and not car.is_wrecked:
+		var f := Engine.get_process_frames()
+		if f != _warm_frame and f % 4 == 0:
+			var cam := car.get_viewport().get_camera_3d()
+			if cam and cam.global_position.distance_squared_to(car.global_position) < PREWARM_RANGE * PREWARM_RANGE:
+				_warm_frame = f
+				_own()
+	if _pending_ops.is_empty() and not _pending_loose.is_empty():
 		var lp: String = _pending_loose.pop_front()
 		if int(state.get(lp, 2)) == 0:
 			_loosen(lp, false)
@@ -561,6 +657,8 @@ func _loosen(part: String, quiet: bool) -> void:
 		mx = 0.16        # your own bonnet flutters but never blinds you
 		rest = 0.06
 	_hinged[part] = {"pivot": pivot, "axis": h[1], "rest": rest, "max": mx, "ang": rest if quiet else 0.0, "vel": 0.0 if quiet else rest * 18.0}
+	for a in _attachments_on(part):
+		_ride_hinge(a, part)
 	if not quiet:
 		Sfx.at("debris", car.global_transform * (model.transform * (h[0] as Vector3)), -10.0, 0.15)
 	if part == "bonnet" or part == "boot":
@@ -599,6 +697,14 @@ func _swing(delta: float) -> void:
 
 func _detach(part: String, quiet: bool, push := Vector3.ZERO) -> void:
 	var pmi: MeshInstance3D = null
+	# What rides on this panel (on the car, or on the hinge while it hung) leaves with it.
+	var riders := _attachments_on(part)
+	if _hinged.has(part) and is_instance_valid(_hinged[part].pivot):
+		for c in (_hinged[part].pivot as Node3D).get_children():
+			if c is Node3D and (c as Node).is_in_group(CarArt.ATTACH_GROUP):
+				riders.append(c as Node3D)
+	for r in riders:
+		r.reparent(car.get_parent() if car.get_parent() else car, true)
 	if _hinged.has(part):
 		var h: Dictionary = _hinged[part]
 		_hinged.erase(part)
@@ -612,6 +718,10 @@ func _detach(part: String, quiet: bool, push := Vector3.ZERO) -> void:
 	else:
 		pmi = _cut(part)
 	state[part] = 2
+	if pmi == null or quiet or not car.is_inside_tree():
+		for r in riders:
+			r.queue_free()
+		riders.clear()
 	if pmi == null:
 		return
 	var bounds: AABB = pmi.get_meta("bounds")
@@ -624,15 +734,21 @@ func _detach(part: String, quiet: bool, push := Vector3.ZERO) -> void:
 	if quiet or not car.is_inside_tree():
 		pmi.free()
 		return
-	_throw(pmi, part, bounds, push)
+	var rb := _throw(pmi, part, bounds, push)
+	for r in riders:
+		if rb and is_instance_valid(rb):
+			r.reparent(rb, true)
+			r.remove_from_group(CarArt.ATTACH_GROUP)
+		else:
+			r.queue_free()
 
 
 ## Turn a cut part into a loose body on the road.
-func _throw(pmi: MeshInstance3D, part: String, bounds: AABB, push: Vector3) -> void:
+func _throw(pmi: MeshInstance3D, part: String, bounds: AABB, push: Vector3) -> RigidBody3D:
 	var world := car.get_parent()
 	if world == null:
 		pmi.free()
-		return
+		return null
 	var rb := RigidBody3D.new()
 	rb.name = "Loose_" + part
 	rb.mass = float(PART_MASS.get(part, 15.0))
@@ -667,6 +783,7 @@ func _throw(pmi: MeshInstance3D, part: String, bounds: AABB, push: Vector3) -> v
 	if Feel.is_player(car):
 		Feel.add_trauma(0.12)
 	_add_loose(rb, part)
+	return rb
 
 
 func _add_loose(rb: RigidBody3D, part: String) -> void:

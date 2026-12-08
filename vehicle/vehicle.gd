@@ -1034,6 +1034,7 @@ func wreck() -> void:
 	Sfx.at("glass", global_position, 0.0, 0.15)
 	if model:
 		CarArt.burn(model, 2.6)
+	CarArt.burn_attachments(self, 2.6)
 	var bonnet := Vector3(0, -tuning.com_height + 0.85, -tuning.size.z * 0.38)
 	var fire := Effects.engine_fire()
 	fire.position = bonnet

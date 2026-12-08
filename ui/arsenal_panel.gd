@@ -27,7 +27,8 @@ static func fill(uv: VBoxContainer) -> void:
 		uv.add_child(UIStyle.label("Reforço de chassi: completo (%d/%d)" % [lv, Arsenal.REINFORCE.size()], 12, UIStyle.DIM))
 	elif Game.playtest or Game.tier >= int(st[0]):
 		var line := "+%d kg de carga%s, +%d kg no carro" % [int(st[2]), ", +1 vaga atrás" if int(st[3]) > 0 and Arsenal.capacity(car, "rear") > 0 else "", int(st[4])]
-		var b := UIStyle.button("Reforço de chassi %d: %s" % [lv + 1, Game.money(int(st[1]))], func(): Game.buy_reinforce(), int(st[1]) <= Game.cash)
+		var rp := Game.reinforce_price()
+		var b := UIStyle.button("Reforço de chassi %d: %s" % [lv + 1, Game.money(rp)], func(): Game.buy_reinforce(), rp <= Game.cash)
 		b.tooltip_text = line
 		uv.add_child(b)
 		uv.add_child(UIStyle.label(line, 11, UIStyle.DIM))

@@ -95,7 +95,9 @@ func _dent() -> void:
 	var e := _parked("sedan", 0.0, 1.75)
 	e.chassis_hp = 1.0e6
 	await _frames(10)
-	_check("car has bodywork", e.deform != null and not e.deform._owned, "untouched until hit")
+	_check("car has bodywork", e.deform != null)
+	# A hostile car near the camera copies its mesh ahead of the first hit (perf 2026-12-08).
+	_check("hostile near camera prewarmed", e.deform._owned)
 	e.apply_hit(25.0, _point(e, "front"), null, true)
 	await _frames(15)
 	var m1 := _max_shift(e)

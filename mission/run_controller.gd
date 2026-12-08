@@ -11,6 +11,7 @@ extends Node3D
 
 signal ended(result: Dictionary)
 
+const _LOD := preload("res://render/lod.gd")
 const TIME_OF_DAY := {"aterro_intercept": "noon", "lapa_getaway": "night", "aterro_pega": "dusk",
 	"lapa_comboio": "night", "aterro_fuga": "dusk", "lapa_pega": "noon"}
 const CLEAR_DIST := 120.0        ## getaway: no police this close ...
@@ -110,6 +111,7 @@ const ENEMY_TYRES := {"van": "runflat", "patrol": "runflat", "blindado": "blinda
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_rng.randomize()
+	add_child(_LOD.new())                 # distance culling for AI car detail and road props
 	var args := OS.get_cmdline_user_args()
 	autoplay = autoplay or force_autoplay or "--autoplay" in args
 	embedded = embedded or force_embedded
