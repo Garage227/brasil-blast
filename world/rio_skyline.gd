@@ -44,6 +44,7 @@ func _ready() -> void:
 	if district.district_id == "niteroi":
 		_far_shore(c, 2300.0, 3600.0, 260)
 	_st.generate_normals()
+	_build_caps()
 	var mi := MeshInstance3D.new()
 	mi.mesh = _st.commit()
 	var m := ShaderMaterial.new()
@@ -51,6 +52,56 @@ func _ready() -> void:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+
+var _caps: Array = []      ## [centre, radius, thickness] of each cloud cap
+
+
+## Cloud caps: a ring of flattened puffs around each listed peak, one transparent mesh.
+func _build_caps() -> void:
+	if _caps.is_empty():
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := RandomNumberGenerator.new()
+	r.seed = 1965
+	for cap in _caps:
+		var c: Vector3 = cap[0]
+		var rad: float = cap[1]
+		var th: float = cap[2]
+		for i in 14:
+			var a := TAU * i / 14.0 + r.randf() * 0.3
+			var d := rad * r.randf_range(0.55, 1.05)
+			var pc := c + Vector3(cos(a) * d, r.randf_range(-0.4, 0.5) * th, sin(a) * d)
+			_puff(st, pc, Vector3(rad * r.randf_range(0.35, 0.55), th * r.randf_range(0.6, 1.0), rad * r.randf_range(0.35, 0.55)))
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = "CloudCaps"
+	mi.mesh = st.commit()
+	var m := ShaderMaterial.new()
+	m.shader = load("res://render/cloud_cap.gdshader")
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+func _puff(st: SurfaceTool, c: Vector3, rad: Vector3) -> void:
+	var nu := 10
+	var nv := 6
+	var pts := []
+	for j in nv + 1:
+		var row := []
+		var t := PI * float(j) / nv
+		for i in nu:
+			var ph := TAU * float(i) / nu
+			row.append(c + Vector3(sin(t) * cos(ph) * rad.x, cos(t) * rad.y, sin(t) * sin(ph) * rad.z))
+		pts.append(row)
+	st.set_color(Color(1, 1, 1, 1))
+	for j in nv:
+		for i in nu:
+			var i1 := (i + 1) % nu
+			for v in [pts[j][i], pts[j][i1], pts[j + 1][i1], pts[j][i], pts[j + 1][i1], pts[j + 1][i]]:
+				st.add_vertex(v)
 
 
 func _centre() -> Vector3:
@@ -485,6 +536,7 @@ func _build(kind: String, p: Vector3, k: float, view_d: float, c: Vector3) -> vo
 			_peak(p, 470.0 * k, 710.0 * k, 0.62)
 			var sk := clampf(STATUE_DEG / rad_to_deg(atan(38.0 / view_d)), 1.0, 4.0)
 			_statue(p + Vector3.UP * 708.0 * k, sk)
+			_caps.append([p + Vector3.UP * 600.0 * k, 260.0 * k, 90.0 * k])
 		"irmaos":
 			var side := toward.cross(Vector3.UP)
 			_peak(p - side * 210.0 * k, 240.0 * k, 533.0 * k, 0.45)
@@ -492,11 +544,13 @@ func _build(kind: String, p: Vector3, k: float, view_d: float, c: Vector3) -> vo
 			_favela(p - side * 260.0 * k, 360.0 * k, 260.0 * k, 1.6)     # Vidigal climbing the slope
 		"gavea":
 			_tabletop(p, 520.0 * k, 844.0 * k)
+			_caps.append([p + Vector3.UP * 760.0 * k, 380.0 * k, 110.0 * k])
 		"morro":
 			_hill(p, 380.0 * k, 230.0 * k)
 			_favela(p, 380.0 * k, 230.0 * k, 1.6)
 		"tijuca":
 			_hill(p, 900.0 * k, 500.0 * k)
+			_caps.append([p + Vector3.UP * 440.0 * k, 700.0 * k, 120.0 * k])
 		"niteroi":
 			_ridge(p, 3400.0, 260.0)
 		"icarai":

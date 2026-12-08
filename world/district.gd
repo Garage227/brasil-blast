@@ -734,6 +734,8 @@ func _palm(p: Vector3) -> void:
 		_rng.randf()
 	if r.randf() < 0.45:
 		return
+	if district_id == "copacabana" and offset_of(p) < route_length * 0.035 + 15.0:
+		return              # inside the Túnel Novo hill
 	var v: int = [0, 1, 0, 3, 2, 1][r.randi() % 6]
 	var sc := r.randf_range(0.8, 1.05) * (0.62 if v == 3 else 0.8)
 	var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * sc)
@@ -1374,9 +1376,11 @@ func leme_s() -> float:
 
 
 func _copacabana_scenery() -> void:
+	var bore_end := route_length * 0.035
+	_bore(0.0, bore_end)     # Túnel Novo: the run starts in the bore and comes out onto the beach
 	var s := 10.0
 	while s < length - 90.0:
-		if s > leme_s():
+		if s > leme_s() or s < bore_end + 20.0:
 			_rng.randf_range(14.0, 24.0)
 			s += 20.0
 			continue
@@ -1389,10 +1393,10 @@ func _copacabana_scenery() -> void:
 			FACADES[_rng.randi() % FACADES.size()])
 		s += w + _rng.randf_range(1.0, 4.0)
 	_street_furniture(-1.0, 0.0, length - 90.0)
-	_tstrip_ground("sand", ROAD_HALF + WALK + 0.8, ROAD_HALF + WALK + 70.0, 0.02, 0.0, leme_s() + 60.0)
+	_tstrip_ground("sand", ROAD_HALF + WALK + 0.8, ROAD_HALF + WALK + 70.0, 0.02, bore_end - 10.0, leme_s() + 60.0)
 	_leme()
 	_add_ocean(ROAD_HALF + WALK + 70.0, Ocean.ATLANTIC)   # surf bands come from the water shader
-	s = 40.0
+	s = bore_end + 40.0
 	while s < leme_s():
 		var lat := ROAD_HALF + WALK + _deco.randf_range(14.0, 60.0)
 		var p := _ground_at(s, lat)
@@ -1517,6 +1521,58 @@ func _mirante(s: float) -> void:
 	_flamboyant(point_at(s - 18.0, lat0 + 3.0), 8.0, r)
 	_flamboyant(point_at(s + 18.0, lat0 + 3.0), 7.0, r)
 	mirantes.append(c)
+
+
+## Road profiles (research doc section 6, built 2026-12-08): which kind of road each stretch
+## of a corridor is, as fractions of route_length. Dev and mission-design data: the mission
+## builder reads it to pick jobs per stretch (profile_at). Visuals come from the builders.
+const PROFILES := {
+	"aterro": [[0.0, 1.0, "aterro_expressway"]],
+	"copacabana": [[0.0, 0.035, "tunel"], [0.035, 0.15, "avenida_orla"], [0.15, 0.86, "orla_elevada"], [0.86, 1.0, "estrada_encosta"]],
+	"lapa": [[0.0, 1.0, "rua_centro"]],
+	"porto": [[0.0, 1.0, "avenida_porto"]],
+	"santa_teresa": [[0.0, 1.0, "ladeira"]],
+	"ponte": [[0.0, 0.15, "pedagio"], [0.15, 1.0, "ponte"]],
+	"niemeyer": [[0.0, 0.12, "avenida_orla"], [0.12, 0.64, "estrada_encosta"], [0.64, 1.0, "elevado_duplo"]],
+	"niteroi": [[0.0, 0.62, "avenida_orla"], [0.62, 1.0, "estrada_encosta"]],
+}
+
+
+func profile_at(s: float) -> String:
+	var f := s / maxf(route_length, 1.0)
+	for p in PROFILES.get(district_id, []):
+		if f >= float(p[0]) and f < float(p[1]):
+			return str(p[2])
+	return "avenida"
+
+
+## A covered stretch: concrete portals, a dark bore with a strip of lamps on the ceiling, the
+## hill heaped over it. The existing barriers stay the walls, so collision is unchanged.
+func _bore(s0: float, s1: float) -> void:
+	var w := (ROAD_HALF + WALK) * 2.0 + 2.0
+	var portal := Color(0.75, 0.72, 0.66)
+	var rock := Color(0.32, 0.38, 0.26)
+	for sp in [s0, s1]:
+		var xf := frame_at(sp)
+		_obox(xf.translated_local(Vector3(0, 7.4, 0)), Vector3(w + 6.0, 1.6, 2.5), portal)
+		for side in [-1.0, 1.0]:
+			_obox(xf.translated_local(Vector3(side * (w * 0.5 + 1.5), 3.5, 0)), Vector3(3.0, 7.0, 2.5), portal)
+	var a := s0
+	var k := 0
+	while a < s1:
+		var b := minf(a + 10.0, s1)
+		var e := frame_at((a + b) * 0.5)
+		var ln := b - a + 0.3
+		_obox(e.translated_local(Vector3(0, 7.2, 0)), Vector3(w, 0.4, ln), Color(0.10, 0.10, 0.11))
+		for side in [-1.0, 1.0]:
+			_obox(e.translated_local(Vector3(side * (w * 0.5 + 0.2), 3.6, 0)), Vector3(0.4, 7.2, ln), Color(0.42, 0.42, 0.40) if k % 2 == 0 else Color(0.38, 0.38, 0.36))
+			_obox(e.translated_local(Vector3(side * (w * 0.5 - 0.05), 1.0, 0)), Vector3(0.1, 2.0, ln), Color(0.80, 0.70, 0.30))
+		if k % 2 == 0:
+			_gbox(e.translated_local(Vector3(0, 6.95, 0)), Vector3(0.5, 0.1, 4.0), Color(1.0, 0.78, 0.45))
+			lamp_spots.append(e.origin + Vector3.UP * 6.5)
+		_obox(e.translated_local(Vector3(0, 13.0, 0)).rotated_local(Vector3.UP, 0.12 * (k % 3 - 1)), Vector3(w + 50.0, 11.0, ln * 1.6), rock.darkened(0.04 * (k % 3)))
+		a = b
+		k += 1
 
 
 ## Where the Icaraí seafront ends and the headland climb begins.
@@ -2038,8 +2094,9 @@ func _features() -> void:
 			_obox(xf.translated_local(Vector3(0, 6.2, 0)), Vector3(w, 0.4, 2.6), Color(0.55, 0.30, 0.20))
 			for side in [-1.0, 1.0]:
 				_obox(xf.translated_local(Vector3(0, 6.9, side * 1.25)), Vector3(w, 1.0, 0.08), Color(0.12, 0.12, 0.12))
-	if district_id == "aterro":
-		for seg in [[0.08, 0.30], [0.52, 0.70]]:
+	var med_segs: Array = {"aterro": [[0.08, 0.30], [0.52, 0.70]], "niteroi": [[0.05, 0.27], [0.34, 0.56]]}.get(district_id, [])
+	if not med_segs.is_empty():
+		for seg in med_segs:
 			var s0: float = route_length * seg[0]
 			while s0 < route_length * seg[1]:
 				var s1 := minf(s0 + 110.0, route_length * seg[1])
