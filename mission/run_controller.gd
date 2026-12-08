@@ -13,6 +13,7 @@ signal ended(result: Dictionary)
 
 const _LOD := preload("res://render/lod.gd")
 const _CIV := preload("res://mission/civilians.gd")
+const _CREW := preload("res://mission/crew_wing.gd")
 const TIME_OF_DAY := {"aterro_intercept": "noon", "lapa_getaway": "night", "aterro_pega": "dusk",
 	"lapa_comboio": "night", "aterro_fuga": "dusk", "lapa_pega": "noon"}
 const CLEAR_DIST := 120.0        ## getaway: no police this close ...
@@ -98,6 +99,7 @@ var _rng := RandomNumberGenerator.new()
 var recorder: ReplayLog
 var salvage_weapons: Array = []     ## weapons stripped whole from wrecks (yours after the job)
 var ally: BBVehicle = null          ## escort: the car you protect
+var crew: Node = null               ## crew wingmen (mission/crew_wing.gd), when the job has def.crew
 var time_left := 0.0                ## timed run
 var director: CombatDirector        ## takedowns, criticals, crash cam
 var feel_log: FeelLog               ## Phase 0 telemetry: one CSV row per run
@@ -238,6 +240,10 @@ func _ready() -> void:
 		add_child(traffic)
 	if zone_job:
 		zone_job.setup()
+	if not def.crew.is_empty():
+		crew = _CREW.new()
+		add_child(crew)
+		crew.setup(self)
 	if def.type in ["pega", "timed", "pancadaria", "escort", "coleta", "postos"]:   # escort: the protected car waits on the line with you
 		state = "countdown"
 		countdown = 4.0

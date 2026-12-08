@@ -29,6 +29,9 @@ extends Resource
 @export var outro_scene: Array[Dictionary] = []   ## {who, text}: the scene after a win, before the debrief numbers
 @export var time_limit := 0.0                 ## timed run: seconds to reach the goal
 @export var ally: Dictionary = {}             ## escort: {kind, name, offset, lane, kmh} the car you protect
+## Crew wingmen (mission/crew_wing.gd, Mission Builder Manual > Crew wingmen): the oficina crew driving with
+## you. [{id (data/crew/crew.json), marker | offset+lane | side+behind, on_down auto|capture|die|fail, script}]
+@export var crew: Array[Dictionary] = []
 @export var landmark := ""                    ## set piece built beside the district (world/landmarks.gd)
 @export var weather := ""                     ## clear, overcast, rain, storm; "" = rolled per day from the district climate (Weather.for_job)
 @export var takedown_goal := 0                ## pancadaria: takedowns for the job (bronze); x1.6 prata, x2.2 ouro

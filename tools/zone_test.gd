@@ -32,6 +32,8 @@ func _next() -> void:
 		get_tree().quit(0 if report.all(func(r): return r.begins_with("WIN")) else 1)
 		return
 	Game.current_job = jobs[job_i]
+	for f in ["preso_lia", "morto_lia"]:
+		Story.set_flag(f, false)              # each try starts with the crew free (a capture carries over in a career)
 	for k in Game.condition:
 		Game.condition[k] = 100.0             # every job starts with a repaired car
 	run = (load("res://mission/run_world.tscn") as PackedScene).instantiate()
@@ -57,6 +59,12 @@ func _physics_process(delta: float) -> void:
 		var alive := run.enemies.filter(func(e): return not e.is_wrecked).size()
 		print("t=%5.1f pos=(%4d,%4d) v=%5.1f hp=%3d enemies=%d traffic=%d | %s | %s" % [run.t, int(p.x), int(p.z), run.player.kmh(),
 			int(run.player.health_fraction() * 100), alive, run.traffic.cars.size() if run.traffic else 0, run.objective, run.objective_sub])
+		if run.crew:
+			for m in run.crew.members:
+				var c: BBVehicle = m.car
+				if is_instance_valid(c):
+					print("     crew %s %s (%4d,%4d) v=%5.1f hp=%3d d=%d target=%s" % [m.id, m.state, int(c.global_position.x), int(c.global_position.z), c.kmh(),
+						int(c.health_fraction() * 100), int(c.global_position.distance_to(p)), run.ai[c].target.name if run.ai.has(c) and run.ai[c].target else "-"])
 		if run.def.type == "pancadaria":
 			for e in run.enemies:
 				if not e.is_wrecked:
@@ -73,6 +81,9 @@ func _physics_process(delta: float) -> void:
 func _on_ended(result: Dictionary) -> void:
 	var line := "%s %s  t=%.0f s  kills=%d  takedowns=%d  hp=%d%%  %s" % ["WIN " if result.success else "LOSS", jobs[job_i], result.time, result.kills,
 		result.get("takedowns", 0), int(run.player.health_fraction() * 100), result.reason]
+	if run.crew:
+		line += "  crew=%s %s hits=%s" % [run.crew.members.map(func(m): return "%s:%s" % [m.id, m.state]), run.crew.stats,
+			run.crew.members.map(func(m): return m.ai.weapons.shots_hit if is_instance_valid(m.ai) and m.ai.weapons else -1)]
 	print(line)
 	report.append(line)
 	run.queue_free()

@@ -257,6 +257,31 @@ crew in the car, then lose the heat and reach the swap marker clean. Hard hits h
 First job: lapa_piloto "Motor Ligado" (Trampo avulso until chapter 2 is built). Crew leader
 Estela is a placeholder cast entry.
 
+## Crew wingmen (2026-12-08)
+
+The oficina crew drives with Juca in chosen jobs (Mission Builder Manual > "Crew wingmen (Equipe)").
+First job: **Cerco no Cais** (`porto_cais`), Lia in the oficina's caçamba with the bed gun.
+
+- `mission/crew_wing.gd` (preloaded by RunController, no class_name) runs every crew car: Formação
+  (follows Juca), Ataque (flanks whoever is on Juca), Em apuros (a hostile is on her: comm box goes
+  red, wreck it and she thanks you, +nitro), Abatido (at 15% chassis the car stalls; 12 s with no
+  hostile near and she gets going at 35%; a hostile parked beside her for 8 s while Juca is away
+  grabs her), Fora (wrecked straight to 0%: bailed out).
+- HUD: a crew card under the minimap (face, state, chassis; when down, green = getting going vs
+  red = being grabbed), a marker over her car (edge arrow when off screen and in trouble), and a
+  comm box with her portrait for every line.
+- A job opts in with `MissionDef.crew`: `[{id, marker | offset+lane | side+behind, on_down, script}]`.
+  `on_down`: `auto` (Story Bible rule: captured before the ch3 jailbreak flag `grande_fuga_feita`,
+  killed in story jobs after it), `capture`, `die`, `fail`. Script beats `{on, do, marker, bark,
+  seconds, delay}`: on = a radio event (start, go, half, hurry, crane, win...), `t>=N` or `kills>=N`;
+  do = say, lead, hold, split, rejoin, bait, leave.
+- Crew dials (car, colour, guns, tactic, aggression, nerve, damage) are in `data/crew/crew.json`.
+- Barks are radio beats in `data/story/equipe/` (`on: job_event * crew_<id>_<bark>`), one random
+  variation per call; placeholder text, Daniel rewrites. Flags: `preso_<id>`, `morto_<id>`,
+  `salvou_<id>`. Captured or dead crew never spawn. Chico rides only with flag `chico_livre`.
+- Tests: `godot --headless --fixed-fps 120 res://tools/zone_test.tscn -- --only=porto_cais` prints
+  crew state and stats. Shots: `xvfb-run ... res://tools/crew_shots.tscn -- --out=DIR`.
+
 ## Layout
 
 ```
