@@ -56,13 +56,21 @@ static func tick(run: RunController) -> void:
 	if run.zone_job.kind == "rabo":
 		a.target = run.zone_job._lead
 	elif run.zone_job.kind == "pancadaria":
+		# Take on the car leaning on you first (it comes to you), else the nearest one, and
+		# meet it head-on through the aisles rather than chase a lap from behind.
 		var best: BBVehicle = null
 		var bd := INF
 		for e in run.enemies:
-			if not e.is_wrecked and run.ai[e].mode == "cruise" and e.kmh() > 30.0 and e.global_position.distance_to(run.player.global_position) < bd:
-				bd = e.global_position.distance_to(run.player.global_position)
+			if e.is_wrecked:
+				continue
+			var d := e.global_position.distance_to(run.player.global_position)
+			if e.has_meta("lean_t") and float(e.get_meta("lean_t")) > 0.0:
+				d -= 1000.0
+			if d < bd:
+				bd = d
 				best = e
 		a.target = best
+		a.top_kmh = 140.0
 	elif run.zone_job.kind != "sobrevivencia" and run.zone_job.goal_point != Vector3.INF:
 		a.nav_dest = run.zone_job.goal_point
 	if run.zone_job.kind == "teste":
