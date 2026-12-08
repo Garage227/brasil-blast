@@ -104,6 +104,7 @@ func _process(delta: float) -> void:
 				p.volume_db = move_toward(p.volume_db, -80.0, delta * 60.0)
 		for l in _rec_on + _rec_off:
 			l[0].volume_db = move_toward(l[0].volume_db, -80.0, delta * 60.0)
+		_gate()
 		return
 	# Signal-11 hunt (2026-12-08): the cloud crashes were on the audio mixing thread. A NaN
 	# pitch (a car whose physics went non-finite in a pile-up) passes clampf and the setter's
@@ -149,6 +150,34 @@ func _process(delta: float) -> void:
 	if _wind:
 		var spd := clampf(absf(vehicle.speed) / 50.0, 0.0, 1.0)
 		_wind.volume_db = linear_to_db(maxf(spd * spd, 0.0001)) - 10.0
+	_gate()
+
+
+## Signal-11 hunt (2026-12-08): the crash is in the engine's audio mixer, copying a playback's
+## bus details while the main thread swaps them (every playing 3D player re-sends its bus volumes
+## each physics tick, 120 Hz). Most of a car's loops sit at -80 dB (the rec layers away from the
+## current rpm, squeal and gravel at rest, the synth pair under the rec layers), so stop the
+## silent ones and restart them when they come back up: far fewer live playbacks, same sound.
+const GATE_DB := -50.0
+
+func _gate() -> void:
+	# Out of earshot (past the players' 300 m max distance, with margin): all of them off.
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var far := cam != null and global_position.distance_to(cam.global_position) > 280.0
+	for p in [_on, _off, _tyre, _gravel, _wind]:
+		_gate_one(p, far)
+	for l in _rec_on + _rec_off:
+		_gate_one(l[0], far)
+
+
+func _gate_one(p: AudioStreamPlayer3D, far: bool) -> void:
+	if p == null:
+		return
+	if far or p.volume_db < GATE_DB:
+		if p.playing:
+			p.stop()
+	elif not p.playing and p.is_inside_tree():
+		p.play(randf() * 0.5)
 
 
 func _shift_and_pops(rpm: float, thr: float, delta: float) -> void:
