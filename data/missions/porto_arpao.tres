@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mb"]
+
+[resource]
+script = ExtResource("1_mb")
+id = "porto_arpao"
+title = "O Guincho Baleeiro"
+type = "chefe"
+tier = 3
+requires = PackedStringArray()
+district = "porto"
+time_of_day = "dusk"
+pay = 5500
+reputation = 12
+phone_text = "Ademar: \"Os pescadores de Niterói que viraram contrabandistas atravessaram com o Mestre Arpão. Guincho de reboque com arpão. Tá no cais.\""
+brief = "O Mestre Arpão atravessou a baía com o Guincho Baleeiro: um guincho com arpão e cabo. Se ele te fisgar, acelera pra longe até arrebentar o cabo, ou acerta o tambor do guincho, atrás. Depois de cada fisgada ele precisa recolher o cabo: é a tua hora."
+time_limit = 240.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Fica longe do guincho. Longe mesmo.",
+"who": "Ademar"
+}, {
+"event": "boss_harpoon",
+"text": "Te fisgou! Acelera, arrebenta esse cabo!",
+"who": "Ademar"
+}, {
+"event": "boss_free",
+"text": "Soltou! Agora a traseira dele!",
+"who": "Ademar"
+}, {
+"event": "boss_weak",
+"text": "O tambor! Ele não recolhe mais nada!",
+"who": "Ademar"
+}, {
+"event": "boss_phase2",
+"text": "Chegaram as caçambas dos pescadores!",
+"who": "Ademar"
+}, {
+"event": "boss_phase3",
+"text": "Mais carro! O cais tá cheio!",
+"who": "Ademar"
+}, {
+"event": "win",
+"text": "O Arpão afundou com o guincho. Peixe nenhum chora.",
+"who": "Ademar"
+}, {
+"event": "lose",
+"text": "Te arrastou pro mar. Volta pra oficina.",
+"who": "Ademar"
+}])
+weather = "rain"
+layout = "porto_saude"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "s_cais"
+}, {
+"boss": "mestre_arpao",
+"kind": "chefe",
+"spawn": "q3"
+}])
+dev_archetype = "Chefao: arpao (Mestre Arpao)"
+dev_area_km2 = 0.12
+dev_difficulty = 11
+dev_gap_m = 0.0
+dev_map_type = "Grade"
+dev_minutes_max = 5.0
+dev_minutes_min = 3.0
+dev_slot = "boss"
+dev_story_weight = 1

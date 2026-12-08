@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="BossDef" format=3]
+
+[ext_resource type="Script" path="res://mission/boss_def.gd" id="1_bos01"]
+
+[resource]
+script = ExtResource("1_bos01")
+id = "seu_turibio"
+name = "Seu Turíbio"
+epithet = "o Banqueiro"
+tier = "chefao"
+kind = "sedan"
+model = "sedan"
+colour = Color(0.1, 0.08, 0.05, 1)
+armour = 220.0
+chassis = 800.0
+top_kmh = 150.0
+weak_facing = "rear"
+weak_mult = 2.0
+weak_name = "o porta-malas cheio de dinheiro"
+gimmick = "numbers"
+every_s = 12.0
+opts = {
+"max_helpers": 3,
+"spill": 120
+}
+phases = Array[Dictionary]([{
+"at": 1.0
+}, {
+"at": 0.5
+}, {
+"at": 0.2,
+"flee": true
+}])
+crew_colour = Color(0.55, 0.45, 0.15, 1)

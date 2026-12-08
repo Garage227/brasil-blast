@@ -101,7 +101,8 @@ const DEBT_CLEARED := [
 const LANDMARK_IDS := ["porto_maua", "lapa_arcos", "porto_pedra_sal", "santa_corcovado", "aterro_bondinho", "porto_maracana",
 	"ponte_comboio", "copa_reveillon"]
 ## Side jobs: outside the story, playable from Trampo avulso.
-const EXTRA_IDS := ["lapa_brasa", "lapa_piloto", "aterro_fuga", "lapa_cerco", "lapa_blindados", "aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria", "madureira_lista", "madureira_engavetamento"]
+const EXTRA_IDS := ["lapa_brasa", "lapa_piloto", "aterro_fuga", "lapa_cerco", "lapa_blindados", "aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria", "madureira_lista", "madureira_engavetamento",
+	"lapa_turibio", "madureira_caveira", "madureira_trovoada", "porto_arpao", "copa_iara", "copa_concreto"]
 ## Bicos: repeatable side jobs on the hub phone from their tier on (pay, takedown cash; no story).
 const SIDE_IDS := ["aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria", "lapa_piloto", "madureira_lista", "madureira_engavetamento"]
 ## The scene that opens a new career (before the first phone call).

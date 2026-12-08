@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="BossDef" format=3]
+
+[ext_resource type="Script" path="res://mission/boss_def.gd" id="1_bos01"]
+
+[resource]
+script = ExtResource("1_bos01")
+id = "clovis_caveira"
+name = "Clóvis Caveira"
+epithet = "o Carro Alegórico de Guerra"
+tier = "chefao"
+kind = "blindado"
+model = "bus"
+colour = Color(0.72, 0.18, 0.45, 1)
+armour = 260.0
+chassis = 1100.0
+top_kmh = 110.0
+weak_facing = "rear"
+weak_mult = 2.0
+weak_name = "o reboque do gerador"
+gimmick = "volley"
+every_s = 9.0
+opts = {
+"rockets": 6,
+"rocket_mult": 0.55
+}
+phases = Array[Dictionary]([{
+"at": 1.0
+}, {
+"at": 0.6,
+"crew": 3,
+"crew_kind": "sedan"
+}, {
+"at": 0.3,
+"crew": 2,
+"crew_kind": "pickup"
+}])
+crew_colour = Color(0.9, 0.86, 0.8, 1)

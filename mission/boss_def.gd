@@ -21,8 +21,18 @@ const DIR := "res://data/bosses/"
 @export_enum("front", "rear", "left", "right", "top") var weak_facing := "rear"
 @export var weak_mult := 2.0
 @export var weak_name := ""                 ## "o estepe e o tanque": named once on the radio
-## The gimmick, implemented in BossRunner: stalk = lights off, hides, strikes from side streets.
-@export_enum("stalk") var gimmick := "stalk"
+## The gimmick, implemented in BossRunner:
+##   stalk       lights off, hides, strikes from side streets (Brasa)
+##   volley      drums warn, then a rocket volley and confetti smoke (Clóvis Caveira's float)
+##   numbers     calls henchmen in by bicho number, each with its own trick (Seu Turíbio)
+##   searchlight the beam blinds you when she faces you; smoke on the avenue (Dona Iara)
+##   harpoon     a cable hooks your car and drags you to him (Mestre Arpão)
+##   slabs       drops loads that close streets and pours wet cement (Doutor Concreto)
+##   twins       two cars: one cuts you off ahead, the other rams (Irmãos Trovoada)
+@export_enum("stalk", "volley", "numbers", "searchlight", "harpoon", "slabs", "twins") var gimmick := "stalk"
+@export var every_s := 10.0                 ## non-stalk gimmicks: seconds between specials
+## twins: the second car {name, colour}; numbers: the henchmen list [{num, animal, trick, kind}].
+@export var opts: Dictionary = {}
 @export var see_m := 110.0                  ## stalk: within this you see him on the radar
 @export var strike_m := 70.0                ## stalk: he strikes when you come this close
 @export var strike_s := 6.0                 ## ... for this long, then slips away again

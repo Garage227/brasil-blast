@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mb"]
+
+[resource]
+script = ExtResource("1_mb")
+id = "copa_concreto"
+title = "A Betoneira"
+type = "chefe"
+tier = 4
+requires = PackedStringArray()
+district = "copacabana"
+time_of_day = "noon"
+pay = 6000
+reputation = 12
+phone_text = "Seu Dito: \"O Doutor Concreto é empreiteiro do Major. Tá fechando as ruas de Copacabana com carga e concreto pra prender a gente.\""
+brief = "O Doutor Concreto fecha Copacabana com a Betoneira: o guindaste derruba carga na rua à tua frente (a rua fica fechada) e o caminhão derrama concreto molhado atrás. Não deixa ele te encurralar. O ponto fraco é o balão girando, atrás."
+time_limit = 240.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Cuidado onde entra. Ele fecha a rua atrás de ti.",
+"who": "Seu Dito"
+}, {
+"event": "boss_slab",
+"text": "Carga na rua! Outro caminho!",
+"who": "Seu Dito"
+}, {
+"event": "boss_weak",
+"text": "O balão! Ele tá vazando!",
+"who": "Seu Dito"
+}, {
+"event": "boss_phase2",
+"text": "Chamou os furgões da obra!",
+"who": "Seu Dito"
+}, {
+"event": "boss_phase3",
+"text": "Mais caçamba! Ele não vai parar.",
+"who": "Seu Dito"
+}, {
+"event": "win",
+"text": "Concreto não seca em quem tá morto. A obra parou.",
+"who": "Seu Dito"
+}, {
+"event": "lose",
+"text": "Te enterrou. Volta.",
+"who": "Seu Dito"
+}])
+weather = "clear"
+layout = "copa_grade"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "start"
+}, {
+"boss": "doutor_concreto",
+"kind": "chefe",
+"spawn": "h3"
+}])
+dev_archetype = "Chefao: arena que fecha (Doutor Concreto)"
+dev_area_km2 = 0.12
+dev_difficulty = 11
+dev_gap_m = 0.0
+dev_map_type = "Grade"
+dev_minutes_max = 5.0
+dev_minutes_min = 3.0
+dev_slot = "boss"
+dev_story_weight = 1

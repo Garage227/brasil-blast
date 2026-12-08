@@ -626,12 +626,13 @@ func _tick_chefe(pp: Vector3, delta: float) -> void:
 	if _boss == null:
 		return
 	_boss.tick(delta, pp)
-	if _boss.boss == null or not is_instance_valid(_boss.boss) or _boss.boss.is_wrecked:
+	if _boss.is_down():
+		_boss._end_gimmick()
 		_boss.reward()
-		_win("%s caiu." % _boss.bdef.name)
+		_win(("%s caíram." if _boss.bdef.gimmick == "twins" else "%s caiu.") % _boss.bdef.name)
 		return
 	if def.time_limit > 0.0 and clock <= 0.0:
-		run._end(false, "Tempo! O %s sumiu na noite." % _boss.bdef.name)
+		run._end(false, "Tempo! %s sumiu." % _boss.bdef.name)
 
 
 var _seen_dead := {}

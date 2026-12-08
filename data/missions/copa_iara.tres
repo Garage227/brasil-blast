@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mb"]
+
+[resource]
+script = ExtResource("1_mb")
+id = "copa_iara"
+title = "A Sereia da Atlântica"
+type = "chefe"
+tier = 4
+requires = PackedStringArray()
+district = "copacabana"
+time_of_day = "night"
+pay = 5500
+reputation = 12
+phone_text = "Estela: \"A Dona Iara voltou pra Copacabana com as meninas dela. Conversível branco e um holofote que cega. Tá caçando a gente.\""
+brief = "A Dona Iara caça em Copacabana à noite no Sereia, um conversível branco com holofote. Quando ela te encara, a tela some no branco: não olhe de frente, venha de lado. O ponto fraco é o próprio holofote, na frente do carro. Ela solta fumaça na avenida e foge quando apanha."
+time_limit = 240.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Não olha pro farol dela. Sério.",
+"who": "Estela"
+}, {
+"event": "boss_glare",
+"text": "Ela te cegou! Sai da frente do holofote!",
+"who": "Estela"
+}, {
+"event": "boss_weak",
+"text": "Acertou o holofote! De novo!",
+"who": "Estela"
+}, {
+"event": "boss_phase2",
+"text": "As meninas dela chegaram. Conversível branco pra todo lado.",
+"who": "Estela"
+}, {
+"event": "boss_phase3",
+"text": "Ela vai fugir pelo Leme!",
+"who": "Estela"
+}, {
+"event": "boss_escape",
+"text": "Fugiu. Sereia sempre volta pro mar.",
+"who": "Estela"
+}, {
+"event": "win",
+"text": "A Sereia afundou. Pode olhar pro farol agora.",
+"who": "Estela"
+}, {
+"event": "lose",
+"text": "Volta. A gente não enxerga nada.",
+"who": "Estela"
+}])
+weather = "clear"
+layout = "copa_grade"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "start"
+}, {
+"boss": "dona_iara",
+"kind": "chefe",
+"spawn": "h2"
+}])
+dev_archetype = "Sub-chefe: holofote (Dona Iara)"
+dev_area_km2 = 0.12
+dev_difficulty = 10
+dev_gap_m = 0.0
+dev_map_type = "Grade"
+dev_minutes_max = 5.0
+dev_minutes_min = 3.0
+dev_slot = "sub_boss"
+dev_story_weight = 1
