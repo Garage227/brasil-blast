@@ -97,6 +97,9 @@ const SHOVE_WOBBLE_DV := 1.2   ## side-shove strength (m/s) that makes an AI dri
 const TAKEDOWN_DV := 1.5         ## how hard (m/s) the shoved car must meet the wall or traffic
 const GRIND_S := 0.10             ## seconds scraping a wall at TAKEDOWN_KMH inside the window that also count
 const TAKEDOWN_KMH := 34.0       ## and the victim must hit the wall / traffic at least this fast
+## The run can lower that for slow arenas: a container-yard brawl (pancadaria in a zone) runs
+## at 40-60 km/h through tight aisles, where 34 km/h impacts were rare (polish 2026-12-08).
+static var takedown_kmh := TAKEDOWN_KMH
 ## Ram pass (2026-12-06): car-on-car crash damage is worked out from the closing speed the two
 ## cars had just before they met, shared by mass, and scaled by the facing that took it. Hitting
 ## with your nose is the strong way to ram (bumper, rails, engine block), a flank is the weak spot.
@@ -1475,7 +1478,7 @@ func _track_takedown(other: Object, dv: float) -> void:
 	if other is RigidBody3D and not other is BBVehicle:
 		return        # cones, barrels, loose body panels: knocked aside, never a wall
 	# Shoved into the wall and ground along it at speed: as good as hitting it (Burnout's grind).
-	if not other is BBVehicle and v_kmh >= TAKEDOWN_KMH and not _taken_down and _shunt_live():
+	if not other is BBVehicle and v_kmh >= takedown_kmh and not _taken_down and _shunt_live():
 		var f := Engine.get_physics_frames()
 		if f != _grind_frame:
 			_grind = (_grind if f - _grind_frame <= 4 else 0.0) + 1.0 / float(Engine.physics_ticks_per_second)
@@ -1484,7 +1487,7 @@ func _track_takedown(other: Object, dv: float) -> void:
 			_td_kmh = v_kmh
 			_takedown("parede")
 			return
-	if dv > TAKEDOWN_DV and v_kmh >= TAKEDOWN_KMH and not _taken_down and _shunt_live() and now - shunt_ms > 120:
+	if dv > TAKEDOWN_DV and v_kmh >= takedown_kmh and not _taken_down and _shunt_live() and now - shunt_ms > 120:
 		_td_kmh = v_kmh
 		_takedown("trafego" if other is BBVehicle else "parede")
 

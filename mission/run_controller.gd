@@ -126,6 +126,10 @@ func _ready() -> void:
 	else:
 		def = MissionDef.load_id(jid)
 	Game.current_job = jid
+	BBVehicle.takedown_kmh = 28.0 if def.type == "pancadaria" and def.layout != "" else BBVehicle.TAKEDOWN_KMH
+	# The test driver plays a brawl the only way it can be won: no guns, so it hunts takedowns.
+	if autoplay and def.type == "pancadaria":
+		autoplay_ram = true
 	weather_kind = Weather.for_job(def)
 	for a in args:
 		if a.begins_with("--weather="):
@@ -1687,7 +1691,7 @@ func _autoplay_gunner() -> void:
 		if autoplay_ram:
 			# A player hunting takedowns: shove the nearest attacker that is close and roughly alongside.
 			var rb: BBVehicle = null
-			var rd := 45.0
+			var rd := 45.0 if zone == null else 160.0      # a yard brawl: go and find one
 			for e in enemies:
 				if e.is_wrecked or e.team == 3 or roles.get(e, "") == "target":
 					continue
@@ -1696,7 +1700,13 @@ func _autoplay_gunner() -> void:
 					rd = d
 					rb = e
 			_ram_victim = rb if rb and rd < 15.0 else null
-			if rb:
+			if rb and zone != null:
+				# In a zone the gang laps the aisles: run one down and T-bone it into the stacks.
+				a.mode = "pursue"
+				a.ram = true
+				a.top_kmh = 130.0
+				a.target = rb
+			elif rb:
 				# Like a player going for it: pull alongside, then swipe across into its flank.
 				a.mode = "escort"
 				a.tactic = "flank"

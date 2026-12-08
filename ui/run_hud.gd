@@ -50,6 +50,7 @@ func _in_grace() -> bool:
 
 
 func _ready() -> void:
+	add_to_group("run_hud")          # F2 bug-report toast (GameInput)
 	_born_ms = Time.get_ticks_msec()
 	_born_frame = Engine.get_process_frames()
 	layer = 5

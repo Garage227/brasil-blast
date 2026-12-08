@@ -37,6 +37,7 @@ there (Hub → Opções → Pista de testes). Vehicle handling follows *Vehicle 
 | Radio: next station or tape / next song on tape | N / K | tap Back |
 | Teleport to zone 1–9 | 1 … 9 | |
 | Telemetry overlay | F3 | |
+| Bug report: screenshot + log + game state to user://relatorios/ | F2 | |
 | Tuning panel (live edit, save a copy), dev builds / Playtest career only | F4 | |
 | Car state fresh → beaten (60%) → wrecked (30%), dev only | F6 | |
 | Wet track (grip × 0.70), dev only | F7 | |
