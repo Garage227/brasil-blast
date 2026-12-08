@@ -22,6 +22,9 @@ static func _mesh(spec: Dictionary, pose: String) -> ArrayMesh:
 static func driver_spec(v: BBVehicle) -> Dictionary:
 	match v.team:
 		0:
+			var crew_id := str(v.get_meta("driver_id", ""))     # a crew wingman (mission/crew_wing.gd)
+			if crew_id != "" and PeopleCast.IDS.has(crew_id):
+				return PeopleCast.by_id(crew_id)
 			return PeopleCast.by_id("chico" if Game.current_job == MissionDef.PROLOGUE else "juca")
 		1:
 			return PeopleCast.by_name("Homem do Major (driver)")
