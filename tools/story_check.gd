@@ -10,10 +10,12 @@ const EVENTS := ["wait", "wait_half", "alarm_early", "escape", "crew_hit", "stag
 	"go", "heli_hover", "heli_rockets", "heli_phase2", "heli_phase3", "heli_down",
 	"boss_hidden", "boss_strike", "boss_weak", "boss_phase2", "boss_phase3", "boss_escape",
 	"pickup", "loaded", "alarm", "crane", "reveal"]   # zone jobs (mission/zone_job.gd)
-const SHOT_KEYS := ["district", "tod", "weather", "at", "cam", "move", "cars", "burn", "people", "landmark", "fov", "time", "img", "left", "right", "wear"]
+const SHOT_KEYS := ["district", "tod", "weather", "at", "cam", "move", "cars", "burn", "people", "landmark", "fov", "time", "img", "left", "right", "wear",
+	"chase", "speed", "gap", "on", "driver", "park", "bars", "mus", "shake", "pass", "seat_y", "seat_z"]
 const TODS := ["noon", "dusk", "night", "dawn", "sunrise", "day"]
 const WEATHERS := ["clear", "overcast", "rain", "storm"]
-const CAMS := ["wide", "low", "side", "front", "sky", "skyline", "cockpit", "close"]
+const CAMS := ["wide", "low", "side", "front", "sky", "skyline", "cockpit", "close",
+	"heli", "bumper", "track", "chase", "hood", "passby", "across", "ground"]   # the last row: chase= rigs (ui/cine_rig.gd)
 const MOVES := ["none", "push", "pull", "pan", "orbit", "rise"]
 const ENEMY_KINDS := ["sedan", "pickup", "van", "blindado", "patrol", "wagon", "rival", "coupe", "besouro", "police"]
 const LINE_MAX := 220
@@ -66,7 +68,7 @@ func check() -> Dictionary:
 			"job_event":
 				if p.size() < 3 or (p[1] != "*" and not jobs.has(p[1])):
 					errors.append("%s: trampo desconhecido em 'on: %s'" % [at, b.on])
-				elif not p[2] in EVENTS:
+				elif not p[2] in EVENTS and not p[2].begins_with("crew_"):
 					warnings.append("%s: evento '%s' não é disparado pelo jogo (eventos: %s)" % [at, p[2], ", ".join(EVENTS)])
 			"tier", "chapter":
 				if p.size() < 2 or not int(p[1]) in [1, 2, 3, 4]:
@@ -119,6 +121,8 @@ func check() -> Dictionary:
 					if Sfx.stream(st.name) == null:
 						errors.append("%s: som '%s' não existe em audio/" % [sat, st.name])
 	for f in flags_read:
+		if f.begins_with("preso_") or f.begins_with("morto_") or f.begins_with("salvou_"):
+			continue                 # crew flags are set by the game (mission/crew_wing.gd)
 		if not flags_set.has(f):
 			warnings.append("flag '%s' é lida (if:) mas nenhum beat a liga ([set: %s] ou escolha)" % [f, f])
 	for f in flags_set:
