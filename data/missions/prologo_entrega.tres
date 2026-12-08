@@ -56,7 +56,7 @@ outro_scene = Array[Dictionary]([{
 "text": "Tô com um trampo desses agora. Paga bem, e o que sobrar no asfalto é teu pra levar pro Seu Dito.",
 "who": "Ademar"
 }])
-time_limit = 90.0
+time_limit = 70.0
 weather = "clear"
 layout = "porto_saude"
 objectives = Array[Dictionary]([{
@@ -64,9 +64,9 @@ objectives = Array[Dictionary]([{
 "marker": "s_entrega"
 }, {
 "kind": "pickup",
-"kg_each": 60.0,
+"kg_each": 120.0,
 "markers": ["w1", "w2", "w3"],
-"seconds_each": 40.0
+"seconds_each": 30.0
 }, {
 "kind": "deliver",
 "marker": "ademar"

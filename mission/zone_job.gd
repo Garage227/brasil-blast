@@ -31,6 +31,8 @@ var _keep := PackedInt32Array()        ## nodes the job's cars keep to (a yard),
 var kind := ""                          ## the rules running now (def.type, until a chained stage takes over)
 var _wps: Array[Vector3] = []           ## escort: the ally's waypoints, laps unrolled
 var _wp := 0
+var _men_sent := 0
+var _men_t := 4.0
 var _reveal_t := -1.0                   ## rabo -> cerco: the reveal beat's countdown
 var _rng := RandomNumberGenerator.new()
 const PICK_R := 7.0
@@ -226,8 +228,11 @@ func tick(delta: float) -> void:
 			run.heat = maxi(run.heat, int(_obj.get("cordon", {}).get("heat", 1)))
 			kind = "cerco"
 			_setup_kind()
-			for k in int(_obj.get("cordon", {}).get("men", 0)):
+			var cord: Dictionary = _obj.get("cordon", {})
+			# one_at_a_time: the Major's men come in one by one (ch1), the next when the last is down.
+			for k in (mini(1, int(cord.get("men", 0))) if cord.get("one_at_a_time", false) else int(cord.get("men", 0))):
 				_major_man(k)
+				_men_sent += 1
 		return
 	match kind:
 		"chefe":
@@ -388,7 +393,15 @@ func _tick_cerco(pp: Vector3, delta: float) -> void:
 		_spawn_t = 9.0
 		_police()
 	for p in police:
-		run.ai[p].can_shoot = run.heat >= 2
+		run.ai[p].can_shoot = run.heat >= 2 and def.tier >= 2     # tier 1: they ram, they don't shoot
+	var cord: Dictionary = _obj.get("cordon", {})
+	if cord.get("one_at_a_time", false) and _men_sent < int(cord.get("men", 0)):
+		var men_alive: int = run.enemies.filter(func(e): return is_instance_valid(e) and not e.is_wrecked and e.has_meta("major_man")).size()
+		_men_t = _men_t - delta if men_alive == 0 else 4.0
+		if _men_t <= 0.0:
+			_major_man(_men_sent)
+			_men_sent += 1
+			_men_t = 4.0
 	var ex := _nearest(pp, _exits_open)
 	goal_point = zone.zdef.marker(ex)
 	run.objective = "Saia do cerco por uma rua aberta"
@@ -639,6 +652,7 @@ func _major_man(k: int) -> void:
 	var m := String(spots[k % spots.size()])
 	var xf := zone.marker_frame(m)
 	var e: BBVehicle = run._spawn_enemy("sedan", 0.0, 1.75, "escort", "", Color(0.16, 0.17, 0.19), xf)
+	e.set_meta("major_man", true)
 	e.set_lights(true)
 
 
@@ -678,26 +692,62 @@ func _tick_chefe(pp: Vector3, delta: float) -> void:
 
 
 var _seen_dead := {}
+var _wave := -1
+var _wave_left := 0
+var _wave_clock := 0.0
 
 func _tick_survive(pp: Vector3, delta: float) -> void:
 	var o: Dictionary = _obj.get("survive", {})
+	var cut := float(o.get("cut", 0.0))
 	for e in run.enemies:
 		if e.is_wrecked and not _seen_dead.has(e):
 			_seen_dead[e] = true
 			clock += float(o.get("bonus", 5.0))
+			if cut > 0.0:
+				# Fight back and it ends sooner (ch1 fun review): each wreck takes seconds off.
+				clock = maxf(clock - cut, 0.0)
+				if run.hud:
+					run.hud.toast("-%d s" % int(cut))
 	var alive: Array = run.enemies.filter(func(e): return not e.is_wrecked)
+	# Waves {waves: [3, 4, 5]}: each wave sends that many cars; the next comes when this one is
+	# down, or when its share of the clock runs out.
+	var waves: Array = o.get("waves", [])
+	var cap := int(o.get("max_alive", 4))
+	var can_spawn := true
+	if not waves.is_empty():
+		if _wave < 0:
+			_wave = 0
+			_wave_left = int(waves[0])
+			_wave_clock = clock
+		var share := _wave_clock / float(waves.size() - _wave)
+		var due := _wave + 1 < waves.size() and ((_wave_left <= 0 and alive.is_empty()) or clock <= _wave_clock - share)
+		if due:
+			_wave += 1
+			_wave_left = int(waves[_wave])
+			_wave_clock = clock
+			run.radio("wave_%d" % (_wave + 1))
+			if run.hud:
+				run.hud.toast("Lá vem mais! Onda %d de %d" % [_wave + 1, waves.size()])
+		can_spawn = _wave_left > 0
 	_spawn_t -= delta
-	if alive.size() < int(o.get("max_alive", 4)) and _spawn_t <= 0.0:
+	if can_spawn and alive.size() < cap and _spawn_t <= 0.0:
 		_spawn_t = 2.5
 		var spots: Array = o.get("spawn_markers", [])
-		var far := spots.filter(func(m): return pp.distance_to(zone.zdef.marker(m)) > 60.0)
+		var far := spots.filter(func(m): return pp.distance_to(zone.zdef.marker(m)) > 60.0 and _spot_clear(zone.zdef.marker(m)))
 		if not far.is_empty():
 			var m := String(far[_rng.randi() % far.size()])
 			var xf := zone.marker_frame(m)
 			var kind: String = ["sedan", "pickup", "sedan"][_rng.randi() % 3]
 			run._spawn_enemy(kind, 0.0, 1.75, "escort", "", null, xf)
+			_wave_left -= 1
 	run.objective = "Aguente firme"
-	run.objective_sub = ("%s  ·  cada carro destruído dá +%d s" % [_clock_text(), int(o.get("bonus", 5.0))]) if float(o.get("bonus", 5.0)) > 0.0 else _clock_text()
+	var wave_txt := ("onda %d/%d  ·  " % [_wave + 1, waves.size()]) if not waves.is_empty() else ""
+	if cut > 0.0:
+		run.objective_sub = "%s%s  ·  cada carro destruído: -%d s" % [wave_txt, _clock_text(), int(cut)]
+	elif float(o.get("bonus", 5.0)) > 0.0:
+		run.objective_sub = "%s  ·  cada carro destruído dá +%d s" % [_clock_text(), int(o.get("bonus", 5.0))]
+	else:
+		run.objective_sub = _clock_text()
 	goal_point = Vector3.INF
 	if clock <= 0.0:
 		_win("Aguentou. A turma desistiu.")

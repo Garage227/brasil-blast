@@ -6,7 +6,7 @@
 script = ExtResource("1_vrnba")
 id = "porto_maua"
 title = "O navio da Praça Mauá"
-requires = PackedStringArray("prologo_entrega")
+requires = PackedStringArray("aterro_intercept")
 district = "porto"
 time_of_day = "noon"
 phone_text = "Ademar: \"Um cargueiro no Cais descarregou uísque que não passou na alfândega. Duas peruas tão carregando debaixo dos guindastes. Entra pelo portão e não deixa nenhuma sair do pátio.\""
