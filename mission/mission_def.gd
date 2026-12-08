@@ -102,9 +102,9 @@ const LANDMARK_IDS := ["porto_maua", "lapa_arcos", "porto_pedra_sal", "santa_cor
 	"ponte_comboio", "copa_reveillon", "lapa_turibio", "lapa_trovoada", "madureira_caveira", "copa_iara"]
 ## Side jobs: outside the story, playable from Trampo avulso.
 const EXTRA_IDS := ["lapa_brasa", "lapa_piloto", "aterro_fuga", "lapa_cerco", "aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria", "madureira_lista", "madureira_engavetamento",
-	"porto_arpao", "copa_piloto", "copa_lista"]
+	"porto_arpao", "lapa_lista", "copa_piloto", "copa_lista"]
 ## Bicos: repeatable side jobs on the hub phone from their tier on (pay, takedown cash; no story).
-const SIDE_IDS := ["aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria", "lapa_piloto", "madureira_lista", "madureira_engavetamento", "copa_piloto", "copa_lista"]
+const SIDE_IDS := ["aterro_pancadaria", "lapa_lista", "lapa_pancadaria", "porto_pancadaria", "lapa_piloto", "madureira_lista", "madureira_engavetamento", "copa_piloto", "copa_lista"]
 ## The scene that opens a new career (before the first phone call).
 const OPENING := [
 	{"who": "Narrador", "text": "A ponte para Niterói acabou de abrir, o Aterro fervilha à noite e o porto não dorme."},
