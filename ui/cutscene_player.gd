@@ -57,6 +57,25 @@ var _grain: ColorRect
 var _logo_box: Control
 var _logo_until := 0.0
 var _auto_t := 0.0
+var _pieces := PackedStringArray()   ## the rest of a long stage line, shown piece by piece
+var _pieces_who := ""
+var _pieces_tw: Tween
+
+
+## Cine mode: the pieces of a long line follow each other on the line's reading time.
+func _cine_pieces() -> void:
+	if _pieces_tw and _pieces_tw.is_valid():
+		_pieces_tw.kill()
+	_pieces_tw = create_tween()
+	var first := maxf(1.6, float(_sub_text.text.length() if _sub_text.text != "" else 40) / 15.0)
+	for p in _pieces:
+		_pieces_tw.tween_interval(first)
+		_pieces_tw.tween_callback(func():
+			if _sub_text and is_instance_valid(_sub_text):
+				_sub_text.text = p
+				_sub_text.visible_characters = -1)
+		first = maxf(1.6, float(p.length()) / 15.0)
+	_pieces = PackedStringArray()
 
 
 static func play(parent: Node, b: Dictionary, on_done: Callable = Callable()) -> CutscenePlayer:
@@ -417,6 +436,14 @@ func _advance() -> void:
 			if _cur and _cur.visible_characters != -1 and _cur.visible_characters < _cur.text.length():
 				_cur.visible_characters = -1
 				return
+			if not _cine and not _pieces.is_empty():
+				# The next piece of a long line.
+				_sub_text.text = _pieces_who + _pieces[0]
+				_pieces = _pieces.slice(1)
+				_sub_text.visible_characters = 0
+				_chars = 0.0
+				_auto_t = maxf(2.0, float(_sub_text.text.length()) / 15.0) + 0.5
+				return
 			_vo.stop()
 			Sfx.ui("ui_click", -16.0)
 			_run()
@@ -546,7 +573,7 @@ func _set_mode(m: String) -> void:
 	vb.add_child(_sub_text)
 	if _cine and m == "stage":
 		_sub_who.visible = false
-		_sub_text.add_theme_font_size_override("font_size", UIStyle.px(30))
+		_fit_bar_subs()
 		_sub_text.custom_minimum_size.x = 0
 		_sub_text.add_theme_color_override("font_color", Color(0.96, 0.93, 0.86))
 	if m == "heads":
@@ -572,8 +599,50 @@ func _set_mode(m: String) -> void:
 		_sub.anchor_top = 1.0 - hb * 0.5
 		_sub.anchor_bottom = _sub.anchor_top
 		_sub.grow_vertical = Control.GROW_DIRECTION_BOTH
-		_sub_text.add_theme_font_size_override("font_size", UIStyle.px(24))
+		_sub_who.visible = false            # the name goes in front of the line (one less row in the bar)
+		_fit_bar_subs()
 		_sub_text.add_theme_color_override("font_color", Color(0.96, 0.93, 0.86))
+
+
+## Subtitles in the 2.39 bar (Daniel 2026-12-08 playtest: two lines ran off the bottom at 3440x1440):
+## no box margins, a wide line, and a type size that fits two rows inside the bar's height.
+func _fit_bar_subs() -> void:
+	var sb := _sub.get_theme_stylebox("panel") as StyleBoxFlat
+	if sb:
+		sb.set_content_margin_all(0)
+	_sub.anchor_left = 0.06
+	_sub.anchor_right = 0.94
+	_sub_text.custom_minimum_size.x = 0
+	var bar_h := _cine_bar() * get_viewport_rect().size.y
+	var fs := clampi(int(bar_h * 0.34), 14, UIStyle.px(30))
+	_sub_text.add_theme_font_size_override("font_size", fs)
+	_sub_text.add_theme_constant_override("line_spacing", -int(fs * 0.12))
+
+
+## Long lines are cut into pieces at sentence or comma breaks, each shown on its own, so a
+## subtitle is never more than about two rows in the bar.
+const CHUNK := 86
+
+
+static func chunks(text: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	var rest := text.strip_edges()
+	while rest.length() > CHUNK:
+		var cut := -1
+		for sep in [". ", "? ", "! ", "... ", ": ", "; ", ", "]:
+			var i := rest.rfind(sep, CHUNK)
+			if i >= 24:
+				cut = i + sep.length()
+				break
+		if cut < 0:
+			cut = rest.rfind(" ", CHUNK)
+			if cut < 24:
+				break
+		out.append(rest.substr(0, cut).strip_edges())
+		rest = rest.substr(cut).strip_edges()
+	if rest != "":
+		out.append(rest)
+	return out
 
 
 var _rule_nodes: Array = []
@@ -693,7 +762,15 @@ func _show_line(st: Dictionary) -> void:
 	else:
 		_sub_who.text = "" if who == "Narrador" else name + ("  (%s)" % st.mood if st.mood != "" and Game.settings.get("story_moods", false) else "")
 		_sub_who.add_theme_color_override("font_color", col)
+		_pieces = PackedStringArray()
+		if _mode == "stage":
+			_pieces = chunks(text)
+			_pieces_who = "" if (who == "Narrador" or _cine) else name + ": "
+			text = _pieces_who + _pieces[0]
+			_pieces = _pieces.slice(1)
 		_sub_text.text = text
+		if _mode == "stage" and _cine and not _pieces.is_empty():
+			_cine_pieces()
 		_sub_text.add_theme_color_override("font_color", Color(0.80, 0.77, 0.70) if who == "Narrador" else UIStyle.TEXT)
 		_cur = _sub_text
 		if _mode == "heads":
