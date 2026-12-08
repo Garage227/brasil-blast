@@ -7,6 +7,8 @@ extends Node
 ## Defesa and demolição need destructible structures; they come with the chapters that use them.
 ## Sets `goal_point` (HUD map dot, test driver) and the run's objective lines.
 
+const _JOB_MODS := preload("res://mission/job_mods.gd")
+
 var run: Node                       ## RunController
 var zone: Zone
 var def: MissionDef
@@ -43,7 +45,16 @@ func setup() -> void:
 	if _obj.has("area"):
 		_keep = zone.nodes_in(_obj.area.get("rect", Rect2()))
 	kind = def.type
-	_setup_kind()
+	if _obj.has("chain"):
+		_stages = _obj.chain.get("stages", [])
+		_enter_stage(0)
+	else:
+		_setup_kind()
+	if not def.mods.is_empty():
+		mods = _JOB_MODS.new()
+		mods.name = "JobMods"
+		add_child(mods)
+		mods.setup(run, def.mods)
 
 
 func _setup_kind() -> void:
@@ -113,14 +124,88 @@ func _setup_kind() -> void:
 			_boss.setup(run, self, zone, BossDef.load_id(String(o.get("boss", ""))), String(o.get("spawn", "h1")))
 		"piloto":
 			_setup_piloto()
+		"teste":
+			_setup_teste()
 		"postos":
 			for m in _obj.get("checkpoints", {}).get("markers", zone.zdef.markers_with("c")):
 				_left.append(String(m))
 				_beacon(String(m), Color(0.35, 0.7, 1.0))
 
 
+# ---------------------------------------------------------------- chains
+
+## Generic chains (Mission Builder Manual, "Code needed" 1): objectives {kind: chain, stages: [
+## {type, objectives: [...], time, clear, beat: {radio, toast, cam: marker, seconds}}]}. A stage's
+## win hands over to the next one after its beat; only the last stage's win ends the job.
+var mods: Node = null              ## JobMods (mission/job_mods.gd)
+var _stages: Array = []
+var stage_i := -1
+var _beat_t := -1.0
+var _beat_msg := ""
+
+
+func _enter_stage(i: int) -> void:
+	stage_i = i
+	var st: Dictionary = _stages[i]
+	_obj = {"chain": _obj.get("chain", {})}
+	for o in st.get("objectives", []):
+		_obj[o.get("kind", "")] = o
+	if _obj.has("area"):
+		_keep = zone.nodes_in(_obj.area.get("rect", Rect2()))
+	else:
+		_keep = PackedInt32Array()
+	for b in _beacons.keys():
+		_unbeacon(b)
+	_left.clear()
+	_exits_open.clear()
+	_wps.clear()
+	_wp = 0
+	_stage = ""
+	_seen_dead.clear()
+	if st.has("time"):
+		clock = float(st.time)
+	kind = String(st.get("type", def.type))
+	if i > 0 and st.get("clear", false):
+		for e in run.enemies.duplicate():
+			if is_instance_valid(e) and not e.is_wrecked and e != run.ally and e.global_position.distance_to(run.player.global_position) > 60.0:
+				run._remove_enemy(e)
+	if st.has("heat"):
+		run.heat = int(st.heat)
+	_setup_kind()
+	run.radio("stage_%d" % (i + 1))
+
+
+func _win(msg: String) -> void:
+	if stage_i >= 0 and stage_i < _stages.size() - 1:
+		if _beat_t >= 0.0:
+			return
+		var beat: Dictionary = _stages[stage_i + 1].get("beat", {})
+		_beat_t = float(beat.get("seconds", 2.5))
+		_beat_msg = msg
+		goal_point = Vector3.INF
+		run.objective = String(beat.get("title", msg))
+		run.objective_sub = ""
+		if run.hud:
+			run.hud.toast(String(beat.get("toast", msg)))
+		if beat.has("radio"):
+			run.radio(String(beat.radio))
+		if beat.has("cam") and run.cams:
+			var f := Marker3D.new()
+			run.add_child(f)
+			f.global_position = zone.zdef.marker(String(beat.cam)) + Vector3.UP * 2.0
+			run.cams.cinematic(f, minf(_beat_t, 3.0))
+			get_tree().create_timer(_beat_t + 1.0).timeout.connect(f.queue_free)
+		return
+	run._end(true, msg)
+
+
 func tick(delta: float) -> void:
 	var pp: Vector3 = run.player.global_position
+	if _beat_t >= 0.0:
+		_beat_t -= delta
+		if _beat_t < 0.0:
+			_enter_stage(stage_i + 1)
+		return
 	if clock > 0.0 or def.time_limit > 0.0:
 		clock -= delta
 		if clock < 20.0 and clock > 0.0:
@@ -139,6 +224,8 @@ func tick(delta: float) -> void:
 			_tick_chefe(pp, delta)
 		"piloto":
 			_tick_piloto(pp, delta)
+		"teste":
+			_tick_teste(pp, delta)
 		"escort":
 			_tick_escort(pp)
 		"coleta":
@@ -213,7 +300,7 @@ func _tick_coleta(pp: Vector3) -> void:
 		run.objective_sub = "%d m  ·  %s" % [int(pp.distance_to(goal_point)), _clock_text()]
 		if _near(pp, _drop, DROP_R):
 			_unbeacon(_drop)
-			run._end(true, "Carga entregue com %d s de folga." % int(maxf(clock, 0.0)))
+			_win("Carga entregue com %d s de folga." % int(maxf(clock, 0.0)))
 			return
 	if clock <= 0.0:
 		run._end(false, "Tempo! A carga não chegou.")
@@ -232,7 +319,7 @@ func _tick_caca(pp: Vector3) -> void:
 	if not targets.is_empty():
 		run.objective_sub = "%d restante%s  ·  a mais perto: %d m  ·  %s" % [targets.size(), "" if targets.size() == 1 else "s", int(nearest), _clock_text()]
 	if targets.is_empty():
-		run._end(true, "Todas viraram sucata.")
+		_win("Todas viraram sucata.")
 	elif def.time_limit > 0.0 and clock <= 0.0:
 		run._end(false, "Tempo! %d escaparam." % targets.size())
 
@@ -273,7 +360,7 @@ func _tick_rabo(pp: Vector3, delta: float) -> void:
 	elif arrived and _lead.speed < 2.0 and _obj.has("cordon"):
 		_reveal()
 	elif arrived and _lead.speed < 2.0:
-		run._end(true, "Achou o esconderijo.")
+		_win("Achou o esconderijo.")
 
 
 func _tick_cerco(pp: Vector3, delta: float) -> void:
@@ -290,7 +377,7 @@ func _tick_cerco(pp: Vector3, delta: float) -> void:
 	run.objective_sub = "Saída verde a %d m  ·  %d viatura%s" % [int(pp.distance_to(goal_point)), police.size(), "" if police.size() == 1 else "s"]
 	for m in _exits_open:
 		if _near(pp, m, 16.0):
-			run._end(true, "Furou o cerco.")
+			_win("Furou o cerco.")
 			return
 
 
@@ -419,7 +506,7 @@ func _tick_brawl(pp: Vector3, delta: float) -> void:
 			goal_point = e.global_position
 	if clock <= 0.0:
 		if n >= marks[0]:
-			run._end(true, "Tempo! %d takedowns: %s." % [n, medal.to_lower()])
+			_win("Tempo! %d takedowns: %s." % [n, medal.to_lower()])
 		else:
 			run._end(false, "Tempo! %d de %d takedowns." % [n, marks[0]])
 
@@ -468,7 +555,7 @@ func _tick_escort(pp: Vector3) -> void:
 	if al.health_fraction() < 0.35:
 		run.radio("ally_hurt")
 	if _wp >= _wps.size():
-		run._end(true, "%s chegou inteiro." % cap)
+		_win("%s chegou inteiro." % cap)
 
 
 ## Rabo -> cerco: the lead parks at the garage. A beat on what's inside, then the block closes.
@@ -506,7 +593,7 @@ func _tick_postos(pp: Vector3) -> void:
 	run.objective = "Passe pelos postos, na ordem que quiser"
 	run.objective_sub = "%d de %d  ·  %s" % [total - _left.size(), total, _clock_text()]
 	if _left.is_empty():
-		run._end(true, "Todos os postos com %d s de folga." % int(maxf(clock, 0.0)))
+		_win("Todos os postos com %d s de folga." % int(maxf(clock, 0.0)))
 		return
 	goal_point = zone.zdef.marker(_nearest(pp, _left))
 	if def.time_limit > 0.0 and clock <= 0.0:
@@ -523,7 +610,7 @@ func _tick_chefe(pp: Vector3, delta: float) -> void:
 	_boss.tick(delta, pp)
 	if _boss.boss == null or not is_instance_valid(_boss.boss) or _boss.boss.is_wrecked:
 		_boss.reward()
-		run._end(true, "%s caiu." % _boss.bdef.name)
+		_win("%s caiu." % _boss.bdef.name)
 		return
 	if def.time_limit > 0.0 and clock <= 0.0:
 		run._end(false, "Tempo! O %s sumiu na noite." % _boss.bdef.name)
@@ -552,7 +639,7 @@ func _tick_survive(pp: Vector3, delta: float) -> void:
 	run.objective_sub = "%s  ·  cada carro destruído dá +%d s" % [_clock_text(), int(o.get("bonus", 5.0))]
 	goal_point = Vector3.INF
 	if clock <= 0.0:
-		run._end(true, "Aguentou. A turma desistiu.")
+		_win("Aguentou. A turma desistiu.")
 
 
 # ---------------------------------------------------------------- piloto de fuga
@@ -567,8 +654,8 @@ var p_wait := 0.0
 var crew_hp := 100.0
 var crew_alive := 0
 var _p_clear := 0.0
-const P_CLEAR_DIST := 90.0
-const P_CLEAR_TIME := 7.0
+const P_CLEAR_DIST := 70.0
+const P_CLEAR_TIME := 6.0
 
 
 func _setup_piloto() -> void:
@@ -576,10 +663,21 @@ func _setup_piloto() -> void:
 	p_stage = "approach"
 	p_wait = float(o.get("wait", 25.0))
 	crew_alive = int(o.get("crew", 3))
+	crew_hp = 100.0
+	if not run.player.hit_taken.is_connected(_on_crew_hit):
+		run.player.hit_taken.connect(_on_crew_hit)
+	if o.get("hot", false):
+		# A chained stage: the crew is already in the car and the street is already hot.
+		p_stage = "escape"
+		_alarm = true
+		run.heat = maxi(run.heat, int(o.get("heat", 2)))
+		_beacon(String(o.get("swap", "troca")), Color(0.3, 0.95, 0.35))
+		for i in run.heat:
+			_police()
+		return
 	_beacon(String(o.get("bank", "banco")), Color(0.95, 0.75, 0.15))
 	for i in int(o.get("patrols", 1)):
 		_patrol()
-	run.player.hit_taken.connect(_on_crew_hit)
 
 
 func _on_crew_hit(amount: float, _f: String, _by: Node) -> void:
@@ -669,8 +767,8 @@ func _tick_p_escape(pp: Vector3, delta: float, swap: String) -> void:
 		run.ai[p].can_shoot = run.heat >= 3        # heat 2 rams; guns only if you blew it early
 	if run.heat > 0:
 		_spawn_t -= delta
-		if police.size() < run.heat + 1 and _spawn_t <= 0.0:
-			_spawn_t = 10.0
+		if police.size() < run.heat and _spawn_t <= 0.0:
+			_spawn_t = 14.0
 			_police()
 			run.radio("backup")
 		if nearest > P_CLEAR_DIST:
@@ -694,11 +792,88 @@ func _tick_p_escape(pp: Vector3, delta: float, swap: String) -> void:
 		run.objective_sub = "Limpo. Troca a %d m  ·  turma %d/%d" % [int(pp.distance_to(goal_point)), crew_alive, n]
 	if _near(pp, swap, 16.0):
 		if run.heat == 0:
-			run._end(true, "Trocou de carro, limpo. %d de %d da turma em casa." % [crew_alive, n])
+			_win("Trocou de carro, limpo. %d de %d da turma em casa." % [crew_alive, n])
 		else:
 			run.objective_sub = "Não leve a polícia pra troca! Despiste primeiro."
 	if def.time_limit > 0.0 and clock <= 0.0:
 		run._end(false, "Tempo! A cidade inteira tá atrás de vocês.")
+
+
+# ---------------------------------------------------------------- teste do piloto
+
+## Teste do piloto (Assalto): the crew times you on a set route. Gates in order: "pass" (drive
+## through), "stop" (stop on the mark), "turn" (come back the way you came: a handbrake turn).
+## Losing more than `damage` % of the car's health fails. Objective {kind: teste, gates: [{marker, do}], damage: 20}.
+var _gate := 0
+var _gate_dir := Vector3.ZERO
+var _gate_t := 0.0
+var test_damage := 0.0              ## health points lost since the start (%)
+var _test_hp0 := 1.0
+
+
+func _setup_teste() -> void:
+	_gate = 0
+	test_damage = 0.0
+	_test_hp0 = run.player.health_fraction()
+	_beacon_gate()
+
+
+func _gates() -> Array:
+	return _obj.get("teste", {}).get("gates", [])
+
+
+func _beacon_gate() -> void:
+	var g: Array = _gates()
+	if _gate < g.size():
+		var col := {"pass": Color(0.35, 0.7, 1.0), "stop": Color(0.95, 0.75, 0.15), "turn": Color(0.95, 0.35, 0.8)}
+		_beacon(String(g[_gate].marker), col.get(String(g[_gate].get("do", "pass")), Color.WHITE))
+
+
+func _tick_teste(pp: Vector3, delta: float) -> void:
+	var g: Array = _gates()
+	var lim := float(_obj.get("teste", {}).get("damage", 20.0))
+	test_damage = maxf(0.0, (_test_hp0 - run.player.health_fraction()) * 100.0)
+	if test_damage > lim:
+		run._end(false, "Amassou o carro no teste. A turma não confia.")
+		return
+	if _gate >= g.size():
+		_win("Passou no teste com %d s de folga." % int(maxf(clock, 0.0)))
+		return
+	var gd: Dictionary = g[_gate]
+	var m := String(gd.marker)
+	var what := String(gd.get("do", "pass"))
+	goal_point = zone.zdef.marker(m)
+	var p: BBVehicle = run.player
+	var done := false
+	match what:
+		"pass":
+			done = _near(pp, m, 9.0)
+			run.objective = "Passe pela marca"
+		"stop":
+			run.objective = "Pare em cima da marca"
+			done = _near(pp, m, 5.0) and absf(p.speed) < 1.0
+		"turn":
+			run.objective = "Cavalo de pau: volte por onde veio"
+			var fwd := -p.global_transform.basis.z
+			fwd.y = 0.0
+			if _gate_dir == Vector3.ZERO and _near(pp, m, 12.0):
+				_gate_dir = fwd.normalized()
+				_gate_t = 8.0
+			elif _gate_dir != Vector3.ZERO:
+				_gate_t -= delta
+				if fwd.normalized().dot(_gate_dir) < -0.6 and p.kmh() > 5.0:
+					done = true
+				elif _gate_t <= 0.0:
+					_gate_dir = Vector3.ZERO
+	run.objective_sub = "%d de %d  ·  dano %d%%  ·  %s" % [_gate + 1, g.size(), int(test_damage / lim * 100.0), _clock_text()]
+	if done:
+		Sfx.ui("beep", -6.0)
+		_unbeacon(m)
+		_gate += 1
+		_gate_dir = Vector3.ZERO
+		_beacon_gate()
+	if def.time_limit > 0.0 and clock <= 0.0:
+		run._end(false, "Lento demais. A turma achou outro piloto.")
 
 
 # ---------------------------------------------------------------- beacons

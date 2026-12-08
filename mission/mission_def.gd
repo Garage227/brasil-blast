@@ -6,7 +6,7 @@ extends Resource
 @export var id := ""
 @export var title := ""
 @export_enum("intercept", "getaway", "pega", "timed", "escort", "ambush", "pancadaria", "helicoptero", "passeio",
-	"coleta", "caca", "rabo", "cerco", "postos", "sobrevivencia", "defesa", "demolicao", "chefe", "piloto") var type := "intercept"
+	"coleta", "caca", "rabo", "cerco", "postos", "sobrevivencia", "defesa", "demolicao", "chefe", "piloto", "teste", "carroforte", "isca", "lista", "subida", "engavetamento", "cadeia") var type := "intercept"
 @export var tier := 1
 @export var requires: PackedStringArray = []
 @export var district := "aterro"
@@ -43,6 +43,8 @@ extends Resource
 ##   {kind: survive, spawn_markers, max_alive, bonus}
 @export var layout := ""
 @export var objectives: Array[Dictionary] = []
+## Job modifiers (mission/job_mods.gd): discreet, fragile, hot_cargo, tape. Two at most per job.
+@export var mods: Dictionary = {}
 
 ## DEV ONLY (Mission Builder Manual, 2026-12-08): planning measurements for tools and reports
 ## (tools/chapter_report.tscn). Never read by gameplay or UI; never shown to players.
@@ -112,7 +114,7 @@ const OPENING := [
 ]
 const TYPE_NAMES := {"intercept": "Interceptar", "getaway": "Fuga", "pega": "Pega", "timed": "Contra o relógio", "escort": "Escolta", "ambush": "Fuga", "pancadaria": "Pancadaria", "helicoptero": "Chefão: helicóptero",
 	"coleta": "Coleta e entrega", "caca": "Caça", "rabo": "Rabo", "cerco": "Cerco", "postos": "Postos",
-	"sobrevivencia": "Sobrevivência", "defesa": "Defesa", "demolicao": "Demolição", "chefe": "Chefão", "piloto": "Piloto de fuga"}
+	"sobrevivencia": "Sobrevivência", "defesa": "Defesa", "demolicao": "Demolição", "chefe": "Chefão", "piloto": "Piloto de fuga", "teste": "Teste do piloto", "carroforte": "Carro-forte", "isca": "Isca", "lista": "Lista", "subida": "Subida", "engavetamento": "Engavetamento", "cadeia": "Golpe em etapas"}
 
 
 static func all_with_extras() -> Array[MissionDef]:

@@ -206,10 +206,14 @@ func _lapa_centro() -> void:
 		"arcos": Vector3(160, 0, -120),
 		# Piloto de fuga (Assalto, 2026-12-08): the bank on the avenue, the car swap down the south stub.
 		"banco": Vector3(200, 0, 0), "troca": Vector3(160, 0, -268),
+		# Teste do piloto gates and the chapter 2 bank job (A Queda, slots 3 and 5).
+		"t1": Vector3(120, 0, 0), "t2": Vector3(240, 0, -40), "t3": Vector3(240, 0, -150), "t4": Vector3(240, 0, -215),
+		"t5": Vector3(200, 0, -80), "t6": Vector3(80, 0, -80),
+		"s_banco_b": Vector3(200, 0, -240), "banco_b": Vector3(80, 0, -240), "troca_b": Vector3(-35, 0, -80),
 	}
 	z.marker_dir = {"start": Vector3(1, 0, 0), "s_arcos": Vector3(0, 0, -1), "kombi": Vector3(1, 0, 0),
 		"s_lavradio": Vector3(1, 0, 0), "buyer": Vector3(1, 0, 0), "arcos": Vector3(0, 0, -1),
-		"banco": Vector3(1, 0, 0)}
+		"banco": Vector3(1, 0, 0), "s_banco_b": Vector3(-1, 0, 0), "banco_b": Vector3(-1, 0, 0)}
 	ResourceSaver.save(z, ZoneDef.DIR + z.id + ".tres")
 
 

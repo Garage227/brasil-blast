@@ -86,7 +86,7 @@ func _triggers() -> void:
 	_ok(Story.errors.is_empty(), "roteiro loads without errors (%s)" % [Story.errors.slice(0, 3)])
 	_ok(Story.beats.size() > 150, "converted campaign + arc samples loaded (%d)" % Story.beats.size())
 	# Replaced beats are out of their trigger.
-	_ok(Story.pick("job_won:final_coronel").map(func(b): return b.id) == ["final_major_outro_receita"], "replaces: final outro is the arc's")
+	_ok(Story.pick("job_won:final_coronel").map(func(b): return b.id) == ["final_major_outro_v3"], "replaces: final outro is the arc's")
 	# Chapter cards and rival freeze-frames come before the job intro.
 	Game.reset_new_game()
 	var ids: Array = Story.pick("job_accept:aterro_pega").map(func(b): return b.id)
