@@ -28,10 +28,19 @@ const SHOT_DEDUPE := 4.0                ## one shot incident per civilian car pe
 
 enum { IDLE, ALERT, DIVE, LIE, GETUP, DOWN }
 
+## GPU-animated crowds (people_gpu.gd, 2026-12-08): the figure plays the "dive" clip (launch, land,
+## arms over the head, push up) or "knocked", turned to face the way it goes; the whole-body tilt
+## below is only for static figures. The clip's lie and get-up set these state times.
+const _GPU := preload("res://art/people/people_gpu.gd")
+const ANIM_LIE_TIME := 1.5
+const ANIM_GETUP_TIME := 0.85
+
 var run: Node                           ## RunController
 
 # --- pedestrians (parallel arrays, one entry per crowd figure)
 var _mmi: Array[MultiMeshInstance3D] = []
+var _mmi_anim := PackedByteArray()      ## per MMI: 1 when its mesh carries GPU clips
+var _rest_cd := {}                      ## ped id -> custom data to go back to after a dive
 var _inv: Array[Transform3D] = []       ## per MMI: world -> local
 var _owner_mmi := PackedInt32Array()
 var _index := PackedInt32Array()
@@ -101,6 +110,7 @@ func add_crowd(mi: MultiMeshInstance3D, local: Array = []) -> void:
 	var mm := mi.multimesh
 	var k := _mmi.size()
 	_mmi.append(mi)
+	_mmi_anim.append(1 if mm.mesh != null and mm.mesh.has_meta("clips") and mm.use_custom_data else 0)
 	var gx := mi.global_transform
 	_inv.append(gx.affine_inverse())
 	for i in mm.instance_count:
@@ -262,6 +272,7 @@ func _knock(id: int, fwd: Vector3, sp: float, by_player: bool, car: Node) -> voi
 	_dir[id] = d
 	_to[id] = _pos[id] + d * throw
 	_active[id] = true
+	_play(id, "knocked", -d)       # thrown backwards: they face the car
 	Sfx.at("impact", _pos[id], -8.0, 0.12, 0.08)
 	if by_player:
 		ped_n += 1
@@ -284,6 +295,7 @@ func _animate(delta: float) -> void:
 					_timer[id] = 0.0
 					_from[id] = _pos[id]
 					dive_started.emit(id, _pos[id], _dir[id])
+					_play(id, "dive", _dir[id])
 				continue
 			DIVE:
 				_timer[id] += delta
@@ -299,16 +311,17 @@ func _animate(delta: float) -> void:
 			LIE:
 				_timer[id] += delta
 				tilt = PI * 0.5
-				if _timer[id] >= LIE_TIME + _rng.randf_range(0.0, 0.02):
+				if _timer[id] >= (ANIM_LIE_TIME if _animated(id) else LIE_TIME) + _rng.randf_range(0.0, 0.02):
 					_state[id] = GETUP
 					_timer[id] = 0.0
 			GETUP:
 				_timer[id] += delta
-				k = minf(_timer[id] / GETUP_TIME, 1.0)
+				k = minf(_timer[id] / (ANIM_GETUP_TIME if _animated(id) else GETUP_TIME), 1.0)
 				tilt = (1.0 - smoothstep(0.0, 1.0, k)) * PI * 0.5
 				if k >= 1.0:
 					_state[id] = IDLE
 					done.append(id)
+					_play(id, "", Vector3.ZERO)
 			DOWN:
 				_timer[id] += delta
 				k = minf(_timer[id] / 0.5, 1.0)
@@ -317,9 +330,38 @@ func _animate(delta: float) -> void:
 				tilt = minf(k * 1.4, 1.0) * PI * 0.5
 				if k >= 1.0:
 					done.append(id)
+		if _animated(id):
+			tilt = 0.0                # the clip lies them down
+			lift *= 0.5
 		_write(id, tilt, lift)
 	for id in done:
 		_active.erase(id)
+
+
+func _animated(id: int) -> bool:
+	return _mmi_anim.size() > _owner_mmi[id] and _mmi_anim[_owner_mmi[id]] == 1
+
+
+## Switch a GPU-animated figure's clip ("" = back to what it was doing) and turn it to face `face`.
+func _play(id: int, clip: String, face: Vector3) -> void:
+	if not _animated(id):
+		return
+	var mi := _mmi[_owner_mmi[id]]
+	if not is_instance_valid(mi):
+		return
+	var mm := mi.multimesh
+	if clip == "":
+		if _rest_cd.has(id):
+			mm.set_instance_custom_data(_index[id], _rest_cd[id])
+			_rest_cd.erase(id)
+		return
+	if not _rest_cd.has(id):
+		_rest_cd[id] = mm.get_instance_custom_data(_index[id])
+	if face != Vector3.ZERO:
+		# People face -Z in their own space; _yaw is the angle of +Z.
+		_yaw[id] = atan2(-face.x, -face.z)
+	# Skip most of the dive's crouch: the leap starts now.
+	mm.set_instance_custom_data(_index[id], _GPU.clip_data(mm.mesh as ArrayMesh, clip, 0.1 if clip == "dive" else 0.0))
 
 
 func _set_pos(id: int, p: Vector3) -> void:

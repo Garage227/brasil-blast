@@ -525,7 +525,7 @@ func _maracana() -> void:
 			near.append(p)
 		else:
 			spots.append(p)
-	CrowdKit.populate(self, near, spots, shirts, night, 11)
+	CrowdKit.populate(self, near, spots, shirts, night, 11, "stadium")
 	var bed := Sfx.loop_player(self, "crowd", 10.0)
 	bed.unit_size = 70.0
 	bed.max_distance = 1200.0
@@ -645,7 +645,7 @@ func _reveillon() -> void:
 			near.append(p)
 		else:
 			spots.append(p)
-	CrowdKit.populate(self, near, spots, whites, night, 23)
+	CrowdKit.populate(self, near, spots, whites, night, 23, "party")
 	# Candles in the sand and little boats of flowers at the surf line.
 	var s := 30.0
 	while s < L - 100.0:

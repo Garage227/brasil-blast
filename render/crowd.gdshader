@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode cull_back, specular_disabled;
 
 uniform float self_light = 0.0;
+uniform float bounce = 0.0;      // stadium / party crowds hop on the spot (2026-12-08)
 varying vec3 part_col;
 
 const vec3 SKINS[6] = vec3[](vec3(0.86, 0.68, 0.55), vec3(0.72, 0.50, 0.36), vec3(0.60, 0.40, 0.27), vec3(0.40, 0.25, 0.17), vec3(0.28, 0.17, 0.12), vec3(0.78, 0.60, 0.44));
@@ -21,6 +22,11 @@ void vertex() {
 		c = SKINS[pick / 4];
 	}
 	part_col = c;
+	if (bounce > 0.0) {
+		float ph = float(INSTANCE_ID) * 1.618;
+		float hop = max(0.0, sin(TIME * (5.2 + fract(ph) * 1.6) + ph * 6.28));
+		VERTEX.y += bounce * hop * hop * 0.14;
+	}
 }
 
 void fragment() {

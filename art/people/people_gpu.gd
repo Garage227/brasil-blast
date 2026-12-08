@@ -203,7 +203,8 @@ static func _bake(root: Node3D, joints: Dictionary, rest: Array[Transform3D], cl
 		for f in frames:
 			var t := float(f) / FPS
 			if clip == "drive_steer":
-				_MOVES.sample("drive", 0.0, p, o, {"steer": lerpf(-1.0, 1.0, float(f) / float(frames - 1))})
+				# Frame 0 = full left turn, last = full right (people_moves' steer is + to the left).
+				_MOVES.sample("drive", 0.0, p, o, {"steer": lerpf(1.0, -1.0, float(f) / float(frames - 1))})
 				o["head"] = Vector3(o.get("head", Vector3.ZERO)).lerp(Vector3(-2, 0, 0), 0.6)
 			else:
 				var ex := {"fire": 1.0 if clip.ends_with("_fire") else 0.0}

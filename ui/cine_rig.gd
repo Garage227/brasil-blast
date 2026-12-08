@@ -25,6 +25,7 @@ extends Node3D
 ## Engine and siren sound is rendered from the same motion, so pass-bys whoosh and doppler.
 ## Loaded by path from StoryStage (no class_name).
 
+const _IDLE := preload("res://art/people/idle_motion.gd")
 const LANE := 3.5
 const RIGS := ["heli", "bumper", "track", "chase", "hood", "cockpit", "passenger", "passby", "across", "ground"]
 
@@ -113,6 +114,8 @@ func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionar
 			if host is BBVehicle:
 				base.y -= (host as BBVehicle).tuning.com_height
 			fig.position = base
+			# Hands on the wheel, glances, breathing (idle_motion plays "drive" for a seated figure).
+			_IDLE.attach(fig)
 	on = clampi(on, 0, maxi(0, cars.size() - 1))
 	# Locked-off rigs: where the lead car is halfway through the shot.
 	_pass_s = at + v * dur * float(kv.get("pass", 0.5))
