@@ -36,28 +36,15 @@ func _ready() -> void:
 	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var c := _centre()
 	_ring(c)
-	for l in LANDMARKS.get(district.district_id, LANDMARKS["aterro"]):
-		var p := _place(l[0], l[1])
-		match str(l[2]):
-			"pao":
-				_rock(p, 260.0 * l[3], 395.0 * l[3], 2.6, 0.92)
-			"urca":
-				_rock(p, 200.0 * l[3], 220.0 * l[3], 1.8, 0.6)
-			"corcovado":
-				_peak(p, 520.0 * l[3], 710.0 * l[3], 0.55)
-				_statue(p + Vector3.UP * 710.0 * l[3], 1.6 * l[3])
-			"irmaos":
-				_peak(p, 260.0, 530.0, 0.5)
-				_peak(p + (district.right_at(district.route_length * 0.5) * 380.0), 230.0, 470.0, 0.5)
-			"gavea":
-				_rock(p, 420.0, 840.0, 4.0, 0.35)
-			"niteroi":
-				_ridge(p, 2600.0, 240.0)
-			"morro":
-				_hill(p, 360.0 * l[3], 260.0 * l[3])
-				_favela(p, 360.0 * l[3], 260.0 * l[3], 1.6)
+	if ANCHORS.has(district.district_id):
+		_shared_map(c)
+	else:
+		_legacy_landmarks()
 	_far_city(c)
+	if district.district_id == "niteroi":
+		_far_shore(c, 2300.0, 3600.0, 260)
 	_st.generate_normals()
+	_build_caps()
 	var mi := MeshInstance3D.new()
 	mi.mesh = _st.commit()
 	var m := ShaderMaterial.new()
@@ -65,6 +52,56 @@ func _ready() -> void:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+
+var _caps: Array = []      ## [centre, radius, thickness] of each cloud cap
+
+
+## Cloud caps: a ring of flattened puffs around each listed peak, one transparent mesh.
+func _build_caps() -> void:
+	if _caps.is_empty():
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := RandomNumberGenerator.new()
+	r.seed = 1965
+	for cap in _caps:
+		var c: Vector3 = cap[0]
+		var rad: float = cap[1]
+		var th: float = cap[2]
+		for i in 14:
+			var a := TAU * i / 14.0 + r.randf() * 0.3
+			var d := rad * r.randf_range(0.55, 1.05)
+			var pc := c + Vector3(cos(a) * d, r.randf_range(-0.4, 0.5) * th, sin(a) * d)
+			_puff(st, pc, Vector3(rad * r.randf_range(0.35, 0.55), th * r.randf_range(0.6, 1.0), rad * r.randf_range(0.35, 0.55)))
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = "CloudCaps"
+	mi.mesh = st.commit()
+	var m := ShaderMaterial.new()
+	m.shader = load("res://render/cloud_cap.gdshader")
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+func _puff(st: SurfaceTool, c: Vector3, rad: Vector3) -> void:
+	var nu := 10
+	var nv := 6
+	var pts := []
+	for j in nv + 1:
+		var row := []
+		var t := PI * float(j) / nv
+		for i in nu:
+			var ph := TAU * float(i) / nu
+			row.append(c + Vector3(sin(t) * cos(ph) * rad.x, cos(t) * rad.y, sin(t) * sin(ph) * rad.z))
+		pts.append(row)
+	st.set_color(Color(1, 1, 1, 1))
+	for j in nv:
+		for i in nu:
+			var i1 := (i + 1) % nu
+			for v in [pts[j][i], pts[j][i1], pts[j + 1][i1], pts[j][i], pts[j + 1][i1], pts[j + 1][i]]:
+				st.add_vertex(v)
 
 
 func _centre() -> Vector3:
@@ -89,7 +126,7 @@ func _inland(dir: Vector3) -> float:
 	var r := district.right_at(district.route_length * 0.5)
 	if district.district_id == "ponte":
 		return 0.6                     # the bay is ringed by hills on every side
-	var sea_side: bool = district.district_id in ["aterro", "copacabana", "porto"]
+	var sea_side: bool = district.district_id in ["aterro", "copacabana", "porto", "niemeyer", "niteroi"]
 	var d := -dir.dot(r) if sea_side else 1.0
 	return clampf(0.35 + 0.65 * d, 0.0, 1.0) if sea_side else 0.85
 
@@ -268,11 +305,16 @@ func _ridge(p: Vector3, span: float, height: float) -> void:
 
 
 ## The statue on the steep peak: arms open, readable only as a silhouette against the sky.
+## Cityscape pass 2026-12-08: a proper figure (pedestal, robe widening to the feet, head, arms
+## with hands) and floodlit at night (alpha 0.25 faces glow in render/skyline.gdshader).
 func _statue(top: Vector3, k: float) -> void:
-	var white := Color(0.88, 0.88, 0.84)
-	_box(top + Vector3.UP * 10.0 * k, Vector3(7, 20, 7) * k, white)       # pedestal
-	_box(top + Vector3.UP * 32.0 * k, Vector3(5, 24, 5) * k, white)       # figure
-	_box(top + Vector3.UP * 40.0 * k, Vector3(30, 3.5, 3.5) * k, white)   # arms
+	var white := Color(0.90, 0.90, 0.86, 0.25)
+	_box(top + Vector3.UP * 4.0 * k, Vector3(9, 8, 9) * k, white)            # pedestal
+	_box(top + Vector3.UP * 13.0 * k, Vector3(7.0, 10, 5.0) * k, white)      # robe, lower
+	_box(top + Vector3.UP * 22.0 * k, Vector3(5.6, 8, 4.2) * k, white)       # robe, upper
+	_box(top + Vector3.UP * 27.5 * k, Vector3(28, 3.0, 3.2) * k, white)      # arms
+	_box(top + Vector3.UP * 28.0 * k, Vector3(4.4, 4, 3.6) * k, white)       # shoulders
+	_box(top + Vector3.UP * 32.0 * k, Vector3(2.6, 3.6, 2.8) * k, white)     # head
 
 
 func _box(c: Vector3, s: Vector3, col: Color) -> void:
@@ -296,6 +338,8 @@ func _far_city(c: Vector3) -> void:
 		var p := c + dir * r
 		if _near_path(p, 220.0):
 			continue
+		if _over_sea(p):
+			continue
 		var w := _rng.randf_range(18.0, 40.0)
 		var d := _rng.randf_range(14.0, 30.0)
 		var h := _rng.randf_range(12.0, 70.0) * (1.4 if _rng.randf() < 0.15 else 1.0)
@@ -315,6 +359,308 @@ func _far_city(c: Vector3) -> void:
 		_quad(v[3], v[2], v[6], v[7], roof)
 
 
+## The city across the water (Rio seen from Niterói): low towers along the far shore, window
+## faces lit at night, so the bay reads as a ring of lights after dark.
+func _far_shore(c: Vector3, d0: float, d1: float, n: int) -> void:
+	var sm := district.route_length * 0.5
+	var r := district.right_at(sm)
+	var f := district.forward_at(sm)
+	for i in n:
+		var a := _rng.randf_range(-1.1, 1.1)
+		var dir := (r * cos(a) + f * sin(a)).normalized()
+		var p := c + dir * _rng.randf_range(d0, d1)
+		p.y = 0.0
+		var w := _rng.randf_range(20.0, 40.0)
+		var h := _rng.randf_range(15.0, 60.0)
+		var col: Color = CITY[_rng.randi() % CITY.size()]
+		col.a = 0.5
+		_box(p + Vector3.UP * h * 0.5, Vector3(w, h, _rng.randf_range(14.0, 26.0)), col)
+
+
+## Aterro and Copacabana have real water on the right of the route (world/ocean.gd): no towers in it.
+func _over_sea(p: Vector3) -> bool:
+	if not district.district_id in ["aterro", "copacabana", "niemeyer", "niteroi"]:
+		return false
+	var s := district.offset_of(p)
+	var lat := district.lateral_of(p, s)
+	return lat > 40.0 and lat < 1800.0        # past that it is the far shore (Rio from Niterói, Niterói from the Aterro)
+
+
 func _near_path(p: Vector3, dist: float) -> bool:
 	var s := district.offset_of(p)
 	return district.point_at(s).distance_to(p) < dist
+
+## The old per-district placements, kept for any district without an anchor on the shared map.
+func _legacy_landmarks() -> void:
+	for l in LANDMARKS.get(district.district_id, LANDMARKS["aterro"]):
+		var p := _place(l[0], l[1])
+		match str(l[2]):
+			"pao":
+				_rock(p, 260.0 * l[3], 395.0 * l[3], 2.6, 0.92)
+			"urca":
+				_rock(p, 200.0 * l[3], 220.0 * l[3], 1.8, 0.6)
+			"corcovado":
+				_peak(p, 520.0 * l[3], 710.0 * l[3], 0.55)
+				_statue(p + Vector3.UP * 710.0 * l[3], 1.6 * l[3])
+			"irmaos":
+				_peak(p, 260.0, 530.0, 0.5)
+				_peak(p + (district.right_at(district.route_length * 0.5) * 380.0), 230.0, 470.0, 0.5)
+			"gavea":
+				_rock(p, 420.0, 840.0, 4.0, 0.35)
+			"niteroi":
+				_ridge(p, 2600.0, 240.0)
+			"morro":
+				_hill(p, 360.0 * l[3], 260.0 * l[3])
+				_favela(p, 360.0 * l[3], 260.0 * l[3], 1.6)
+
+
+# ---------------------------------------------------------------- the shared Rio map
+
+## Cityscape pass 2026-12-08 (research doc "Rio cityscape and level design", approved by Daniel):
+## every district samples ONE map of Rio, so the statue, the sugarloaf and the twin peaks sit
+## in the same compass direction from every street. Real positions in km (x east, y north,
+## origin Praça XV, approximate). Kinds: rock profiles, the statue peak, favela morros, the far
+## Niterói shore with its slab skyline and the saucer museum (invented, not a copy), the bridge.
+const RIO := {
+	"pao": [Vector2(1.2, -5.4), "pao"],
+	"urca": [Vector2(0.55, -5.05), "urca"],
+	"corcovado": [Vector2(-3.6, -5.0), "corcovado"],
+	"irmaos": [Vector2(-9.0, -10.6), "irmaos"],
+	"gavea": [Vector2(-12.0, -11.5), "gavea"],
+	"babilonia": [Vector2(-0.3, -6.6), "morro"],
+	"dona_marta": [Vector2(-2.6, -5.6), "morro"],
+	"cantagalo": [Vector2(-3.3, -8.6), "morro"],
+	"santa_teresa": [Vector2(-2.3, -2.3), "morro"],
+	"providencia": [Vector2(-0.9, 0.5), "morro"],
+	"sao_carlos": [Vector2(-2.4, -0.5), "morro"],
+	"sumare": [Vector2(-5.2, -3.4), "tijuca"],
+	"niteroi": [Vector2(6.2, 0.4), "niteroi"],
+	"icarai": [Vector2(5.9, -1.4), "icarai"],
+	"ponte": [Vector2(1.3, 3.0), "ponte_far"],
+}
+
+## Each district's place on the map: route midpoint (km) and the compass heading of the route
+## there (degrees, 0 north, 90 east), chosen so the side the sea is on in the game matches Rio.
+const ANCHORS := {
+	"aterro": [Vector2(-0.7, -3.3), 355.0],
+	"copacabana": [Vector2(-1.2, -8.7), 25.0],
+	"lapa": [Vector2(-0.9, -1.0), 190.0],
+	"porto": [Vector2(-0.8, 1.2), 310.0],
+	"santa_teresa": [Vector2(-1.8, -1.8), 225.0],
+	"ponte": [Vector2(1.0, 3.5), 80.0],
+	# Mirrored (third entry): the corridor keeps its sea on the right, the real Atlantic is on the
+	# left driving west, so the map is flipped across the road. Dois Irmãos and the Gávea are built
+	# by the district itself (overhead / over the tunnel), so the map skips them.
+	"niemeyer": [Vector2(-9.9, -11.0), 250.0, true],
+	"niteroi": [Vector2(5.9, -1.3), 160.0],
+}
+
+const LOCAL := {"niemeyer": ["irmaos", "gavea"], "niteroi": ["icarai"]}   ## landmarks a district builds itself
+const COMPRESS := 0.5          ## game distance = real distance x this (landmarks come in)
+const MAX_DIST := 4300.0       ## and never further than this (inside the hill ring)
+## Silhouette scale: keep each landmark at least this many degrees tall from the route
+## (research doc section 4: hero landmarks >= 8 deg). Clamped so nothing turns cartoonish.
+const TARGET_DEG := {"pao": 12.0, "urca": 7.0, "corcovado": 13.0, "irmaos": 10.0, "gavea": 9.0, "morro": 6.0, "tijuca": 7.0}
+const REAL_H := {"pao": 396.0, "urca": 220.0, "corcovado": 710.0, "irmaos": 533.0, "gavea": 844.0, "morro": 230.0, "tijuca": 500.0}
+const STATUE_DEG := 2.2        ## the statue alone, so the cross reads at any distance
+
+
+func _shared_map(c: Vector3) -> void:
+	var a: Array = ANCHORS[district.district_id]
+	var mid: Vector2 = a[0]
+	var th := deg_to_rad(float(a[1]))
+	var head := Vector2(sin(th), cos(th))          # real forward (east, north)
+	var rgt := Vector2(cos(th), -sin(th))           # real right
+	var sm := district.route_length * 0.5
+	var f := district.forward_at(sm)
+	var r := district.right_at(sm)
+	for key in RIO:
+		var e: Array = RIO[key]
+		var kind: String = e[1]
+		var v: Vector2 = (e[0] as Vector2) - mid
+		var real_d := v.length() * 1000.0
+		if real_d < 300.0:
+			continue                               # we are standing in it (the district's own morro is built by the street)
+		if key in LOCAL.get(district.district_id, []):
+			continue
+		var mirror := -1.0 if a.size() > 2 and a[2] else 1.0
+		var dir := (f * v.dot(head) + r * v.dot(rgt) * mirror).normalized()
+		var game_d := minf(real_d * COMPRESS, MAX_DIST)
+		var min_clear := 420.0 if kind == "morro" else 900.0
+		var p := c + dir * game_d
+		p.y = 0.0
+		# Push out until clear of the route (long routes pass close to the centre's ring).
+		for i in 30:
+			if _clear_of_route(p, min_clear):
+				break
+			p += dir * 120.0
+		var view_d := _view_dist(p)
+		var k := 1.0
+		if TARGET_DEG.has(kind):
+			var real_deg := rad_to_deg(atan(float(REAL_H[kind]) / view_d))
+			k = clampf(float(TARGET_DEG[kind]) / real_deg, 0.75, 1.6)
+		if OS.has_environment("BB_SKY_DEBUG"):
+			print("sky %s %s d=%.0f view=%.0f k=%.2f rel=%.0f deg" % [district.district_id, key, c.distance_to(p), view_d, k, rad_to_deg(f.signed_angle_to(dir, Vector3.DOWN))])
+		_build(kind, p, k, view_d, c)
+
+
+func _clear_of_route(p: Vector3, dist: float) -> bool:
+	var s := 0.0
+	while s <= district.length:
+		var q := district.point_at(s)
+		if Vector2(q.x - p.x, q.z - p.z).length() < dist:
+			return false
+		s += 60.0
+	return true
+
+
+## Typical distance a player sees it from: the mean over five points along the route.
+func _view_dist(p: Vector3) -> float:
+	var t := 0.0
+	for i in 5:
+		var q := district.point_at(district.route_length * (0.1 + 0.2 * i))
+		t += Vector2(q.x - p.x, q.z - p.z).length()
+	return maxf(t / 5.0, 400.0)
+
+
+func _build(kind: String, p: Vector3, k: float, view_d: float, c: Vector3) -> void:
+	var toward := c - p
+	toward.y = 0.0
+	toward = toward.normalized()
+	match kind:
+		"pao":
+			_sugarloaf(p, k, toward)
+		"urca":
+			_rock(p, 230.0 * k, 220.0 * k, 1.7, 0.5)
+		"corcovado":
+			_peak(p, 470.0 * k, 710.0 * k, 0.62)
+			var sk := clampf(STATUE_DEG / rad_to_deg(atan(38.0 / view_d)), 1.0, 4.0)
+			_statue(p + Vector3.UP * 708.0 * k, sk)
+			_caps.append([p + Vector3.UP * 600.0 * k, 260.0 * k, 90.0 * k])
+		"irmaos":
+			var side := toward.cross(Vector3.UP)
+			_peak(p - side * 210.0 * k, 240.0 * k, 533.0 * k, 0.45)
+			_peak(p + side * 210.0 * k, 220.0 * k, 470.0 * k, 0.45)
+			_favela(p - side * 260.0 * k, 360.0 * k, 260.0 * k, 1.6)     # Vidigal climbing the slope
+		"gavea":
+			_tabletop(p, 520.0 * k, 844.0 * k)
+			_caps.append([p + Vector3.UP * 760.0 * k, 380.0 * k, 110.0 * k])
+		"morro":
+			_hill(p, 380.0 * k, 230.0 * k)
+			_favela(p, 380.0 * k, 230.0 * k, 1.6)
+		"tijuca":
+			_hill(p, 900.0 * k, 500.0 * k)
+			_caps.append([p + Vector3.UP * 440.0 * k, 700.0 * k, 120.0 * k])
+		"niteroi":
+			_ridge(p, 3400.0, 260.0)
+		"icarai":
+			_slab_front(p, toward)
+		"ponte_far":
+			_far_bridge(p, toward)
+
+
+## The sugarloaf: a tall granite bullet, sheer on the sea side and leaning toward it, forest
+## only at its foot. Narrow for its height, so it reads as that one rock and not a dome.
+func _sugarloaf(p: Vector3, k: float, toward: Vector3) -> void:
+	# Cityscape pass 2 (2026-12-08): the striped bullet read as an onion. Now a smooth granite
+	# dome (per-vertex colour so the faces blend), flared at the foot, forest clinging to the
+	# lower slopes and the land-side saddle, a few soft rain streaks down the sea face.
+	var seg := 48
+	var rings := 22
+	var h := 396.0 * k
+	var rad := 175.0 * k
+	var lean := -toward * rad * 0.35          # leans away from the viewer, toward the sea
+	var grid := []
+	var cols := []
+	for j in rings + 1:
+		var yy := float(j) / rings
+		var row := []
+		var crow := []
+		for i in seg:
+			var aa := TAU * i / seg
+			var w := pow(maxf(1.0 - pow(yy, 2.0), 0.0), 0.5) + 0.35 * pow(1.0 - yy, 4.0)
+			var wob := 1.0 + 0.04 * sin(aa * 3.0 + yy * 4.0) + 0.02 * sin(aa * 7.0 - yy * 3.0)
+			var dir := Vector3(cos(aa), 0, sin(aa))
+			var flat := 1.0 - 0.22 * maxf(dir.dot(toward), 0.0)
+			row.append(p + lean * yy * yy + dir * rad * w * wob * flat + Vector3.UP * yy * h)
+			var streak := 0.5 + 0.18 * sin(aa * 5.0 + 1.3) * smoothstep(0.2, 0.7, yy) + 0.08 * sin(aa * 13.0)
+			var c := GRANITE.lerp(GRANITE_DARK, clampf(streak, 0.15, 0.85))
+			var land := maxf(-dir.dot(toward), 0.0)
+			var veg := 0.30 + 0.25 * land + 0.06 * sin(aa * 6.0) - yy
+			if veg > 0.0:
+				c = c.lerp(FOREST.lerp(FOREST_LIT, 0.35), clampf(veg * 8.0, 0.0, 1.0))
+			crow.append(c)
+		grid.append(row)
+		cols.append(crow)
+	for j in rings:
+		for i in seg:
+			var i1 := (i + 1) % seg
+			_quadc(grid[j][i], grid[j][i1], grid[j + 1][i1], grid[j + 1][i], cols[j][i], cols[j][i1], cols[j + 1][i1], cols[j + 1][i])
+
+
+func _quadc(a: Vector3, b: Vector3, c: Vector3, d: Vector3, ca: Color, cb: Color, cc: Color, cd: Color) -> void:
+	for v in [[a, ca], [b, cb], [c, cc], [a, ca], [c, cc], [d, cd]]:
+		_st.set_color(v[1])
+		_st.add_vertex(v[0])
+
+
+## A flat-topped block of granite (the table rock at the end of the beaches).
+func _tabletop(p: Vector3, radius: float, height: float) -> void:
+	_rock(p, radius, height * 0.78, 5.0, 0.2)
+	_rock(p + Vector3.UP * height * 0.70, radius * 0.72, height * 0.30, 7.0, 0.1)
+
+
+## Niterói's beach front facing Rio: a line of white slab towers on the far shore, and the
+## saucer museum on its headland. Lit windows at night (alpha 0.5 faces).
+func _slab_front(p: Vector3, toward: Vector3) -> void:
+	var along := toward.cross(Vector3.UP)
+	for i in 34:
+		var t := (float(i) / 33.0 - 0.5) * 1600.0
+		var q := p + along * t + toward * _rng.randf_range(-40.0, 40.0)
+		var w := _rng.randf_range(22.0, 34.0)
+		var h := _rng.randf_range(35.0, 75.0)
+		var col: Color = [Color(0.92, 0.90, 0.84), Color(0.86, 0.84, 0.78), Color(0.84, 0.80, 0.70)][_rng.randi() % 3]
+		col.a = 0.5
+		_box(q + Vector3.UP * h * 0.5, Vector3(w, h, 18.0), col)
+	# The saucer on its headland, at one end of the front.
+	var m := p + along * 1000.0 + toward * 120.0
+	var white := Color(0.95, 0.95, 0.92)
+	_box(m + Vector3.UP * 25.0, Vector3(30.0, 50.0, 30.0), white.darkened(0.1))          # rock + stem
+	for j in 6:
+		var y := 50.0 + j * 4.0
+		var rr := 55.0 + 22.0 * sin(PI * (float(j) + 0.5) / 6.0)
+		_disc(m + Vector3.UP * y, rr, 4.0, white)
+
+
+func _disc(c: Vector3, r: float, h: float, col: Color) -> void:
+	var seg := 24
+	for i in seg:
+		var a0 := TAU * i / seg
+		var a1 := TAU * (i + 1) / seg
+		var p0 := c + Vector3(cos(a0) * r, 0, sin(a0) * r)
+		var p1 := c + Vector3(cos(a1) * r, 0, sin(a1) * r)
+		_quad(p0, p1, p1 + Vector3.UP * h, p0 + Vector3.UP * h, col)
+		_tri(c + Vector3.UP * h, p0 + Vector3.UP * h, p1 + Vector3.UP * h, col)
+
+
+## The bridge seen from far off: a long dark deck line on piers, rising to the hump of the
+## steel central span (72 m), lamps along it at night.
+func _far_bridge(p: Vector3, toward: Vector3) -> void:
+	var along := toward.cross(Vector3.UP)
+	var n := 40
+	var span := 5200.0
+	var deck := Color(0.62, 0.62, 0.60)
+	for i in n:
+		var t0 := float(i) / n - 0.5
+		var t1 := float(i + 1) / n - 0.5
+		var h0 := 18.0 + 54.0 * exp(-pow(t0 * 9.0, 2.0))
+		var h1 := 18.0 + 54.0 * exp(-pow(t1 * 9.0, 2.0))
+		var a := p + along * t0 * span
+		var b := p + along * t1 * span
+		var up := Vector3.UP
+		_quad(a + up * h0, b + up * h1, b + up * (h1 - 7.0), a + up * (h0 - 7.0), deck.darkened(0.35))
+		_quad(a + up * h0 + toward * 6.0, b + up * h1 + toward * 6.0, b + up * h1, a + up * h0, deck)
+		var lamp := Color(0.95, 0.85, 0.6, 0.25)
+		_box(a + up * (h0 + 4.0), Vector3(6, 8, 6), lamp)
+		_box(a + up * (h0 - 7.0) * 0.5, Vector3(10, h0 - 7.0, 10), deck.darkened(0.2))
+

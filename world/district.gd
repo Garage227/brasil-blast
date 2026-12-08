@@ -31,6 +31,7 @@ var curve: Curve3D
 var length := 0.0
 var route_length := 0.0               ## length without the run-out past the finish: fractions of the route use it
 var _rng := RandomNumberGenerator.new()
+var mirantes: Array[Vector3] = []          ## Mirante balconies (look-out beats), for cameras and jobs
 var _deco := RandomNumberGenerator.new()   ## decoration only, so the layout above stays put
 var _st: SurfaceTool                  ## all static scenery merged into one mesh
 var lamp_spots: Array[Vector3] = []
@@ -57,9 +58,12 @@ const POINTS := {
 		Vector2(-10, -2620), Vector2(30, -2860), Vector2(130, -3060), Vector2(280, -3170), Vector2(440, -3220),
 		Vector2(560, -3300), Vector2(610, -3470), Vector2(520, -3640), Vector2(400, -3810), Vector2(380, -4000),
 		Vector2(440, -4200)],
-	"copacabana": [Vector2(0, 0), Vector2(0, -300), Vector2(30, -620), Vector2(90, -930), Vector2(170, -1230),
-		Vector2(230, -1540), Vector2(260, -1860), Vector2(250, -2180), Vector2(210, -2500), Vector2(170, -2820),
-		Vector2(160, -3140), Vector2(190, -3460), Vector2(260, -3760), Vector2(340, -4000)],
+	# Elevado da Orla (cityscape build 2026-12-08): the avenue climbs onto a 10 m seawall terrace so
+	# the car looks down over the sand to the Atlantic, then climbs on round the Leme rock to a 25 m
+	# cliff road with the Mirante, and dives into the tunnel.
+	"copacabana": [Vector3(0, 0, 0), Vector3(0, 0, -300), Vector3(30, 2, -620), Vector3(90, 8, -930), Vector3(170, 10, -1230),
+		Vector3(230, 10, -1540), Vector3(260, 10, -1860), Vector3(250, 10, -2180), Vector3(210, 10, -2500), Vector3(170, 10, -2820),
+		Vector3(160, 10, -3140), Vector3(195, 14, -3440), Vector3(255, 21, -3720), Vector3(320, 25, -3940), Vector3(350, 25, -4060)],
 	# Vector3 = (x, height, z): the road climbs and dives.
 	"porto": [Vector3(0, 0, 0), Vector3(0, 0, -260), Vector3(-60, 0, -520), Vector3(-200, 0, -700),
 		Vector3(-330, 0, -820), Vector3(-380, 0, -1040), Vector3(-370, 3, -1180), Vector3(-360, 9, -1290),
@@ -77,6 +81,20 @@ const POINTS := {
 		Vector3(120, 42, -1300), Vector3(150, 47, -1650), Vector3(160, 56, -1900), Vector3(160, 62, -2100),
 		Vector3(150, 56, -2300), Vector3(120, 47, -2600), Vector3(70, 43, -2950), Vector3(20, 38, -3300),
 		Vector3(-20, 28, -3600), Vector3(-40, 14, -3850), Vector3(-50, 3, -4050), Vector3(-50, 0, -4250)],
+	# Av. Niemeyer and the Elevado do Joá (cityscape build 2026-12-08): from the Leblon end the road
+	# climbs onto a ledge cut into the cliff, 25 to 40 m over the open Atlantic, under Vidigal and
+	# Dois Irmãos; the last third is the double-deck viaduct, ending in the tunnel under the Gávea.
+	"niemeyer": [Vector3(0, 0, 0), Vector3(0, 0, -240), Vector3(-30, 6, -480), Vector3(-110, 16, -700),
+		Vector3(-140, 26, -950), Vector3(-90, 33, -1200), Vector3(10, 38, -1400), Vector3(60, 40, -1640),
+		Vector3(30, 38, -1900), Vector3(-60, 36, -2120), Vector3(-90, 34, -2380), Vector3(-40, 32, -2620),
+		Vector3(40, 30, -2860), Vector3(80, 30, -3120), Vector3(60, 30, -3380), Vector3(10, 30, -3640),
+		Vector3(0, 30, -3900), Vector3(20, 30, -4120)],
+	# Niterói (cityscape build 2026-12-08): the Icaraí seafront facing Rio across the bay, the
+	# Itapuca rock in the water, then a climb onto the headland where the saucer museum stands.
+	"niteroi": [Vector3(0, 0, 0), Vector3(0, 0, -300), Vector3(-20, 0, -650), Vector3(-30, 0, -1000),
+		Vector3(-10, 0, -1350), Vector3(30, 0, -1700), Vector3(60, 0, -2050), Vector3(70, 1, -2350),
+		Vector3(40, 6, -2600), Vector3(-20, 13, -2820), Vector3(-80, 18, -3040), Vector3(-90, 18, -3260),
+		Vector3(-40, 16, -3480), Vector3(20, 12, -3700), Vector3(40, 10, -3920)],
 	"lapa": [Vector2(0, 0), Vector2(0, -190), Vector2(-70, -380), Vector2(-90, -600), Vector2(20, -790),
 		Vector2(50, -1000), Vector2(-40, -1210), Vector2(-60, -1480), Vector2(20, -1700), Vector2(60, -1950),
 		Vector2(0, -2160), Vector2(-80, -2300), Vector2(-110, -2450), Vector2(-20, -2530), Vector2(130, -2560),
@@ -108,6 +126,10 @@ func _ready() -> void:
 			_santa_teresa_scenery()
 		"ponte":
 			_ponte_scenery()
+		"niemeyer":
+			_niemeyer_scenery()
+		"niteroi":
+			_niteroi_scenery()
 		_:
 			_aterro_scenery()
 	_features()
@@ -478,9 +500,11 @@ func _static_box(xf: Transform3D, size: Vector3, surface := "concrete") -> void:
 # ---------------------------------------------------------------- build
 
 const HILLY := ["porto", "santa_teresa", "ponte"]
+## Raised over flat ground: the road body is the collision, the ground stays at 0 (the beach).
+const RAISED := ["copacabana", "niemeyer", "niteroi"]
 const ROAD_SURFACE := {"santa_teresa": "cobble"}
 const DISPLAY_NAMES := {"aterro": "Aterro", "lapa": "Lapa", "copacabana": "Copacabana", "porto": "Porto e Av. Brasil",
-	"santa_teresa": "Santa Teresa", "ponte": "Ponte Rio–Niterói"}
+	"santa_teresa": "Santa Teresa", "ponte": "Ponte Rio–Niterói", "niemeyer": "Av. Niemeyer e Joá", "niteroi": "Niterói"}
 
 
 func _ground() -> void:
@@ -497,6 +521,7 @@ func _ground() -> void:
 	sb.set_meta("surface_grip", TrackKit.SURFACES.get(ROAD_SURFACE.get(district_id, "asphalt"), 1.0))
 	add_child(sb)
 	var grass: Color = {"aterro": Color(0.30, 0.42, 0.20), "copacabana": Color(0.78, 0.72, 0.56), "porto": Color(0.36, 0.34, 0.30),
+		"niemeyer": Color(0.34, 0.32, 0.30), "niteroi": Color(0.76, 0.68, 0.50),
 		"santa_teresa": Color(0.24, 0.36, 0.18)}.get(district_id, Color(0.32, 0.30, 0.27))
 	if hilly:
 		_road_body()
@@ -513,6 +538,9 @@ func _ground() -> void:
 			_quad(Vector3(-3000, -60, 2000), Vector3(3000, -60, 2000), Vector3(3000, -60, -5000), Vector3(-3000, -60, -5000), grass.darkened(0.3))
 	else:
 		_quad(Vector3(-3000, 0, 2000), Vector3(3000, 0, 2000), Vector3(3000, 0, -5000), Vector3(-3000, 0, -5000), grass)
+		if district_id in RAISED:
+			_road_body()
+			_raised_sides()
 
 
 ## Hilly districts: the road surface itself is the collision, a trimesh following every climb and crest.
@@ -540,6 +568,80 @@ func _road_body() -> void:
 	sb.set_meta("surface_name", surf)
 	sb.set_meta("surface_grip", TrackKit.SURFACES.get(surf, 1.0))
 	add_child(sb)
+
+
+## Raised districts: the city side is a paved terrace at road height with a retaining face at its
+## back; the sea side drops 10 m to the sand down a seawall with buttresses and drain arches.
+func _raised_sides() -> void:
+	var cliff := district_id == "niemeyer"
+	var wall := Color(0.70, 0.67, 0.60) if not cliff else Color(0.44, 0.41, 0.38)
+	var stain := Color(0.52, 0.50, 0.46) if not cliff else Color(0.30, 0.29, 0.27)
+	var back := ROAD_HALF + WALK + 70.0
+	var sea := ROAD_HALF + WALK + 0.8
+	if not cliff:
+		_tstrip("paving", -back, -(ROAD_HALF + WALK), -0.05)
+	var s := 0.0
+	var i := 0
+	var open_from := joa_s() if cliff else length + 1.0
+	while s < length:
+		var e := minf(s + STEP, length)
+		if s >= open_from:
+			s = e
+			continue
+		var a := point_at(s, sea)
+		var b := point_at(e, sea)
+		if a.y > 0.3 or b.y > 0.3:
+			var a0 := Vector3(a.x, 0.0, a.z)
+			var b0 := Vector3(b.x, 0.0, b.z)
+			_quad(a + Vector3.UP * 0.02, b + Vector3.UP * 0.02, b0, a0, wall if i % 2 == 0 else wall.darkened(0.04))
+			# A dark tide-and-rain band along the foot.
+			var o := right_at(s) * 0.05
+			_quad(a0 + o + Vector3.UP * minf(1.4, a.y), b0 + o + Vector3.UP * minf(1.4, b.y), b0 + o + Vector3.UP * 0.01, a0 + o + Vector3.UP * 0.01, stain)
+			if cliff:
+				s = e
+				i += 1
+				continue
+			var ca := point_at(s, -back)
+			var cb := point_at(e, -back)
+			_quad(Vector3(ca.x, 0.0, ca.z), Vector3(cb.x, 0.0, cb.z), cb + Vector3.DOWN * 0.05, ca + Vector3.DOWN * 0.05, wall.darkened(0.1))
+		s = e
+		i += 1
+	# Buttresses every 24 m and a drain arch every fourth bay, read from the sand and the air.
+	s = 12.0
+	i = 0
+	while s < minf(length, open_from):
+		var p := point_at(s, sea)
+		if p.y > 2.0:
+			var f := forward_at(s)
+			var out := right_at(s)
+			var b := Basis.looking_at(f, Vector3.UP)
+			var foot := Vector3(p.x, 0.0, p.z)
+			_obox(Transform3D(b, foot + out * 0.6 + Vector3.UP * p.y * 0.5), Vector3(1.2, p.y, 1.4), wall.lightened(0.05))
+			_obox(Transform3D(b, foot + out * 0.45 + Vector3.UP * (p.y - 0.6)), Vector3(0.9, 0.5, 24.0), wall.lightened(0.08))
+			if i % 4 == 2:
+				_obox(Transform3D(b, foot + out * 0.04 + f * 12.0 + Vector3.UP * 1.1), Vector3(0.06, 2.2, 3.0), Color(0.16, 0.15, 0.14))
+		s += 24.0
+		i += 1
+
+
+## A point on the flat ground (y = 0) beside the road: beach items under the raised avenue.
+func _ground_at(s: float, lateral: float) -> Vector3:
+	var p := point_at(s, lateral)
+	if district_id in RAISED:
+		p.y = 0.0
+	return p
+
+
+## _tstrip on the flat ground.
+func _tstrip_ground(key: String, l0: float, l1: float, y: float, s0 := 0.0, s1 := -1.0) -> void:
+	if s1 < 0.0:
+		s1 = length
+	var s := s0
+	while s < s1:
+		var e := minf(s + STEP, s1)
+		kit.quad(key, _ground_at(s, l0) + Vector3.UP * y, _ground_at(e, l0) + Vector3.UP * y,
+			_ground_at(e, l1) + Vector3.UP * y, _ground_at(s, l1) + Vector3.UP * y)
+		s = e
 
 
 func _road() -> void:
@@ -632,6 +734,8 @@ func _palm(p: Vector3) -> void:
 		_rng.randf()
 	if r.randf() < 0.45:
 		return
+	if district_id == "copacabana" and offset_of(p) < route_length * 0.035 + 15.0:
+		return              # inside the Túnel Novo hill
 	var v: int = [0, 1, 0, 3, 2, 1][r.randi() % 6]
 	var sc := r.randf_range(0.8, 1.05) * (0.62 if v == 3 else 0.8)
 	var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * sc)
@@ -907,11 +1011,24 @@ func _aterro_scenery() -> void:
 	# Park on the right: lawn, palms, then the seawall and the bay.
 	_tstrip("lawn", ROAD_HALF + WALK + 0.8, ROAD_HALF + WALK + 34.0, 0.02)
 	_strip(ROAD_HALF + WALK + 34.0, ROAD_HALF + WALK + 37.0, 0.6, Color(0.70, 0.68, 0.62))
-	_tstrip("sea", ROAD_HALF + WALK + 37.0, ROAD_HALF + WALK + 900.0, -0.4)
+	_add_ocean(ROAD_HALF + WALK + 37.0, Ocean.BAY)
 	s = 15.0
 	while s < length - 60.0:
 		_palm(point_at(s, ROAD_HALF + WALK + _rng.randf_range(4.0, 28.0)))
 		s += _rng.randf_range(14.0, 26.0)
+	# The park's shade trees in loose groves, and rows of imperial palms on the city side.
+	var tr := RandomNumberGenerator.new()
+	tr.seed = 1965
+	s = 40.0
+	while s < length - 80.0:
+		for g in tr.randi_range(1, 3):
+			_tree(point_at(s + tr.randf_range(-12.0, 12.0), ROAD_HALF + WALK + tr.randf_range(8.0, 30.0)), tr.randf_range(6.5, 9.0), tr)
+		s += tr.randf_range(55.0, 110.0)
+	s = 300.0
+	while s < length - 200.0:
+		for k in 8:
+			_imperial_palm(point_at(s + k * 9.0, -(ROAD_HALF + 2.2)), tr.randf_range(19.0, 23.0), tr)
+		s += tr.randf_range(700.0, 1000.0)
 	s = 20.0
 	var k := 0
 	while s < length - 40.0:
@@ -1010,7 +1127,17 @@ func _pedestrians() -> void:
 
 ## The bay under the bridge, at sea level far below the deck.
 func _ponte_water() -> void:
-	_quad(Vector3(-4000, -1.0, 2500), Vector3(4000, -1.0, 2500), Vector3(4000, -1.0, -7000), Vector3(-4000, -1.0, -7000), Color(0.14, 0.34, 0.42))
+	var o := Ocean.plane(Vector3(0, 0, -2250), Vector2(4500, 5200), -1.0, Ocean.BAY)
+	o.top_level = true
+	add_child(o)
+
+
+## The sea beside the route (cityscape pass 2026-12-08): render/ocean.gdshader via world/ocean.gd.
+## It sits just above the ground plane (the old "sea" strips sat under it and never showed).
+func _add_ocean(shore_lat: float, preset: Dictionary) -> void:
+	var o := Ocean.along(self, shore_lat, 0.04, preset)
+	o.top_level = true
+	add_child(o)
 
 
 ## The bridge: box girder under the deck, piers down to the water every 80 m (taller on the
@@ -1243,9 +1370,20 @@ func _lamps_every(gap: float) -> void:
 
 ## Copacabana: hotel and apartment slabs on the left, the wave promenade, then sand, kiosks,
 ## beach umbrellas, volleyball nets and the open sea on the right.
+## Where the Copacabana buildings give way to the Leme rock and the cliff road.
+func leme_s() -> float:
+	return route_length * 0.86
+
+
 func _copacabana_scenery() -> void:
+	var bore_end := route_length * 0.035
+	_bore(0.0, bore_end)     # Túnel Novo: the run starts in the bore and comes out onto the beach
 	var s := 10.0
 	while s < length - 90.0:
+		if s > leme_s() or s < bore_end + 20.0:
+			_rng.randf_range(14.0, 24.0)
+			s += 20.0
+			continue
 		var w := _rng.randf_range(14.0, 24.0)
 		if int(s / 320.0) != int((s + w) / 320.0):
 			_side_street(s + w * 0.5, -1.0)
@@ -1255,13 +1393,13 @@ func _copacabana_scenery() -> void:
 			FACADES[_rng.randi() % FACADES.size()])
 		s += w + _rng.randf_range(1.0, 4.0)
 	_street_furniture(-1.0, 0.0, length - 90.0)
-	_tstrip("sand", ROAD_HALF + WALK + 0.8, ROAD_HALF + WALK + 70.0, 0.02)
-	_strip(ROAD_HALF + WALK + 70.0, ROAD_HALF + WALK + 74.0, 0.01, Color(0.92, 0.93, 0.90))   # surf
-	_tstrip("sea", ROAD_HALF + WALK + 74.0, ROAD_HALF + WALK + 1200.0, -0.3)
-	s = 40.0
-	while s < length - 80.0:
+	_tstrip_ground("sand", ROAD_HALF + WALK + 0.8, ROAD_HALF + WALK + 70.0, 0.02, bore_end - 10.0, leme_s() + 60.0)
+	_leme()
+	_add_ocean(ROAD_HALF + WALK + 70.0, Ocean.ATLANTIC)   # surf bands come from the water shader
+	s = bore_end + 40.0
+	while s < leme_s():
 		var lat := ROAD_HALF + WALK + _deco.randf_range(14.0, 60.0)
-		var p := point_at(s, lat)
+		var p := _ground_at(s, lat)
 		var b := Basis.looking_at(forward_at(s), Vector3.UP)
 		var r := _deco.randf()
 		if r < 0.55:
@@ -1278,7 +1416,7 @@ func _copacabana_scenery() -> void:
 		s += _deco.randf_range(14.0, 30.0)
 	s = 25.0
 	while s < length - 60.0:
-		_palm(point_at(s, ROAD_HALF + WALK + _rng.randf_range(1.5, 4.0)))
+		_palm(_ground_at(s, ROAD_HALF + WALK + _rng.randf_range(2.5, 5.0)))
 		s += _rng.randf_range(30.0, 50.0)
 	# Lifeguard posts on the sand every 700 m or so (art pass 2026-12-05): a white cabin on
 	# stilts with a red band, a lookout deck, a flag on a pole, the post number on a board.
@@ -1286,16 +1424,469 @@ func _copacabana_scenery() -> void:
 	pr.seed = 1976
 	var post_s := 260.0
 	var num := 3
-	while post_s < length - 150.0:
+	while post_s < leme_s() - 60.0:
 		_lifeguard_post(post_s, ROAD_HALF + WALK + pr.randf_range(28.0, 40.0), num)
 		post_s += pr.randf_range(620.0, 780.0)
 		num += 1
 	_lamps_every(40.0)
 
 
+## The Leme end: the morro's granite face on the city side, boulders and surf where the sand
+## ends, and the Mirante, a balcony on the sea side at the top of the climb.
+func _leme() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 1922
+	var s0 := leme_s()
+	var granite := [Color(0.46, 0.43, 0.40), Color(0.52, 0.49, 0.45), Color(0.40, 0.38, 0.36)]
+	var green := [Color(0.20, 0.34, 0.16), Color(0.26, 0.40, 0.18), Color(0.16, 0.30, 0.14)]
+	# Rock face rising from the back of the walk, ledges of scrub, the hill climbing behind.
+	var s := s0 - 40.0
+	var i := 0
+	while s < length - TUNNEL_DEPTH + 10.0:
+		var e := minf(s + 12.0, length)
+		var ramp := clampf((s - s0 + 40.0) / 80.0, 0.0, 1.0)
+		var h0 := (14.0 + 22.0 * sin(s * 0.013) + 10.0 * sin(s * 0.041)) * ramp
+		var h1 := (14.0 + 22.0 * sin(e * 0.013) + 10.0 * sin(e * 0.041)) * ramp
+		var l0 := -(ROAD_HALF + WALK + 1.2)
+		var a := point_at(s, l0)
+		var b := point_at(e, l0)
+		var a2 := point_at(s, l0 - 6.0) + Vector3.UP * (h0 + 4.0)
+		var b2 := point_at(e, l0 - 6.0) + Vector3.UP * (h1 + 4.0)
+		var col: Color = granite[i % 3]
+		_quad(a, b, b2, a2, col)
+		var a3 := point_at(s, l0 - 60.0) + Vector3.UP * (h0 + 45.0)
+		var b3 := point_at(e, l0 - 60.0) + Vector3.UP * (h1 + 45.0)
+		_quad(a2, b2, b3, a3, green[i % 3] if i % 4 != 1 else col.darkened(0.1))
+		if i % 3 == 0 and ramp > 0.5:
+			_foliage(point_at(s, l0 - 4.0) + Vector3.UP * (h0 * 0.7 + 2.0), Vector3(6.0, 3.0, 8.0), r, 4, green)
+		s = e
+		i += 1
+	# Boulders and surf at the foot of the cliff on the sea side.
+	s = s0 + 20.0
+	while s < length - 40.0:
+		var p := _ground_at(s, ROAD_HALF + WALK + r.randf_range(6.0, 40.0))
+		var rad := Vector3(r.randf_range(3.0, 7.0), r.randf_range(2.0, 4.5), r.randf_range(3.0, 7.0))
+		_clump(p + Vector3.UP * rad.y * 0.4, rad, Basis(Vector3.UP, r.randf() * TAU), granite[r.randi() % 3], r)
+		s += r.randf_range(8.0, 18.0)
+	_mirante(route_length * 0.93)
+
+
+## A balcony out over the drop: a paved bay on cantilevers with a white balustrade, a
+## coin telescope, a coconut stall, benches, two flame trees; the curve of the beach behind.
+func _mirante(s: float) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 1950
+	var len := 46.0
+	var out := 14.0
+	var white := Color(0.94, 0.93, 0.88)
+	var lat0 := ROAD_HALF + WALK + 0.8
+	var a := s - len * 0.5
+	while a < s + len * 0.5:
+		var e := a + 2.0
+		var y := point_at(a).y
+		var p0 := point_at(a, lat0)
+		var p1 := point_at(e, lat0)
+		var q0 := point_at(a, lat0 + out)
+		var q1 := point_at(e, lat0 + out)
+		kit.quad("paving", p0 + Vector3.UP * 0.03, p1 + Vector3.UP * 0.03, q1 + Vector3.UP * 0.03, q0 + Vector3.UP * 0.03)
+		_quad(p0 + Vector3.DOWN * 0.6, p1 + Vector3.DOWN * 0.6, q1 + Vector3.DOWN * 0.6, q0 + Vector3.DOWN * 0.6, Color(0.60, 0.58, 0.54))
+		_quad(q0 + Vector3.DOWN * 0.6, q1 + Vector3.DOWN * 0.6, q1, q0, Color(0.66, 0.64, 0.60))
+		# Balustrade: rail and balusters on the outer edge.
+		var f := (q1 - q0).normalized()
+		var b := Basis.looking_at(f, Vector3.UP)
+		_obox(Transform3D(b, (q0 + q1) * 0.5 + Vector3.UP * 1.05), Vector3(0.25, 0.12, 2.0), white)
+		_obox(Transform3D(b, (q0 + q1) * 0.5 + Vector3.UP * 0.12), Vector3(0.3, 0.24, 2.0), white.darkened(0.1))
+		for k in 3:
+			_obox(Transform3D(b, q0.lerp(q1, (k + 0.5) / 3.0) + Vector3.UP * 0.55), Vector3(0.12, 0.85, 0.12), white)
+		# Cantilever struts down into the rock every 6 m.
+		if int(a) % 6 == 0:
+			var foot := point_at(a, lat0 + 1.0) + Vector3.DOWN * 7.0
+			var d := q0 + Vector3.DOWN * 0.6 - foot
+			_obox(Transform3D(Basis.looking_at(d.normalized(), Vector3.FORWARD), (foot + q0) * 0.5), Vector3(0.5, 0.5, d.length()), Color(0.62, 0.60, 0.56))
+		a = e
+	# The gap in the sea-side wall leading onto it is just paint: the barrier stays (collision), the
+	# Mirante is a beat to look at while driving past at speed.
+	var c := point_at(s, lat0 + out * 0.5)
+	var fb := Basis.looking_at(forward_at(s), Vector3.UP)
+	var tel := point_at(s + 6.0, lat0 + out - 1.2)
+	_obox(Transform3D(fb, tel + Vector3.UP * 0.6), Vector3(0.14, 1.2, 0.14), Color(0.2, 0.3, 0.25))
+	_obox(Transform3D(fb.rotated(fb.x, -0.3), tel + Vector3.UP * 1.3), Vector3(0.24, 0.24, 0.7), Color(0.25, 0.40, 0.30))
+	var stall := point_at(s - 12.0, lat0 + 4.0)
+	_obox(Transform3D(fb, stall + Vector3.UP * 1.0), Vector3(1.8, 2.0, 2.4), Color(0.18, 0.50, 0.30))
+	_obox(Transform3D(fb, stall + Vector3.UP * 2.2), Vector3(2.6, 0.12, 3.2), Color(0.95, 0.80, 0.20))
+	for k in 6:
+		_obox(Transform3D(fb, stall + Vector3.UP * 0.25 + fb.z * (1.6 + 0.3 * k)), Vector3(0.35, 0.35, 0.35), Color(0.30, 0.55, 0.20))
+	for k in 2:
+		_bench(frame_at(s - 4.0 + k * 9.0, lat0 + out - 3.0, 0.0), 1.0, r)
+	_flamboyant(point_at(s - 18.0, lat0 + 3.0), 8.0, r)
+	_flamboyant(point_at(s + 18.0, lat0 + 3.0), 7.0, r)
+	mirantes.append(c)
+
+
+## Road profiles (research doc section 6, built 2026-12-08): which kind of road each stretch
+## of a corridor is, as fractions of route_length. Dev and mission-design data: the mission
+## builder reads it to pick jobs per stretch (profile_at). Visuals come from the builders.
+const PROFILES := {
+	"aterro": [[0.0, 1.0, "aterro_expressway"]],
+	"copacabana": [[0.0, 0.035, "tunel"], [0.035, 0.15, "avenida_orla"], [0.15, 0.86, "orla_elevada"], [0.86, 1.0, "estrada_encosta"]],
+	"lapa": [[0.0, 1.0, "rua_centro"]],
+	"porto": [[0.0, 1.0, "avenida_porto"]],
+	"santa_teresa": [[0.0, 1.0, "ladeira"]],
+	"ponte": [[0.0, 0.15, "pedagio"], [0.15, 1.0, "ponte"]],
+	"niemeyer": [[0.0, 0.12, "avenida_orla"], [0.12, 0.64, "estrada_encosta"], [0.64, 1.0, "elevado_duplo"]],
+	"niteroi": [[0.0, 0.62, "avenida_orla"], [0.62, 1.0, "estrada_encosta"]],
+}
+
+
+func profile_at(s: float) -> String:
+	var f := s / maxf(route_length, 1.0)
+	for p in PROFILES.get(district_id, []):
+		if f >= float(p[0]) and f < float(p[1]):
+			return str(p[2])
+	return "avenida"
+
+
+## A covered stretch: concrete portals, a dark bore with a strip of lamps on the ceiling, the
+## hill heaped over it. The existing barriers stay the walls, so collision is unchanged.
+func _bore(s0: float, s1: float) -> void:
+	var w := (ROAD_HALF + WALK) * 2.0 + 2.0
+	var portal := Color(0.75, 0.72, 0.66)
+	var rock := Color(0.32, 0.38, 0.26)
+	for sp in [s0, s1]:
+		var xf := frame_at(sp)
+		_obox(xf.translated_local(Vector3(0, 7.4, 0)), Vector3(w + 6.0, 1.6, 2.5), portal)
+		for side in [-1.0, 1.0]:
+			_obox(xf.translated_local(Vector3(side * (w * 0.5 + 1.5), 3.5, 0)), Vector3(3.0, 7.0, 2.5), portal)
+	var a := s0
+	var k := 0
+	while a < s1:
+		var b := minf(a + 10.0, s1)
+		var e := frame_at((a + b) * 0.5)
+		var ln := b - a + 0.3
+		_obox(e.translated_local(Vector3(0, 7.2, 0)), Vector3(w, 0.4, ln), Color(0.10, 0.10, 0.11))
+		for side in [-1.0, 1.0]:
+			_obox(e.translated_local(Vector3(side * (w * 0.5 + 0.2), 3.6, 0)), Vector3(0.4, 7.2, ln), Color(0.42, 0.42, 0.40) if k % 2 == 0 else Color(0.38, 0.38, 0.36))
+			_obox(e.translated_local(Vector3(side * (w * 0.5 - 0.05), 1.0, 0)), Vector3(0.1, 2.0, ln), Color(0.80, 0.70, 0.30))
+		if k % 2 == 0:
+			_gbox(e.translated_local(Vector3(0, 6.95, 0)), Vector3(0.5, 0.1, 4.0), Color(1.0, 0.78, 0.45))
+			lamp_spots.append(e.origin + Vector3.UP * 6.5)
+		_obox(e.translated_local(Vector3(0, 13.0, 0)).rotated_local(Vector3.UP, 0.12 * (k % 3 - 1)), Vector3(w + 50.0, 11.0, ln * 1.6), rock.darkened(0.04 * (k % 3)))
+		a = b
+		k += 1
+
+
+## Where the Icaraí seafront ends and the headland climb begins.
+func headland_s() -> float:
+	return route_length * 0.62
+
+
+func _niteroi_scenery() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 1573
+	var hs := headland_s()
+	# Icaraí: a wall of white and pastel 60s/70s slabs on the city side, shops at the foot.
+	var s := 10.0
+	while s < hs:
+		var w := r.randf_range(16.0, 26.0)
+		if int(s / 300.0) != int((s + w) / 300.0):
+			_side_street(s + w * 0.5, -1.0)
+			s += 22.0
+			continue
+		var col: Color = [Color(0.94, 0.93, 0.88), Color(0.90, 0.86, 0.76), Color(0.86, 0.90, 0.88), Color(0.95, 0.85, 0.70),
+			Color(0.82, 0.84, 0.86)][r.randi() % 5]
+		_building(s + w * 0.5, -1.0, 4.0 + r.randf() * 3.0, w, r.randf_range(16, 22), r.randf_range(30, 64), col)
+		s += w + r.randf_range(1.5, 4.0)
+	_street_furniture(-1.0, 0.0, hs)
+	# Narrow beach, then the bay with Rio on the far side.
+	_tstrip_ground("sand", ROAD_HALF + WALK + 0.8, ROAD_HALF + WALK + 34.0, 0.02, 0.0, hs + 40.0)
+	_add_ocean(ROAD_HALF + WALK + 34.0, Ocean.BAY)
+	s = 30.0
+	while s < hs:
+		_palm(_ground_at(s, ROAD_HALF + WALK + r.randf_range(2.5, 6.0)))
+		s += r.randf_range(26.0, 44.0)
+	s = 60.0
+	while s < hs - 40.0:
+		_tree(point_at(s, -(ROAD_HALF + 1.4)), r.randf_range(6.0, 7.5), r)
+		s += r.randf_range(60.0, 110.0)
+	_itapuca(route_length * 0.38)
+	# The headland: granite and scrub on the city side, the museum out on the point.
+	_cliff_face(hs, length, r)
+	s = hs
+	while s < length - 40.0:
+		var p := _ground_at(s, ROAD_HALF + WALK + r.randf_range(4.0, 30.0))
+		var rad := Vector3(r.randf_range(3.0, 7.0), r.randf_range(2.0, 4.5), r.randf_range(3.0, 7.0))
+		_clump(p + Vector3.UP * rad.y * 0.3, rad, Basis(Vector3.UP, r.randf() * TAU), [Color(0.50, 0.46, 0.42), Color(0.44, 0.41, 0.38)][r.randi() % 2], r)
+		s += r.randf_range(10.0, 20.0)
+	_saucer_museum(route_length * 0.84)
+	_mirante(route_length * 0.80)
+	# Boats moored off the beach.
+	for i in 8:
+		var p := _ground_at(r.randf_range(100.0, hs), ROAD_HALF + WALK + r.randf_range(70.0, 300.0))
+		var b := Basis(Vector3.UP, r.randf() * TAU)
+		_obox(Transform3D(b, p + Vector3.UP * 0.3), Vector3(2.6, 0.9, 7.5), Color(0.92, 0.90, 0.86))
+		_obox(Transform3D(b, p + Vector3.UP * 1.0), Vector3(1.8, 0.7, 2.6), [Color(0.20, 0.40, 0.70), Color(0.80, 0.25, 0.15)][i % 2])
+	_lamps_every(40.0)
+
+
+## Itapuca: the rock standing in the water off the beach, a hole worn through it.
+func _itapuca(s: float) -> void:
+	var c := _ground_at(s, ROAD_HALF + WALK + 70.0)
+	var r := RandomNumberGenerator.new()
+	r.seed = 77
+	var granite := [Color(0.50, 0.46, 0.42), Color(0.56, 0.52, 0.47), Color(0.44, 0.41, 0.38)]
+	var f := forward_at(s)
+	for part in [[-9.0, 9.0, 11.0], [9.0, 8.0, 9.0], [0.0, 17.0, 5.0]]:
+		var p: Vector3 = c + f * float(part[0]) + Vector3.UP * float(part[1])
+		var rad := Vector3(7.0, float(part[2]), 7.5)
+		_clump(p, rad, Basis(Vector3.UP, r.randf() * TAU), granite[r.randi() % 3], r)
+	_foliage(c + Vector3.UP * 21.0, Vector3(8.0, 3.0, 6.0), r, 3, [Color(0.24, 0.38, 0.18), Color(0.30, 0.44, 0.20)])
+
+
+## The museum on the point (invented for the game, not a copy of any building): two white
+## discs stacked on three raked legs over a round pool, a band of dark glass between them, a
+## straight white ramp climbing to the upper door. Floodlit at night.
+func _saucer_museum(s: float) -> void:
+	var c := point_at(s, ROAD_HALF + WALK + 48.0)
+	var white := Color(0.96, 0.96, 0.93)
+	var glass := Color(0.12, 0.18, 0.22)
+	var f := forward_at(s)
+	var rt := right_at(s)
+	# Pool.
+	_disc_d(c + Vector3.UP * 0.05, 34.0, 0.3, Color(0.30, 0.55, 0.62))
+	_disc_d(c + Vector3.UP * 0.02, 37.0, 0.25, Color(0.80, 0.78, 0.72))
+	# Three raked legs.
+	for k in 3:
+		var a := TAU * k / 3.0 + 0.4
+		var foot := c + Vector3(cos(a), 0, sin(a)) * 9.0
+		var head := c + Vector3(cos(a), 0, sin(a)) * 3.5 + Vector3.UP * 9.0
+		var d := head - foot
+		_obox(Transform3D(Basis.looking_at(d.normalized(), Vector3.FORWARD), (foot + head) * 0.5), Vector3(1.6, 1.6, d.length()), white.darkened(0.05))
+	_trunk(c, c + Vector3.UP * 9.5, 4.0, white.darkened(0.08))
+	# Lower disc flaring out, the glass band, the upper disc.
+	for j in 4:
+		var y := 9.0 + j * 1.0
+		var rad := 12.0 + j * 4.5
+		_disc_d(c + Vector3.UP * y, rad, 1.0, white)
+	_disc_d(c + Vector3.UP * 13.0, 25.0, 2.4, glass)
+	for j in 3:
+		_disc_d(c + Vector3.UP * (15.4 + j * 0.9), 27.0 - j * 3.5, 0.9, white)
+	# The ramp from the road side up to the glass band.
+	var a0 := point_at(s - 30.0, ROAD_HALF + WALK + 6.0) + Vector3.UP * 0.2
+	var a1 := c - rt * 22.0 + Vector3.UP * 13.0
+	var d := a1 - a0
+	var b := Basis.looking_at(d.normalized(), Vector3.UP)
+	_obox(Transform3D(b, (a0 + a1) * 0.5), Vector3(4.0, 0.5, d.length()), white)
+	for side in [-1.0, 1.0]:
+		_obox(Transform3D(b, (a0 + a1) * 0.5 + b.x * side * 1.9 + Vector3.UP * 0.6), Vector3(0.12, 0.8, d.length()), white.darkened(0.1))
+	for k in 5:
+		var t := (k + 0.5) / 5.0
+		var top := a0.lerp(a1, t)
+		_obox(Transform3D(Basis(), (top + Vector3(top.x, 0.0, top.z)) * 0.5), Vector3(0.7, top.y, 0.7), white.darkened(0.06))
+	lamp_spots.append(c + Vector3.UP * 4.0 - rt * 20.0)
+	lamp_spots.append(c + Vector3.UP * 4.0 + f * 20.0)
+
+
+func _disc_d(c: Vector3, r: float, h: float, col: Color) -> void:
+	var seg := 32
+	for i in seg:
+		var a0 := TAU * i / seg
+		var a1 := TAU * (i + 1) / seg
+		var p0 := c + Vector3(cos(a0) * r, 0, sin(a0) * r)
+		var p1 := c + Vector3(cos(a1) * r, 0, sin(a1) * r)
+		_quad(p0, p1, p1 + Vector3.UP * h, p0 + Vector3.UP * h, col)
+		_quad(c + Vector3.UP * h, p0 + Vector3.UP * h, p1 + Vector3.UP * h, c + Vector3.UP * h, col.lightened(0.04))
+		_quad(c, p1, p0, c, col.darkened(0.15))
+
+
+## Where the Niemeyer ledge becomes the Joá double-deck viaduct.
+func joa_s() -> float:
+	return route_length * 0.64
+
+
+func _niemeyer_scenery() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 1916
+	_add_ocean(ROAD_HALF + WALK + 4.0, Ocean.ATLANTIC)
+	# The Leblon end: a few slab blocks on the city side before the climb.
+	var s := 10.0
+	while s < 220.0:
+		var w := r.randf_range(14.0, 22.0)
+		_building(s + w * 0.5, -1.0, 3.0, w, 18.0, r.randf_range(24.0, 40.0), FACADES[r.randi() % FACADES.size()])
+		s += w + 2.0
+	_cliff_face(240.0, length, r)
+	_vidigal(route_length * 0.16, route_length * 0.50, r)
+	_dois_irmaos(route_length * 0.30)
+	_joa(joa_s(), length - TUNNEL_DEPTH)
+	_gavea_over_tunnel()
+	# Wave-washed boulders along the foot, the surf breaking on them.
+	s = 260.0
+	while s < length - 40.0:
+		var p := _ground_at(s, ROAD_HALF + WALK + r.randf_range(2.0, 26.0))
+		var rad := Vector3(r.randf_range(3.0, 8.0), r.randf_range(2.0, 5.0), r.randf_range(3.0, 8.0))
+		_clump(p + Vector3.UP * rad.y * 0.3, rad, Basis(Vector3.UP, r.randf() * TAU), [Color(0.40, 0.38, 0.36), Color(0.48, 0.45, 0.42)][r.randi() % 2], r)
+		s += r.randf_range(10.0, 22.0)
+	_mirante(route_length * 0.40)
+	# Almond and ipê trees clinging to the cliff ledge on the city side.
+	s = 300.0
+	while s < joa_s():
+		_tree(point_at(s, -(ROAD_HALF + WALK + 0.6)), r.randf_range(5.0, 7.0), r)
+		s += r.randf_range(70.0, 140.0)
+	_lamps_every(50.0)
+
+
+## A cut granite face on the city side from s0 to s1, ledges of scrub, the slope going on up.
+func _cliff_face(s0: float, s1: float, r: RandomNumberGenerator) -> void:
+	var granite := [Color(0.62, 0.58, 0.52), Color(0.68, 0.64, 0.57), Color(0.56, 0.53, 0.48)]
+	var green := [Color(0.30, 0.46, 0.22), Color(0.36, 0.52, 0.24), Color(0.26, 0.42, 0.20)]
+	var s := s0
+	var i := 0
+	while s < s1:
+		var e := minf(s + 12.0, s1)
+		var ramp := clampf((s - s0) / 80.0, 0.0, 1.0)
+		var h0 := (16.0 + 14.0 * sin(s * 0.011) + 8.0 * sin(s * 0.037)) * ramp
+		var h1 := (16.0 + 14.0 * sin(e * 0.011) + 8.0 * sin(e * 0.037)) * ramp
+		var l0 := -(ROAD_HALF + WALK + 1.2)
+		var a := point_at(s, l0)
+		var b := point_at(e, l0)
+		var a2 := point_at(s, l0 - 5.0) + Vector3.UP * (h0 + 3.0)
+		var b2 := point_at(e, l0 - 5.0) + Vector3.UP * (h1 + 3.0)
+		var col: Color = granite[i % 3]
+		_quad(a, b, b2, a2, col)
+		var a3 := point_at(s, l0 - 90.0) + Vector3.UP * (h0 + 28.0)
+		var b3 := point_at(e, l0 - 90.0) + Vector3.UP * (h1 + 28.0)
+		_quad(a2, b2, b3, a3, green[i % 3] if i % 5 != 2 else col.darkened(0.1))
+		if i % 3 == 0 and ramp > 0.5:
+			_foliage(point_at(s, l0 - 4.0) + Vector3.UP * (h0 * 0.8 + 2.0), Vector3(6.0, 3.0, 8.0), r, 4, green)
+		s = e
+		i += 1
+
+
+## Vidigal: brick and raw-block houses stacked up the slope above the cliff, roofs of slab and
+## asbestos sheet, water tanks, a few painted walls; lit windows at night come from the glow pass.
+func _vidigal(s0: float, s1: float, r: RandomNumberGenerator) -> void:
+	var walls := [Color(0.62, 0.36, 0.26), Color(0.70, 0.44, 0.30), Color(0.66, 0.64, 0.60), Color(0.80, 0.74, 0.62),
+		Color(0.56, 0.34, 0.24), Color(0.74, 0.58, 0.40), Color(0.50, 0.62, 0.70), Color(0.86, 0.80, 0.52)]
+	for n in 420:
+		var s := r.randf_range(s0, s1)
+		var lat := -(ROAD_HALF + WALK + r.randf_range(18.0, 150.0))
+		var up := (-lat - ROAD_HALF - WALK - 6.0) / 85.0 * 25.0          # follows the slope plane
+		var base := point_at(s, lat) + Vector3.UP * (up + 19.0 + 14.0 * sin(s * 0.011) + 8.0 * sin(s * 0.037))
+		var w := r.randf_range(3.5, 6.0)
+		var d := r.randf_range(3.5, 6.0)
+		var h := r.randf_range(2.8, 3.0) * r.randi_range(1, 3)
+		var b := Basis(Vector3.UP, atan2(forward_at(s).x, forward_at(s).z) + r.randf_range(-0.2, 0.2))
+		var col: Color = walls[r.randi() % walls.size()]
+		_obox(Transform3D(b, base + Vector3.UP * (h * 0.5 - 1.5)), Vector3(w, h + 3.0, d), col)
+		_obox(Transform3D(b, base + Vector3.UP * (h - 1.4)), Vector3(w + 0.3, 0.18, d + 0.3), Color(0.58, 0.57, 0.54))
+		if r.randf() < 0.35:
+			_obox(Transform3D(b, base + Vector3.UP * (h - 0.6) + b.x * w * 0.25), Vector3(1.1, 1.1, 1.1), Color(0.20, 0.32, 0.52))
+		if r.randf() < 0.5:
+			_gbox(Transform3D(b, base + Vector3.UP * (h * 0.5 - 0.6) + b.z * (d * 0.5 + 0.02)), Vector3(0.8, 0.8, 0.03), Color(1.0, 0.80, 0.45))
+
+
+## The two brothers standing over the cliff road: a pair of granite domes on forested shoulders,
+## near enough that the camera looks up at them.
+func _dois_irmaos(s: float) -> void:
+	var granite := Color(0.48, 0.45, 0.42)
+	var forest := Color(0.22, 0.34, 0.17)
+	var peaks := [[s, -430.0, 240.0, 520.0], [s + 360.0, -470.0, 220.0, 450.0]]
+	for pk in peaks:
+		var c := point_at(pk[0], pk[1])
+		c.y = 0.0
+		var rad: float = pk[2]
+		var h: float = pk[3]
+		var seg := 28
+		var rings := 10
+		var lean := -right_at(s) * rad * 0.25
+		for j in rings:
+			for i in seg:
+				var pts := []
+				for yy in [float(j) / rings, float(j + 1) / rings]:
+					for aa in [TAU * i / seg, TAU * (i + 1) / seg]:
+						var w := pow(maxf(1.0 - pow(yy, 1.6), 0.0), 0.6) + 0.4 * pow(1.0 - yy, 3.0)
+						var wob := 1.0 + 0.06 * sin(aa * 4.0 + yy * 3.0)
+						pts.append(c + lean * yy * yy + Vector3(cos(aa), 0, sin(aa)) * rad * w * wob + Vector3.UP * yy * h)
+				var y := (float(j) + 0.5) / rings
+				var col := forest.lerp(granite, smoothstep(0.35, 0.6, y + 0.08 * sin(i * 1.7)))
+				_quad(pts[0], pts[1], pts[3], pts[2], col)
+
+
+## Pedra da Gávea: the flat-topped granite block the tunnel bores under, filling the forward
+## view along the whole viaduct.
+func _gavea_over_tunnel() -> void:
+	var c := point_at(length, 0.0) + forward_at(length) * 380.0
+	c.y = 0.0
+	var granite := Color(0.50, 0.47, 0.43)
+	var forest := Color(0.22, 0.34, 0.17)
+	var seg := 32
+	for tier in [[640.0, 0.0, 520.0], [430.0, 500.0, 300.0]]:
+		var rad: float = tier[0]
+		var y0: float = tier[1]
+		var h: float = tier[2]
+		for j in 8:
+			for i in seg:
+				var pts := []
+				for yy in [float(j) / 8.0, float(j + 1) / 8.0]:
+					for aa in [TAU * i / seg, TAU * (i + 1) / seg]:
+						var w: float = 1.0 - 0.35 * yy * yy + (0.3 * pow(1.0 - yy, 3.0) if y0 == 0.0 else 0.0)
+						var wob := 1.0 + 0.05 * sin(aa * 5.0 + yy * 2.0)
+						pts.append(c + Vector3(cos(aa) * 1.25, 0, sin(aa)) * rad * w * wob + Vector3.UP * (y0 + yy * h))
+				var y := (float(j) + 0.5) / 8.0
+				var col: Color = forest.lerp(granite, smoothstep(0.3, 0.7, y)) if y0 == 0.0 else granite.darkened(0.06 * (i % 3))
+				_quad(pts[0], pts[1], pts[3], pts[2], col)
+	# The flat top.
+	for i in seg:
+		var a0 := TAU * i / seg
+		var a1 := TAU * (i + 1) / seg
+		var top := c + Vector3.UP * 800.0
+		var e0 := top + Vector3(cos(a0) * 1.25, 0, sin(a0)) * 430.0 * 0.65
+		var e1 := top + Vector3(cos(a1) * 1.25, 0, sin(a1)) * 430.0 * 0.65
+		_quad(top, e0, e1, top, granite.lightened(0.05))
+
+
+## The Elevado do Joá: the road runs out over the water on a viaduct, a second deck carried
+## overhead on portal frames; pillars stand outside the barriers so nothing new is in the lanes.
+func _joa(s0: float, s1: float) -> void:
+	var conc := Color(0.68, 0.66, 0.62)
+	var dark := Color(0.40, 0.39, 0.37)
+	var half := ROAD_HALF + WALK + 1.0
+	var s := s0
+	while s < s1:
+		var e := minf(s + STEP, s1)
+		# Deck edge fascia and underside of the lower deck.
+		var a0 := point_at(s, -half)
+		var a1 := point_at(s, half)
+		var b0 := point_at(e, -half)
+		var b1 := point_at(e, half)
+		_quad(a0 + Vector3.DOWN * 1.6, b0 + Vector3.DOWN * 1.6, b1 + Vector3.DOWN * 1.6, a1 + Vector3.DOWN * 1.6, dark)
+		_quad(a1, b1, b1 + Vector3.DOWN * 1.6, a1 + Vector3.DOWN * 1.6, conc)
+		# Upper deck: slab, fascia both sides, the underside lit at night by the lamps below.
+		var up := Vector3.UP * 9.0
+		_quad(a0 + up, b0 + up, b1 + up, a1 + up, dark.darkened(0.2))
+		_quad(a0 + up + Vector3.UP * 1.4, b0 + up + Vector3.UP * 1.4, b1 + up + Vector3.UP * 1.4, a1 + up + Vector3.UP * 1.4, conc.darkened(0.1))
+		for side in [a0, a1]:
+			var sb: Vector3 = b0 if side == a0 else b1
+			_quad(side + up, sb + up, sb + up + Vector3.UP * 1.4, side + up + Vector3.UP * 1.4, conc)
+		s = e
+	s = s0 + 15.0
+	var k := 0
+	while s < s1:
+		var xf := frame_at(s)
+		var y := xf.origin.y
+		for side in [-1.0, 1.0]:
+			# Portal legs from the sea floor to the upper deck, outside the barrier line.
+			var p := point_at(s, side * (half + 0.6))
+			_obox(Transform3D(xf.basis, Vector3(p.x, (p.y + 10.4) * 0.5, p.z)), Vector3(1.4, p.y + 10.4, 1.6), conc if k % 2 == 0 else conc.darkened(0.04))
+		_obox(xf.translated_local(Vector3(0, 9.0 - 0.7, 0)), Vector3(half * 2.0 + 2.6, 1.0, 1.8), conc.darkened(0.08))
+		# Central pier under the lower deck.
+		_obox(Transform3D(xf.basis, Vector3(xf.origin.x, (y - 1.6) * 0.5, xf.origin.z)), Vector3(6.0, y - 1.6, 2.4), conc.darkened(0.06))
+		s += 32.0
+		k += 1
+
+
 func _lifeguard_post(s: float, lat: float, num: int) -> void:
 	var b := Basis.looking_at(-right_at(s), Vector3.UP)    # the cabin faces the sea side
-	var p := point_at(s, lat)
+	var p := _ground_at(s, lat)
 	var white := Color(0.95, 0.94, 0.90)
 	var red := Color(0.80, 0.16, 0.12)
 	for x in [-1.6, 1.6]:
@@ -1479,8 +2070,10 @@ func _features() -> void:
 	var concrete := Color(0.70, 0.68, 0.63)
 	var span := (ROAD_HALF + WALK) * 2.0 + 24.0
 	var spots: Array = {"aterro": [0.18, 0.47, 0.78], "porto": [0.12, 0.72], "copacabana": [0.55], "santa_teresa": [0.33, 0.83]}.get(district_id, [0.24, 0.64, 0.88])
-	if district_id == "ponte":
+	if district_id in ["ponte", "niemeyer"]:
 		spots = []
+	elif district_id == "niteroi":
+		spots = [0.30]
 	for f in spots:
 		var xf := frame_at(route_length * f)
 		if district_id in ["aterro", "porto"]:
@@ -1501,8 +2094,9 @@ func _features() -> void:
 			_obox(xf.translated_local(Vector3(0, 6.2, 0)), Vector3(w, 0.4, 2.6), Color(0.55, 0.30, 0.20))
 			for side in [-1.0, 1.0]:
 				_obox(xf.translated_local(Vector3(0, 6.9, side * 1.25)), Vector3(w, 1.0, 0.08), Color(0.12, 0.12, 0.12))
-	if district_id == "aterro":
-		for seg in [[0.08, 0.30], [0.52, 0.70]]:
+	var med_segs: Array = {"aterro": [[0.08, 0.30], [0.52, 0.70]], "niteroi": [[0.05, 0.27], [0.34, 0.56]]}.get(district_id, [])
+	if not med_segs.is_empty():
+		for seg in med_segs:
 			var s0: float = route_length * seg[0]
 			while s0 < route_length * seg[1]:
 				var s1 := minf(s0 + 110.0, route_length * seg[1])
@@ -1661,7 +2255,127 @@ func _clump(c: Vector3, rad: Vector3, b: Basis, col: Color, r: RandomNumberGener
 
 
 ## A shade tree: a leaning trunk that forks, and a broad canopy of overlapping clumps.
+## Rio's street and park trees (cityscape build 2026-12-08). Each district has its own mix; the
+## species is picked from the spot, so a tree never changes between runs.
+const TREE_MIX := {
+	"aterro": ["amendoeira", "flamboyant", "ipe_amarelo", "amendoeira", "generic"],
+	"copacabana": ["amendoeira", "amendoeira", "flamboyant", "generic"],
+	"lapa": ["amendoeira", "generic", "ipe_roxo", "generic"],
+	"santa_teresa": ["flamboyant", "generic", "ipe_amarelo", "ipe_roxo", "generic"],
+	"porto": ["amendoeira", "generic", "generic"],
+	"niteroi": ["amendoeira", "flamboyant", "ipe_amarelo", "amendoeira"],
+	"niemeyer": ["amendoeira", "ipe_amarelo", "generic"],
+	"ponte": ["generic"],
+}
+
+
 func _tree(p: Vector3, h: float, r: RandomNumberGenerator) -> void:
+	var mix: Array = TREE_MIX.get(district_id, ["generic"])
+	var pick: String = mix[absi(hash(Vector2i(roundi(p.x), roundi(p.z)))) % mix.size()]
+	match pick:
+		"amendoeira":
+			_amendoeira(p, h * 1.15, r)
+			return
+		"flamboyant":
+			_flamboyant(p, h * 1.1, r)
+			return
+		"ipe_amarelo":
+			_ipe(p, h * 1.2, r, [Color(0.98, 0.82, 0.16), Color(0.95, 0.74, 0.10), Color(1.0, 0.88, 0.30)])
+			return
+		"ipe_roxo":
+			_ipe(p, h * 1.1, r, [Color(0.78, 0.40, 0.66), Color(0.70, 0.32, 0.60), Color(0.86, 0.52, 0.74)])
+			return
+	_generic_tree(p, h, r)
+
+
+func _trunk(a: Vector3, b: Vector3, w: float, col: Color) -> void:
+	var d := b - a
+	_obox(Transform3D(Basis.looking_at(d.normalized(), Vector3.FORWARD if absf(d.normalized().y) > 0.99 else Vector3.UP), (a + b) * 0.5), Vector3(w, w, d.length()), col)
+
+
+## Amendoeira (tropical almond): a straight trunk with horizontal tiers of branches, flat layered
+## pads of big leaves, some of them turned red and orange.
+func _amendoeira(p: Vector3, h: float, r: RandomNumberGenerator) -> void:
+	var bark := Color(0.34, 0.30, 0.26)
+	var top := p + Vector3.UP * h
+	_trunk(p, top, 0.34, bark)
+	var greens := [Color(0.16, 0.38, 0.14), Color(0.22, 0.44, 0.16), Color(0.14, 0.32, 0.12), Color(0.20, 0.40, 0.15)]
+	var reds := [Color(0.72, 0.22, 0.10), Color(0.86, 0.46, 0.12)]
+	var tiers := 4
+	for t in tiers:
+		var y := h * (0.42 + 0.17 * t)
+		var spread := h * (0.55 - 0.09 * t)
+		var arms := 4 if t < 2 else 3
+		for k in arms:
+			var a := TAU * k / arms + t * 0.7 + r.randf() * 0.5
+			var dir := Vector3(cos(a), 0.12, sin(a))
+			var tip := p + Vector3.UP * y + dir * spread
+			_trunk(p + Vector3.UP * y, tip, 0.14, bark.lightened(0.05))
+			var col: Color = reds[r.randi() % reds.size()] if r.randf() < 0.18 else greens[r.randi() % greens.size()]
+			_clump(tip - dir * spread * 0.25 + Vector3.UP * 0.25, Vector3(spread * 0.55, h * 0.06, spread * 0.55), Basis(Vector3.UP, a), col, r)
+	_clump(top, Vector3(h * 0.16, h * 0.07, h * 0.16), Basis(), greens[0], r)
+	_obox(Transform3D(Basis(), p + Vector3.UP * 0.12), Vector3(1.2, 0.24, 1.2), Color(0.55, 0.52, 0.47))
+
+
+## Flamboyant: a short trunk forking low into a wide flat umbrella, the crown splashed with
+## scarlet flowers over feathery green.
+func _flamboyant(p: Vector3, h: float, r: RandomNumberGenerator) -> void:
+	var bark := Color(0.42, 0.38, 0.32)
+	var fork := p + Vector3.UP * h * 0.38
+	_trunk(p, fork, 0.42, bark)
+	var reds := [Color(0.90, 0.20, 0.08), Color(0.96, 0.34, 0.10), Color(0.82, 0.14, 0.08)]
+	var greens := [Color(0.24, 0.44, 0.16), Color(0.30, 0.50, 0.18)]
+	for k in 4:
+		var a := TAU * k / 4.0 + r.randf() * 0.6
+		var tip := fork + Vector3(cos(a) * h * 0.45, h * 0.36, sin(a) * h * 0.45)
+		_trunk(fork, tip, 0.22, bark)
+	var crown := p + Vector3.UP * h * 0.82
+	for i in 12:
+		var a := r.randf() * TAU
+		var d := sqrt(r.randf()) * h * 0.62
+		var c := crown + Vector3(cos(a) * d, r.randf_range(-0.05, 0.08) * h, sin(a) * d)
+		var col: Color = reds[r.randi() % reds.size()] if r.randf() < 0.62 else greens[r.randi() % greens.size()]
+		_clump(c, Vector3(h * 0.22, h * 0.07, h * 0.22), Basis(Vector3.UP, a), col, r)
+	_obox(Transform3D(Basis(), p + Vector3.UP * 0.12), Vector3(1.2, 0.24, 1.2), Color(0.55, 0.52, 0.47))
+
+
+## Ipê in bloom: a slender, crooked trunk and an open round crown that is all flowers, no leaves.
+func _ipe(p: Vector3, h: float, r: RandomNumberGenerator, blooms: Array) -> void:
+	var bark := Color(0.30, 0.26, 0.22)
+	var mid := p + Vector3(r.randf_range(-0.6, 0.6), h * 0.45, r.randf_range(-0.6, 0.6))
+	var top := p + Vector3(r.randf_range(-0.8, 0.8), h * 0.78, r.randf_range(-0.8, 0.8))
+	_trunk(p, mid, 0.3, bark)
+	_trunk(mid, top, 0.22, bark)
+	for k in 3:
+		var a := TAU * k / 3.0 + r.randf()
+		_trunk(mid, top + Vector3(cos(a), 0.1, sin(a)) * h * 0.25, 0.12, bark)
+	_foliage(top + Vector3.UP * h * 0.08, Vector3(h * 0.48, h * 0.32, h * 0.48), r, 9, blooms)
+	_obox(Transform3D(Basis(), p + Vector3.UP * 0.12), Vector3(1.2, 0.24, 1.2), Color(0.55, 0.52, 0.47))
+
+
+## Imperial palm: a smooth grey column 20 m and more, a green crownshaft, a small crown of
+## arching fronds. Planted in rows, as on the old avenues of Flamengo and Botafogo.
+func _imperial_palm(p: Vector3, h: float, r: RandomNumberGenerator) -> void:
+	var grey := Color(0.68, 0.66, 0.62)
+	_trunk(p, p + Vector3.UP * h * 0.86, 0.62, grey)
+	_obox(Transform3D(Basis(), p + Vector3.UP * 0.6), Vector3(0.9, 1.2, 0.9), grey.darkened(0.08))     # swollen foot
+	_static_box(Transform3D(Basis(), p + Vector3.UP * 1.5), Vector3(0.7, 3.0, 0.7))
+	var shaft := p + Vector3.UP * h * 0.86
+	_trunk(shaft, shaft + Vector3.UP * h * 0.08, 0.5, Color(0.36, 0.52, 0.26))
+	var crown := shaft + Vector3.UP * h * 0.08
+	var frond := Color(0.20, 0.40, 0.16)
+	for k in 9:
+		var a := TAU * k / 9.0 + r.randf() * 0.3
+		var out := Vector3(cos(a), 0, sin(a))
+		var mid := crown + out * h * 0.13 + Vector3.UP * h * 0.06
+		var tip := crown + out * h * 0.24 + Vector3.DOWN * h * 0.05
+		for seg in [[crown, mid], [mid, tip]]:
+			var d: Vector3 = seg[1] - seg[0]
+			var b := Basis.looking_at(d.normalized(), Vector3.UP)
+			_obox(Transform3D(b, (seg[0] + seg[1]) * 0.5), Vector3(h * 0.05, 0.06, d.length()), frond.lightened(0.06 * (k % 3)))
+
+
+func _generic_tree(p: Vector3, h: float, r: RandomNumberGenerator) -> void:
 	var bark := Color(0.36, 0.28, 0.20)
 	var lean := Vector3(r.randf_range(-0.25, 0.25), 0, r.randf_range(-0.25, 0.25))
 	var top := p + Vector3.UP * h * 0.62 + lean * h * 0.2

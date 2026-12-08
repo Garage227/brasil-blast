@@ -152,7 +152,7 @@ static func texture(key: String) -> ImageTexture:
 		"grass", "lawn":
 			t = _noise_tex(Color(0.28, 0.46, 0.20) if parts[0] == "lawn" else Color(0.30, 0.40, 0.22), 0.10, r)
 		"sand":
-			t = _noise_tex(Color(0.92, 0.84, 0.64), 0.08, r)
+			t = _noise_tex(Color(0.84, 0.72, 0.50), 0.08, r)
 		"concrete":
 			t = _noise_tex(Color(0.62, 0.60, 0.56), 0.10, r)
 		"sea":
