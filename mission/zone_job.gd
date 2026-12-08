@@ -8,6 +8,9 @@ extends Node
 ## Sets `goal_point` (HUD map dot, test driver) and the run's objective lines.
 
 const _JOB_MODS := preload("res://mission/job_mods.gd")
+## Preloaded, not by class_name: a .bat launch with a stale class cache knows neither (grey-screen rule).
+const _BOSS_RUNNER := preload("res://mission/boss_runner.gd")
+const _BOSS_DEF := preload("res://mission/boss_def.gd")
 
 var run: Node                       ## RunController
 var zone: Zone
@@ -124,8 +127,8 @@ func _setup_kind() -> void:
 		"chefe":
 			# Boss fight (Mission Builder Manual 2026-12-08): {kind: chefe, boss: <BossDef id>, spawn: marker}.
 			var o: Dictionary = _obj.get("chefe", {})
-			_boss = BossRunner.new()
-			_boss.setup(run, self, zone, BossDef.load_id(String(o.get("boss", ""))), String(o.get("spawn", "h1")))
+			_boss = _BOSS_RUNNER.new()
+			_boss.setup(run, self, zone, _BOSS_DEF.load_id(String(o.get("boss", ""))), String(o.get("spawn", "h1")))
 		"piloto":
 			_setup_piloto()
 		"teste":
@@ -674,7 +677,7 @@ func _tick_postos(pp: Vector3) -> void:
 		run._end(false, "Tempo! Faltaram %d postos." % _left.size())
 
 
-var _boss: BossRunner = null
+var _boss: _BOSS_RUNNER = null
 
 ## Boss fight: the BossRunner drives the boss; the job ends when he's down, you're out of time,
 ## or (his last phase) he gets out through an exit.

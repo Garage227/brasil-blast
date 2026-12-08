@@ -1,5 +1,7 @@
 class_name BossRunner
 extends RefCounted
+
+const _BOSS_DEF := preload("res://mission/boss_def.gd")   ## not by class_name: stale class caches
 ## Runs one boss fight inside a ZoneJob (Mission Builder Manual, approved 2026-12-08).
 ## Phases by health; the stalk gimmick: lights off, the boss hides in the blocks, shows on the
 ## radar only when close or after a strike, rams from a side street, then slips away. At the last
@@ -12,7 +14,7 @@ extends RefCounted
 var run: Node                      ## RunController
 var job: Node                      ## ZoneJob
 var zone: Zone
-var bdef: BossDef
+var bdef: _BOSS_DEF
 var boss: BBVehicle
 var ai: AIDriver
 var phase := 0
@@ -43,7 +45,7 @@ var _twin_said := false
 var _pass: Dictionary = {}        ## car -> {close, away}: open-hunt passes, not a clinch
 
 
-func setup(p_run: Node, p_job: Node, p_zone: Zone, p_def: BossDef, spawn_marker: String) -> void:
+func setup(p_run: Node, p_job: Node, p_zone: Zone, p_def: _BOSS_DEF, spawn_marker: String) -> void:
 	run = p_run
 	job = p_job
 	zone = p_zone
