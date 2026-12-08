@@ -1,16 +1,15 @@
 # ROTEIRO DE TRABALHO v0.3 — Capítulo 4: O Major (religado à estrutura em três atos)
 # O Chico já está livre desde a fuga do Galpão Sete. O capítulo 4 vai buscar o caderno no cofre do
 # banco (Expropriação, em três etapas: banco -> Fuga do Posto Seis -> ponte) e termina no pega final.
-# O trampo do banco (copa_banco) ainda não existe: a cena do banco abre a Fuga do Posto Seis.
+# O banco é o trampo copa_banco (grade de Copacabana); a fuga é aterro_ultima_fuga.
 # chico_livre (o Chico vira parceiro em trampo) é ligado na ponte, como combinado com o sistema da equipe.
 
 # ================================================================ Expropriação, etapa 1 e 2: o banco e a fuga
 
-=== aterro_ultima_fuga_intro_v3
-on: job_accept aterro_ultima_fuga
-replaces: aterro_ultima_fuga_intro
+=== copa_banco_intro
+on: job_accept copa_banco
 title: Banco Comercial da Guanabara, Posto Seis
-note: PROVISÓRIO: conta o assalto ao banco enquanto copa_banco não existe, e emenda na fuga. Referências: filmes de assalto setentistas (Um Dia de Cão como clima), Gone in 60 Seconds (a equipe no seu posto), a Estela como líder do serviço (PLACEHOLDER do Daniel). Stand-in: sem a Sônia, a Estela planeja sozinha.
+note: Expropriação etapa 1 (copa_banco). Referências: filmes de assalto setentistas (Um Dia de Cão como clima), a equipe no seu posto, a Estela como líder do serviço (PLACEHOLDER do Daniel). Stand-in: sem a Sônia, a Estela planeja sozinha.
 [shot: stage district=copacabana tod=dusk at=500 cam=low move=push cars=hero_coupe,wagon people=juca,chico]
 [music: imunizacao]
 > Sexta-feira, quatro e meia da tarde. Porta giratória, ar-condicionado, um guarda dormindo em pé.
@@ -22,22 +21,28 @@ Estela: A Sônia tinha cronometrado tudo. Quatro minutos. A gente faz em quatro,
 [label: dentro]
 Estela: Ninguém se machuca, ninguém fala nome. Isso aqui é expropriação, não é assalto.
 Chico Ventania: Pra mim tem cara de assalto.
-Estela: Então tu fica no carro.
-[wait: 1.5]
-[sfx: siren]
-> Três minutos e cinquenta. A Estela sai com uma pasta de couro. Dentro, um caderno escolar de capa azul.
-Chico Ventania: É ele. A minha letra feia. Eu seguro o caderno, tu segura o volante.
+Estela: Então tu fica no carro. Juca, tu para na porta e espera.
+Juca: Já fiz isso antes.
+Estela: Fez pra dinheiro. Hoje é pra ti.
+
+=== copa_banco_outro
+on: job_won copa_banco
+note: O caderno sai do cofre. Emenda na Fuga do Posto Seis (aterro_ultima_fuga).
+> Três minutos e cinquenta. A Estela saiu com uma pasta de couro. Dentro, um caderno escolar de capa azul.
+Chico Ventania: É ele. A minha letra feia.
 Rádio PX: Todas as unidades: assalto no Posto Seis, fastback laranja, dois ocupantes iguais. Autorizado o uso de força.
 [set: caderno_recuperado]
 [clear: caderno_com_major]
 
-=== copa_banco_intro
-on: manual
-title: Expropriação: o cofre 214
-note: GATILHO: on: job_accept copa_banco. Quando o trampo existir, tirar o banco de aterro_ultima_fuga_intro_v3 e deixar lá só a fuga.
-Estela: Cofre de aluguel duzentos e catorze. Quatro minutos lá dentro. Tu para na porta e espera.
-Juca: Já fiz isso antes.
-Estela: Fez pra dinheiro. Hoje é pra ti.
+=== aterro_ultima_fuga_intro_v3
+on: job_accept aterro_ultima_fuga
+replaces: aterro_ultima_fuga_intro
+title: A Fuga do Posto Seis
+note: Expropriação etapa 2: só a fuga. O banco agora é o trampo copa_banco.
+[shot: stage district=copacabana tod=dusk at=500 cam=low move=push cars=hero_coupe people=juca,chico]
+[music: imunizacao]
+Chico Ventania: Eu seguro o caderno, tu segura o volante.
+Estela: Atlântica inteira até o túnel. Não para em sinal nenhum.
 
 # ================================================================ Expropriação, etapa 3: a ponte
 

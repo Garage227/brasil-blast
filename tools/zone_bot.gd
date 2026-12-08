@@ -81,3 +81,26 @@ static func tick(run: RunController) -> void:
 		var near := gp != Vector3.INF and Vector2(run.player.global_position.x - gp.x, run.player.global_position.z - gp.z).length() < 9.0
 		a.hold = near and zj.p_stage in ["approach", "wait", "board"]
 		run.autoplay_guns = zj.p_stage == "escape"
+		if zj.p_stage == "escape" and run.heat > 0:
+			# Shake them first: run for the grid marker farthest from the nearest police car,
+			# re-picked every few seconds, instead of leading them to the swap.
+			var t := float(run.get_meta("bot_shake_t", 0.0)) - run.get_physics_process_delta_time()
+			if t <= 0.0:
+				t = 5.0
+				var cops: Array = run.enemies.filter(func(e): return is_instance_valid(e) and not e.is_wrecked)
+				var best := Vector3.INF
+				var bs := -1.0
+				for m in zj.zone.zdef.markers:
+					var mp: Vector3 = zj.zone.zdef.markers[m]
+					var dc := INF
+					for e in cops:
+						dc = minf(dc, mp.distance_to(e.global_position))
+					var score := minf(dc, 250.0) - 0.15 * mp.distance_to(run.player.global_position)
+					if mp.distance_to(run.player.global_position) > 60.0 and score > bs:
+						bs = score
+						best = mp
+				run.set_meta("bot_shake_dest", best)
+			run.set_meta("bot_shake_t", t)
+			var dest: Vector3 = run.get_meta("bot_shake_dest", Vector3.INF)
+			if dest != Vector3.INF:
+				a.nav_dest = dest

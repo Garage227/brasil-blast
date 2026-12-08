@@ -68,7 +68,7 @@ const DIR := "res://data/missions/"
 const IDS := ["prologo_entrega", "aterro_intercept", "lapa_comprador", "porto_furgao", "porto_cais", "aterro_pega",
 	"lapa_getaway", "lapa_comboio", "lapa_teste", "santa_escolta", "lapa_banco", "lapa_pega",
 	"porto_galpao_sete", "porto_brasa", "aterro_pega_marcao", "porto_carroforte", "madureira_subida", "aterro_noturno",
-	"aterro_ultima_fuga", "ponte_gaviao", "final_coronel"]
+	"copa_banco", "aterro_ultima_fuga", "ponte_gaviao", "final_coronel"]
 ## The cold open, played once when a new career starts: Chico's last night, in his built car.
 const PROLOGUE := "prologo_chico"
 const COLD_OPEN := [
