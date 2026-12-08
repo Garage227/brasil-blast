@@ -41,3 +41,11 @@ radio = Array[Dictionary]([{
 "text": "Perdi a mala e o motorista. Que noite.",
 "who": "Dona Zezé"
 }])
+dev_slot = "side"
+dev_archetype = "Fuga"
+dev_map_type = "Corredor"
+dev_route_km = 3.3
+dev_minutes_min = 3.0
+dev_minutes_max = 4.0
+dev_difficulty = 10
+dev_story_weight = 1

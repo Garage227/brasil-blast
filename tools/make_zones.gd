@@ -81,6 +81,8 @@ func _porto_saude() -> void:
 		for i in xs.size() - 1:
 			var x0: float = xs[i] + 26.0
 			var z1: float = zs[j] - 26.0
+			if i == 2 and j == 2:
+				continue        # the Pedra do Sal stands in this block (Landmarks "pedra_do_sal")
 			fl.append(Rect2(x0, zs[j + 1] + 26.0, PITCH - 52.0, (z1 - zs[j + 1]) - 26.0))
 	z.fillers = fl
 	# The city round it, with gaps where the three closed streets run out and the quay avenue's
@@ -111,9 +113,20 @@ func _porto_saude() -> void:
 		"y_start": Vector3(60, 0, 40), "y_b1": Vector3(180, 0, 40), "y_b2": Vector3(350, 0, 130), "y_b3": Vector3(10, 0, 130), "y_b4": Vector3(180, 0, 205),
 		# The A Noite tower over Praça Mauá, past the west end of the quay avenue (Landmarks "maua").
 		"maua": Vector3(-95, 0, 66),
+		# Chapter 1 expansion (Mission Builder Manual, 2026-12-08).
+		# O furgão do Ademar: from his door on the quay, round the blocks and up the hill to the hideout.
+		"s_furgao": Vector3(345, 0, 0), "furgao": Vector3(315, 0, 0),
+		"r1": Vector3(180, 0, 0), "r2": Vector3(180, 0, -90), "r3": Vector3(360, 0, -90), "r4": Vector3(360, 0, -180),
+		"r5": Vector3(90, 0, -180), "r6": Vector3(90, 0, -270), "morro": Vector3(40, 0, -270),
+		"ph1": Vector3(270, 0, -140), "ph2": Vector3(180, 0, -230), "ph3": Vector3(0, 0, -150), "ph4": Vector3(135, 0, -270),
+		# Cerco no Cais: in by the east gate; the Major's men come through both gates and round the stacks.
+		"s_cerco": Vector3(270, 0, 40),
+		# Pedra do Sal (landmark): the rock and its steps fill the block between x 180-270, z -180/-270.
+		"s_pedra": Vector3(0, 0, -45), "pedra_do_sal": Vector3(225, 0, -225),
 	}
 	z.marker_dir = {"start": Vector3(1, 0, 0), "lead": Vector3(1, 0, 0), "s_entrega": Vector3(0, 0, 1), "s_cais": Vector3(1, 0, 0),
-		"y_start": Vector3(1, 0, 0), "maua": Vector3(1, 0, 0)}
+		"y_start": Vector3(1, 0, 0), "maua": Vector3(1, 0, 0), "s_furgao": Vector3(-1, 0, 0), "furgao": Vector3(-1, 0, 0),
+		"s_cerco": Vector3(0, 0, 1), "s_pedra": Vector3(0, 0, -1), "pedra_do_sal": Vector3(0, 0, -1)}
 	ResourceSaver.save(z, ZoneDef.DIR + z.id + ".tres")
 
 

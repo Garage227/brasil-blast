@@ -233,6 +233,22 @@ Each zone has start/end triggers; a run appends a row to `user://telemetry/track
 (on Windows: `%APPDATA%\Godot\app_userdata\Brasil Blast\telemetry\`). The overlay also shows a live
 0–100, 100–0, top speed and sustained lateral g meter.
 
+## Mission builder (2026-12-08, dev only)
+
+The Mission Builder Manual (Claude Doc) defines archetypes, map types, story weight S0-S4 and
+the chapter recipe: 6 story jobs, 3 landmarks and 2 bicos, about 60 min. Every MissionDef has a
+"Dev planning" group (`dev_slot`, `dev_archetype`, `dev_map_type`, `dev_route_km`, `dev_area_km2`,
+`dev_gap_m`, `dev_minutes_min/max`, `dev_difficulty`, `dev_story_weight`). These are for tools and
+planning only: gameplay and UI never read them, and players never see them.
+
+`godot --headless -s res://tools/chapter_report.gd [-- --csv=PATH --out=PATH]` totals each chapter
+against the recipe and puts the FeelLog playtest median (wins only, with wins/tries) next to each
+estimate. Default CSV: `user://telemetry/feel_runs.csv`.
+
+Chapter 1 now meets the recipe: porto_furgao (Escolta in the Saúde grid), porto_cais
+(Sobrevivência in the Cais yard, crane drop at 35 s) and the landmark porto_pedra_sal (Postos,
+new Pedra do Sal set piece in world/landmarks.gd) joined it. aterro_pega requires porto_cais.
+
 ## Layout
 
 ```

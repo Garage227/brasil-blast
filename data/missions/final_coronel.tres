@@ -69,3 +69,11 @@ outro_scene = Array[Dictionary]([{
 "who": "Seu Dito"
 }])
 weather = "rain"
+dev_slot = "pega"
+dev_archetype = "Pega"
+dev_map_type = "Corredor"
+dev_route_km = 4.5
+dev_minutes_min = 2.0
+dev_minutes_max = 3.0
+dev_difficulty = 13
+dev_story_weight = 4

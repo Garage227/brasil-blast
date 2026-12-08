@@ -59,3 +59,11 @@ objectives = Array[Dictionary]([{
 "max_alive": 3,
 "spawn_markers": ["y_b1", "y_b2", "y_b3", "y_b4"]
 }])
+dev_slot = "bico"
+dev_archetype = "Pancadaria"
+dev_map_type = "Patio"
+dev_area_km2 = 0.08
+dev_minutes_min = 2.0
+dev_minutes_max = 2.0
+dev_difficulty = 6
+dev_story_weight = 1

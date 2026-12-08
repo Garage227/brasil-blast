@@ -83,3 +83,11 @@ outro_scene = Array[Dictionary]([{
 "text": "Quem dirige pro Major em Copacabana é o Marcão Turbo. E o Marcão nunca recusou um pega.",
 "who": "Ademar"
 }])
+dev_slot = "first_fight"
+dev_archetype = "Interceptar"
+dev_map_type = "Corredor"
+dev_route_km = 4.2
+dev_minutes_min = 1.5
+dev_minutes_max = 3.0
+dev_difficulty = 10
+dev_story_weight = 2

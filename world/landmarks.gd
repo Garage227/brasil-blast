@@ -8,6 +8,8 @@ extends Node3D
 ## "maracana": a stadium bowl on match night, floodlights, a full crowd and its roar.
 ## "reveillon": New Year's Eve on Copacabana: the beach full of people in white, candles on
 ##   the sand, fireworks from barges out at sea with the bangs arriving late over the water.
+## "pedra_do_sal": the granite rock of Saúde with steps cut up its flank and a roda de samba on
+##   top under string lights (a zone set piece: it fills one block of porto_saude).
 ## Generic low-poly shapes; nothing is copied from any other game.
 
 var district: District
@@ -47,6 +49,8 @@ func _ready() -> void:
 			_maracana()
 		"reveillon":
 			_reveillon()
+		"pedra_do_sal":
+			_pedra_do_sal()
 	_st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.name = "SetPiece"
@@ -577,6 +581,51 @@ func _figures(spots: Array[Vector3], colours: Array) -> MultiMeshInstance3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	return mi
+
+
+# ---------------------------------------------------------------- Pedra do Sal (Saúde)
+
+func _pedra_do_sal() -> void:
+	var o := _pt(0.0, 0.0)
+	var b := _frame_basis(0.0)
+	# The rock: a granite whaleback filling the block, its crown well above the sobrados' roofs.
+	_morro(o + Vector3.DOWN * 2.0, 24.0, 26.0)
+	# Steps cut into the east flank (towards the street at +x), with an iron handrail.
+	var stone := Color(0.62, 0.58, 0.52)
+	var rail := Color(0.12, 0.12, 0.13)
+	for k in 34:
+		var f := float(k) / 33.0
+		var lat := 23.0 - f * 15.0
+		var y := f * 21.5
+		_box(_st, Transform3D(b, o + b.x * lat + b.z * 4.0 + Vector3.UP * (y - 0.6)), Vector3(0.9, 1.4, 3.2), stone.darkened(0.04 * (k % 2)))
+	var r0 := o + b.x * 23.0 + b.z * 2.2 + Vector3.UP * 1.0
+	var r1 := o + b.x * 8.0 + b.z * 2.2 + Vector3.UP * 22.5
+	_beam(_st, r0, r1, 0.08, rail)
+	for k in 6:
+		var q := r0.lerp(r1, k / 5.0)
+		_beam(_st, q, q + Vector3.DOWN * 1.0, 0.06, rail)
+	# The roda on the crown: a table, chairs, the players and a ring of people round them.
+	var top := o + Vector3.UP * 23.6
+	_box(_st, Transform3D(b, top + Vector3.UP * 0.4), Vector3(3.0, 0.1, 1.2), Color(0.85, 0.82, 0.74))
+	for k in 4:
+		_box(_st, Transform3D(b, top + b.x * (k - 1.5) * 0.9 + b.z * 1.1 + Vector3.UP * 0.25), Vector3(0.45, 0.5, 0.45), Color(0.70, 0.18, 0.12))
+	var spots: Array[Vector3] = []
+	for i in 34:
+		var a := _rng.randf() * TAU
+		var r := _rng.randf_range(3.0, 7.5)
+		spots.append(top + b * Vector3(cos(a) * r, 0.0, sin(a) * r))
+	_figures(spots, [Color(0.95, 0.95, 0.92), Color(0.85, 0.25, 0.20), Color(0.20, 0.35, 0.60), Color(0.95, 0.80, 0.25), Color(0.25, 0.55, 0.30)])
+	# String lights from four poles over the roda (lit at night).
+	var poles: Array[Vector3] = []
+	for k in 4:
+		var a := k * TAU / 4.0 + 0.4
+		var pp := top + b * Vector3(cos(a) * 9.0, 0.0, sin(a) * 9.0)
+		_box(_st, Transform3D(b, pp + Vector3.UP * 2.0), Vector3(0.15, 4.0, 0.15), Color(0.30, 0.22, 0.14))
+		poles.append(pp + Vector3.UP * 4.0)
+	for k in 4:
+		var pts := _catenary(poles[k], poles[(k + 2) % 4] if k < 2 else poles[(k + 1) % 4], 1.2, 10)
+		for q in pts:
+			_box(_glow if night else _st, Transform3D(b, q), Vector3(0.22, 0.22, 0.22), Color(1.0, 0.82, 0.45))
 
 
 # ---------------------------------------------------------------- Réveillon on Copacabana

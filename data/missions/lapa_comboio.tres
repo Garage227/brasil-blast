@@ -70,3 +70,11 @@ radio = Array[Dictionary]([{
 "text": "Achei que tu era melhor que isso.",
 "who": "Ademar"
 }])
+dev_slot = "side"
+dev_archetype = "Interceptar"
+dev_map_type = "Corredor"
+dev_route_km = 3.6
+dev_minutes_min = 2.0
+dev_minutes_max = 3.0
+dev_difficulty = 9
+dev_story_weight = 1

@@ -29,6 +29,10 @@ func _ready() -> void:
 		await _lapa()
 		get_tree().quit()
 		return
+	if run.def.landmark == "pedra_do_sal":
+		await _pedra()
+		get_tree().quit()
+		return
 	# Saúde: a colonial street up the hill, washing lines and people.
 	_place(Vector3(110, 0, -270), Vector3(1, 0, 0))
 	await _frames(40)
@@ -90,6 +94,26 @@ func _lapa() -> void:
 	cam.look_at(Vector3(160, 0, -120))
 	await _frames(20)
 	await _shot("lapa_overhead")
+
+
+## Pedra do Sal (ch1 landmark, 2026-12-08): the rock over the Saúde roofs from the street, then close.
+func _pedra() -> void:
+	_place(Vector3(270, 0, -120), Vector3(0, 0, -1))
+	await _frames(40)
+	await _shot("pedra_street_chase")
+	run.cams.set_mode(CarCameras.Mode.COCKPIT)
+	run.cams.snap()
+	await _frames(30)
+	await _shot("pedra_street_cockpit")
+	var cam := Camera3D.new()
+	cam.far = 5000.0
+	add_child(cam)
+	cam.position = Vector3(300, 38, -170)
+	cam.look_at(Vector3(225, 12, -225))
+	cam.make_current()
+	run.hud.visible = false
+	await _frames(20)
+	await _shot("pedra_close")
 
 
 func _place(p: Vector3, face: Vector3) -> void:

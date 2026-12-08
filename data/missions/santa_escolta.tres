@@ -93,3 +93,11 @@ ally = {
 "offset": 65.0
 }
 weather = "overcast"
+dev_slot = "escalation"
+dev_archetype = "Escolta"
+dev_map_type = "Corredor"
+dev_route_km = 3.3
+dev_minutes_min = 2.5
+dev_minutes_max = 3.0
+dev_difficulty = 9
+dev_story_weight = 2

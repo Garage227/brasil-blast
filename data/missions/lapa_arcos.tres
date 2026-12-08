@@ -77,3 +77,12 @@ objectives = Array[Dictionary]([{
 "loop": ["k1", "k2", "k3", "k4"],
 "wake": 60.0
 }])
+dev_slot = "landmark"
+dev_archetype = "Escolta"
+dev_map_type = "Circuito"
+dev_route_km = 1.8
+dev_area_km2 = 0.13
+dev_minutes_min = 1.8
+dev_minutes_max = 2.2
+dev_difficulty = 7
+dev_story_weight = 1

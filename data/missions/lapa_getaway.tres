@@ -77,3 +77,11 @@ outro_scene = Array[Dictionary]([{
 "who": "Dona Zezé"
 }])
 weather = "rain"
+dev_slot = "escalation"
+dev_archetype = "Fuga"
+dev_map_type = "Corredor"
+dev_route_km = 3.6
+dev_minutes_min = 3.0
+dev_minutes_max = 4.0
+dev_difficulty = 9
+dev_story_weight = 2

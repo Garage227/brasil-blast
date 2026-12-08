@@ -41,11 +41,26 @@ extends Resource
 @export var layout := ""
 @export var objectives: Array[Dictionary] = []
 
+## DEV ONLY (Mission Builder Manual, 2026-12-08): planning measurements for tools and reports
+## (tools/chapter_report.tscn). Never read by gameplay or UI; never shown to players.
+@export_group("Dev planning (never player-facing)")
+@export var dev_slot := ""                    ## chapter recipe slot: hook, first_fight, turn, escalation, set_piece, pega, landmark, bico, side, prologue
+@export var dev_archetype := ""               ## manual archetype name, e.g. "Escolta", "Rabo > Cerco"
+@export var dev_map_type := ""                ## Corredor, Trecho, Circuito, Grade, Patio
+@export var dev_route_km := 0.0               ## linear: start to finish line (0 = area job)
+@export var dev_area_km2 := 0.0               ## area: playable bounds (0 = linear job)
+@export var dev_gap_m := 0.0                  ## area: longest street gap between objectives
+@export var dev_minutes_min := 0.0            ## estimated first-clean-attempt job time, low
+@export var dev_minutes_max := 0.0            ## ... and high (replace with playtest medians)
+@export var dev_difficulty := 0               ## 5 dials x 1-3 (5-15)
+@export var dev_story_weight := 0             ## S0-S4
+@export_group("")
+
 const DIR := "res://data/missions/"
 ## Career order: a ten-job story campaign in four chapters (tiers), each closed by a
 ## pink-slip pega; the last one is the Major. Introduces the world the way a prologue does:
 ## one new idea per job, characters and the Major's story told over the radio and in scenes.
-const IDS := ["prologo_entrega", "aterro_intercept", "lapa_comprador", "aterro_pega",
+const IDS := ["prologo_entrega", "aterro_intercept", "lapa_comprador", "porto_furgao", "porto_cais", "aterro_pega",
 	"lapa_getaway", "santa_escolta", "lapa_pega",
 	"aterro_noturno", "aterro_pega_marcao",
 	"aterro_ultima_fuga", "ponte_gaviao", "final_coronel"]
@@ -78,7 +93,7 @@ const DEBT_CLEARED := [
 	{"who": "Seu Dito", "text": "Agora vai ver o que o Major fez com teu irmão. E não me traz o carro desse jeito de novo."},
 ]
 ## Landmark jobs: optional calls on the hub phone in their tier, each with a set piece of the city.
-const LANDMARK_IDS := ["porto_maua", "lapa_arcos", "santa_corcovado", "aterro_bondinho", "porto_maracana",
+const LANDMARK_IDS := ["porto_maua", "lapa_arcos", "porto_pedra_sal", "santa_corcovado", "aterro_bondinho", "porto_maracana",
 	"ponte_comboio", "copa_reveillon"]
 ## Side jobs: outside the story, playable from Trampo avulso.
 const EXTRA_IDS := ["lapa_comboio", "aterro_fuga", "lapa_cerco", "lapa_blindados", "aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria"]

@@ -65,3 +65,11 @@ outro_scene = Array[Dictionary]([{
 "text": "Mas presta atenção: o Major mandou a cidade inteira atrás de ti. Viatura, rádio-patrulha, barreira. Tudo.",
 "who": "Marcão Turbo"
 }])
+dev_slot = "pega"
+dev_archetype = "Pega"
+dev_map_type = "Corredor"
+dev_route_km = 3.9
+dev_minutes_min = 1.5
+dev_minutes_max = 2.0
+dev_difficulty = 10
+dev_story_weight = 3

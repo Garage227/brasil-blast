@@ -444,3 +444,98 @@ on: job_event porto_pancadaria lose
 kind: radio
 note: perdeu
 Bigode: Os contêineres ganharam de ti, hein.
+
+# ---------------------------------------------------------------- O furgão do Ademar (porto_furgao)
+# PLACEHOLDER radio (Mission Builder Manual 2026-12-08). Daniel writes the script.
+
+=== porto_furgao_r_start
+on: job_start porto_furgao
+kind: radio
+note: start
+Ademar: Sobe devagar comigo. Qualquer carro preto saindo de travessa, tu chega nele antes.
+
+=== porto_furgao_r_half
+on: job_event porto_furgao half
+kind: radio
+note: half
+Ademar: Metade do caminho. Ninguém vira a esquina sem tu ver.
+
+=== porto_furgao_r_ally_hurt
+on: job_event porto_furgao ally_hurt
+kind: radio
+note: ally_hurt
+Ademar: Tão furando a lataria! Tira eles de cima de mim!
+
+=== porto_furgao_r_win
+on: job_event porto_furgao win
+kind: radio
+note: win
+Ademar: Chegou. Os caixotes tão no morro, e o Major não sabe onde.
+
+=== porto_furgao_r_lose
+on: job_event porto_furgao lose
+kind: radio
+note: lose
+Ademar: Pegaram o furgão. Lá se foi a prova.
+
+
+# ---------------------------------------------------------------- Cerco no Cais (porto_cais)
+# PLACEHOLDER radio (Mission Builder Manual 2026-12-08). Daniel writes the script.
+
+=== porto_cais_r_start
+on: job_start porto_cais
+kind: radio
+note: start
+Ademar: Tão entrando pelos dois portões. Aguenta!
+
+=== porto_cais_r_crane
+on: job_event porto_cais crane
+kind: radio
+note: crane
+Ademar: Cuidado com o guindaste! O pátio fechou no meio!
+
+=== porto_cais_r_hurry
+on: job_event porto_cais hurry
+kind: radio
+note: hurry
+Ademar: Tô vendo o portão. Mais um pouco!
+
+=== porto_cais_r_win
+on: job_event porto_cais win
+kind: radio
+note: win
+Ademar: Chegamos. Eles fugiram. E garoto... eles perguntaram pelo fastback laranja. Pelo nome.
+
+=== porto_cais_r_lose
+on: job_event porto_cais lose
+kind: radio
+note: lose
+Ademar: Levaram os caixotes. E o carro do teu irmão quase foi junto.
+
+
+# ---------------------------------------------------------------- Roda na Pedra do Sal (porto_pedra_sal)
+# PLACEHOLDER radio (Mission Builder Manual 2026-12-08). Daniel writes the script.
+
+=== porto_pedra_sal_r_start
+on: job_start porto_pedra_sal
+kind: radio
+note: start
+Zé Agulha: O disco tá rodando! Quatro esquinas, ordem tua.
+
+=== porto_pedra_sal_r_hurry
+on: job_event porto_pedra_sal hurry
+kind: radio
+note: hurry
+Zé Agulha: Último refrão, ouvinte! Corre!
+
+=== porto_pedra_sal_r_win
+on: job_event porto_pedra_sal win
+kind: radio
+note: win
+Zé Agulha: Fechou antes do disco! A Pedra do Sal te saúda!
+
+=== porto_pedra_sal_r_lose
+on: job_event porto_pedra_sal lose
+kind: radio
+note: lose
+Zé Agulha: O disco acabou primeiro. Fica pra próxima, ouvinte.
