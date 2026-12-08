@@ -15,6 +15,7 @@ var max_time := 240.0
 var log_fine := 5.0          ## --log=SECONDS after --from=T: finer trace for debugging
 var log_from := 1.0e9
 var no_buy := false
+var back_to_hero := false
 ## Cash flow over the career (--career): what the street paid and where it went.
 var money := {"pay": 0, "scrap": 0, "takedowns": 0, "repairs": 0, "parts": 0, "instalments": 0, "tow": 0}
 
@@ -118,12 +119,23 @@ func _on_ended(r: Dictionary) -> void:
 	elif r.get("totalled", false):
 		money.tow += Game.tow_fee()
 	print("settled: cash %d -> %d tier=%d day=%d completed=%s cars=%s salvage=%s" % [cash0, Game.cash, Game.tier, Game.day, Game.completed_jobs, Game.cars_owned, Game.salvage])
-	if "cometa_gt" in Game.cars_owned and Game.current_car == "hero_coupe":
+	if "cometa_gt" in Game.cars_owned and Game.current_car == "hero_coupe" and not back_to_hero:
 		Game.switch_car("cometa_gt")
 		print("garage: switched to %s" % Game.car_name())
+	elif Game.current_car == "cometa_gt" and not r.success and attempt >= 1:
+		# Two losses in a row in the nervy Cometa: a player goes back to the car they know.
+		back_to_hero = true
+		Game.switch_car("hero_coupe")
+		print("garage: back to %s" % Game.car_name())
 	var spent := Game.repair_all()
 	money.repairs += spent
 	print("garage: repair_all spent %d, cash %d" % [spent, Game.cash])
+	if Game.repair_on_tab_cost() > 0 and not r.success:
+		# Lost and broke: what a player would do, the rest of the repair on Seu Dito's tab.
+		var tab := Game.repair_on_tab_cost()
+		Game.repair_on_tab()
+		money["tab"] = int(money.get("tab", 0)) + tab
+		print("garage: repair on the tab +%d, debt %d" % [tab, Game.debt])
 	# Seu Dito: pay the instalment when it falls due tomorrow (a careful player).
 	if Game.debt > 0 and Game.debt_due <= Game.day + 1:
 		var c0 := Game.cash

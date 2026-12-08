@@ -14,6 +14,7 @@ extends SubViewportContainer
 ## burn: car ids shown burnt out                          people: cast ids standing by the first car
 ## Cast members are placeholders (coloured figures with a name) until art/characters/<id>.tscn exists.
 
+const _IDLE := preload("res://art/people/idle_motion.gd")
 const TOD_ALIAS := {"dawn": "dusk", "sunrise": "dusk", "day": "noon", "": "dusk"}
 const KIND_COLOURS := {"sedan": Color(0.62, 0.10, 0.08), "pickup": Color(0.10, 0.10, 0.10), "van": Color(0.30, 0.36, 0.26),
 	"blindado": Color(0.22, 0.24, 0.20), "patrol": Color(0.06, 0.06, 0.07), "wagon": Color(0.30, 0.42, 0.26)}
@@ -252,7 +253,9 @@ func _place(kv: Dictionary) -> void:
 			lat = 0.7 + 0.45 * (i % 2)          # those cameras sit on the road side of the car
 		var f := district.frame_at(s - 1.2 + 1.3 * i, lat, 0.0)
 		p.global_transform = f
+		p.set_meta("cast_id", who[i])
 		_people.append(p)
+		_IDLE.attach.call_deferred(p)
 
 
 ## A frozen real vehicle with the gameplay cockpit, so a first-person cut looks like the game.
@@ -337,8 +340,20 @@ func _place_oficina(kv: Dictionary) -> void:
 		set_root.add_child(p)
 		p.position = spot[0]
 		p.rotation_degrees.y = spot[1]
+		p.set_meta("cast_id", who[i])
 		_people.append(p)
+		_IDLE.attach.call_deferred(p)
 	_focus = Vector3(-0.6, 1.3, -1.0)
+
+
+## Whoever has the line moves like they are talking; everyone else idles (cutscene_player calls it).
+func set_speaker(cast_id: String) -> void:
+	for p in _people:
+		if not is_instance_valid(p):
+			continue
+		var m := _IDLE.attach(p)
+		if m:
+			m.talking = cast_id != "" and str(p.get_meta("cast_id", "")) == cast_id
 
 
 func _people_centre(fallback: Vector3) -> Vector3:

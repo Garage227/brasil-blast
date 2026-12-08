@@ -498,6 +498,8 @@ func _shot(st: Dictionary) -> void:
 func _show_line(st: Dictionary) -> void:
 	_waiting = "line"
 	var who: String = st.who
+	if _stage and is_instance_valid(_stage):
+		_stage.set_speaker(Story.speaker_id(who))
 	var name := Story.display_name(who)
 	var entry := Story.cast_entry(who)
 	var style := str(entry.get("style", ""))

@@ -167,6 +167,8 @@ func _static(mesh: Mesh, pos: Vector3, name_ := "Mount") -> MeshInstance3D:
 	mi.name = name_
 	mi.mesh = mesh
 	mi.position = pos
+	mi.add_to_group(CarArt.ATTACH_GROUP)
+	mi.set_meta("panel", "")
 	vehicle.add_child(mi)
 	return mi
 
@@ -175,6 +177,9 @@ func _static(mesh: Mesh, pos: Vector3, name_ := "Mount") -> MeshInstance3D:
 func _pivot(pos: Vector3, mesh: Mesh, parent: Node3D = null) -> Node3D:
 	var p := Node3D.new()
 	p.position = pos
+	if parent == null:
+		p.add_to_group(CarArt.ATTACH_GROUP)
+		p.set_meta("panel", "")
 	(parent if parent else vehicle).add_child(p)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh

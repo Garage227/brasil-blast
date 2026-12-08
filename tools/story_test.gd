@@ -114,7 +114,7 @@ func _radio() -> void:
 	Game.reset_new_game()
 	var l := Story.radio_lines("aterro_intercept", "start")
 	_ok(l.is_empty() or l[0].has("text"), "radio: start lines shape")
-	l = Story.radio_lines("prologo_entrega", "half")
+	l = Story.radio_lines("prologo_entrega", "pickup")   # ch1 coleta beats (was "half" on the old timed job)
 	_ok(l.size() == 1 and l[0].who == "Seu Dito", "radio: converted line (%s)" % [l])
 	# The arc's twin joke only once Bigode thinks Juca is Chico.
 	Game.tier = 2

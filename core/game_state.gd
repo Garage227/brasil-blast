@@ -868,6 +868,33 @@ func repair(part: String) -> bool:
 	return true
 
 
+## Broke after a bad job: Seu Dito puts the rest of the repair on his tab, with his 20% on top,
+## so a lost job never leaves you driving a 60% car into the next one with no way out
+## (systems polish 2026-12-08: a career bot spiralled at Cr$ 0 after three tows in a row).
+const TAB_MARKUP := 1.2
+
+func repair_on_tab_cost() -> int:
+	var need := repair_all_cost() - cash
+	return 0 if need <= 0 or playtest else int(ceil(need * TAB_MARKUP / 50.0)) * 50
+
+
+func repair_on_tab() -> int:
+	var add := repair_on_tab_cost()
+	if add <= 0:
+		return 0
+	var spent := cash
+	cash = 0
+	for k in condition.keys():
+		condition[k] = 100.0
+	if debt <= 0:
+		debt_due = day + DEBT_EVERY
+	debt += add
+	stats["tab_repairs"] = int(stats.get("tab_repairs", 0)) + 1
+	save_game()
+	changed.emit()
+	return spent + add
+
+
 func repair_all() -> int:
 	var spent := 0
 	for k in condition.keys():
@@ -953,11 +980,18 @@ func reinforce_step() -> Array:
 	return Arsenal.REINFORCE[lv] if lv < Arsenal.REINFORCE.size() else []
 
 
+## Price of the next reinforcement step after economia.tres's weapon_price_mult (0 when maxed).
+func reinforce_price() -> int:
+	var st := reinforce_step()
+	return 0 if st.is_empty() else int(round(int(st[1]) * econ.weapon_price_mult / 50.0)) * 50
+
+
 func buy_reinforce() -> bool:
 	var st := reinforce_step()
-	if st.is_empty() or (not playtest and tier < int(st[0])) or int(st[1]) > cash:
+	var p := reinforce_price()
+	if st.is_empty() or (not playtest and tier < int(st[0])) or p > cash:
 		return false
-	cash -= int(st[1])
+	cash -= p
 	reinforce[current_car] = int(reinforce.get(current_car, 0)) + 1
 	save_game()
 	changed.emit()

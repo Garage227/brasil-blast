@@ -5,6 +5,10 @@ extends RefCounted
 ## built once per kind and paint and duplicated after that; each car gets its own copy of the
 ## body material so wear and burn-out show per car.
 
+## Everything bolted on after the body (guns, mounts, mascot, aero, charm) joins this group so the
+## wreck pass can soot it and CarDeform can carry it with the panel it sits on.
+const ATTACH_GROUP := &"car_attach"
+
 static var _templates := {}
 static var _wheels := {}
 static var _specs := {}
@@ -147,6 +151,28 @@ static func burn(model: Node, ramp := 0.0) -> void:
 	else:
 		for t in trims:
 			t.material_override = soot
+
+
+## Soot every bolted-on piece of a burning car (guns, mounts, mascot, aero), on the same beat as
+## the body trim: before 2026-12-08 they stayed showroom-bright on a charred shell.
+static func burn_attachments(car: Node, ramp := 0.0) -> void:
+	var soot := LoftCar.solid(Color(0.07, 0.065, 0.06))
+	var meshes: Array[MeshInstance3D] = []
+	for n in car.get_children():
+		if not (n as Node).is_in_group(ATTACH_GROUP):
+			continue
+		if n is MeshInstance3D:
+			meshes.append(n as MeshInstance3D)
+		for c in (n as Node).find_children("*", "MeshInstance3D", true, false):
+			meshes.append(c as MeshInstance3D)
+	var go := func() -> void:
+		for m in meshes:
+			if is_instance_valid(m):
+				m.material_override = soot
+	if ramp > 0.0 and car.is_inside_tree():
+		car.get_tree().create_timer(ramp * 0.7, false).timeout.connect(go)
+	else:
+		go.call()
 
 
 ## A wheel for this kind: tyre with tread, the kind's rim painted on both faces.

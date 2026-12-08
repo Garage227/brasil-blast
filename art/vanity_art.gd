@@ -10,6 +10,14 @@ const BLACK := Color(0.05, 0.05, 0.05)
 
 
 
+## Bolt a dressing piece to the car. `panel` is the CarDeform part it sits on ("" = the shell):
+## it swings and flies with that part, and every piece soots over when the car burns.
+static func _attach(v: BBVehicle, n: Node3D, panel: String) -> void:
+	n.add_to_group(CarArt.ATTACH_GROUP)
+	n.set_meta("panel", panel)
+	v.add_child(n)
+
+
 ## Dress the player's car: call after the car is built (its "Model" child exists).
 static func dress(v: BBVehicle, car := "") -> void:
 	if car == "":
@@ -24,30 +32,33 @@ static func dress(v: BBVehicle, car := "") -> void:
 	if mascot != "mascot_none":
 		var mi := GunArt.node(mascot_mesh(mascot), "Mascot")
 		mi.position = _hood_point(mp, 0.12) + Vector3(0, -0.005, 0)
-		v.add_child(mi)
-	var parts := CarParts.MB.new()
-	var any := false
+		_attach(v, mi, "bonnet")
+	# One node per aero piece, each tagged with the body panel it is bolted to, so it rides that
+	# panel when it springs loose and flies off with it (damage polish 2026-12-08).
 	match Vanity.choice("aero_front", car):
 		"front_queixo":
-			_queixo(parts, mp)
-			any = true
+			var pf := CarParts.MB.new()
+			_queixo(pf, mp)
+			_attach(v, GunArt.node(pf, "Aero_front"), "bumper_f")
 	match Vanity.choice("aero_rear", car):
 		"rear_pato":
-			_ducktail(parts, mp, paint)
-			any = true
+			var pr := CarParts.MB.new()
+			_ducktail(pr, mp, paint)
+			_attach(v, GunArt.node(pr, "Aero_rear"), "boot")
 		"rear_asa":
-			_wing(parts, mp)
-			any = true
+			var pw := CarParts.MB.new()
+			_wing(pw, mp)
+			_attach(v, GunArt.node(pw, "Aero_rear"), "boot")
 	match Vanity.choice("aero_hood", car):
 		"hood_tomada":
-			_scoop(parts, mp, paint)
-			any = true
+			var ph := CarParts.MB.new()
+			_scoop(ph, mp, paint)
+			_attach(v, GunArt.node(ph, "Aero_hood"), "bonnet")
 	match Vanity.choice("aero_window", car):
 		"window_persiana":
-			_louvres(parts, mp)
-			any = true
-	if any:
-		v.add_child(GunArt.node(parts, "Aero"))
+			var pl := CarParts.MB.new()
+			_louvres(pl, mp)
+			_attach(v, GunArt.node(pl, "Aero_window"), "")
 	# The mirror charm for the chase view, seen through the glass (the cockpit builds its own).
 	var charm := Vanity.choice("charm", car)
 	var cm := charm_mesh(charm)
@@ -57,7 +68,9 @@ static func dress(v: BBVehicle, car := "") -> void:
 		ch.mesh = cm
 		ch.position = _mirror_point(mp)
 		ch.layers = 2                         # hidden in the cockpit view, like the driver
-		v.add_child(ch)
+		_attach(v, ch, "")
+	if v.deform:
+		v.deform.seat_attachments()
 
 
 # ---------------------------------------------------------------- plates and decals (geometry)

@@ -11,6 +11,8 @@ extends Node3D
 
 signal ended(result: Dictionary)
 
+const _LOD := preload("res://render/lod.gd")
+const _CIV := preload("res://mission/civilians.gd")
 const TIME_OF_DAY := {"aterro_intercept": "noon", "lapa_getaway": "night", "aterro_pega": "dusk",
 	"lapa_comboio": "night", "aterro_fuga": "dusk", "lapa_pega": "noon"}
 const CLEAR_DIST := 120.0        ## getaway: no police this close ...
@@ -70,6 +72,7 @@ var goal := 0.0
 var objective := ""
 var objective_sub := ""
 var kills := 0
+var civilians: Node                     ## mission/civilians.gd
 var escort_kills := 0
 var salvage: Array = []
 var scrap_cash := 0
@@ -110,6 +113,10 @@ const ENEMY_TYRES := {"van": "runflat", "patrol": "runflat", "blindado": "blinda
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_rng.randomize()
+	add_child(_LOD.new())                 # distance culling for AI car detail and road props
+	civilians = _CIV.new()                # people dive clear; civilian fines and the job score
+	civilians.run = self
+	add_child(civilians)
 	var args := OS.get_cmdline_user_args()
 	autoplay = autoplay or force_autoplay or "--autoplay" in args
 	embedded = embedded or force_embedded
@@ -124,6 +131,10 @@ func _ready() -> void:
 	else:
 		def = MissionDef.load_id(jid)
 	Game.current_job = jid
+	BBVehicle.takedown_kmh = 28.0 if def.type == "pancadaria" and def.layout != "" else BBVehicle.TAKEDOWN_KMH
+	# The test driver plays a brawl the only way it can be won: no guns, so it hunts takedowns.
+	if autoplay and def.type == "pancadaria":
+		autoplay_ram = true
 	weather_kind = Weather.for_job(def)
 	for a in args:
 		if a.begins_with("--weather="):
@@ -1028,10 +1039,12 @@ func _tick_pega() -> void:
 	var rs: float = ai[rivals[0]].s if rivals.size() > 0 else 0.0
 	objective = "Pega até o %s: vale o documento do carro" % ("túnel" if def.district == "aterro" else "fim da Lapa")
 	objective_sub = ("1º lugar, %d m à frente" % int(ps - rs)) if ps >= rs else ("2º lugar, %d m atrás" % int(rs - ps))
+	# The margin goes in the result line (the debrief and FeelLog's reason column show it), so a
+	# lost pega says how close it was and the tuning reads real gaps (polish 2026-12-08).
 	if ps >= goal:
-		_end(true, "Ganhou a pega. O carro %s agora é seu." % _of_rival())
+		_end(true, "Ganhou a pega por %d m. O carro %s agora é seu." % [int(maxf(0.0, ps - rs)), _of_rival()])
 	elif rs >= goal:
-		_end(false, "%s chegou primeiro." % def.rival_name)
+		_end(false, "%s chegou primeiro, %d m à frente." % [def.rival_name, int(maxf(0.0, rs - ps))])
 	elif rivals.size() > 0 and rivals[0].is_wrecked:
 		_end(true, "O carro %s não aguentou. Vitória por W.O." % _of_rival())
 
@@ -1222,9 +1235,15 @@ func _end(success: bool, reason: String, totalled := false) -> void:
 	bonus = int(round(bonus * Game.money_mult()))
 	var wbonus := int(Game.job_pay(def) * Weather.pay_bonus(weather_kind)) if success and not Game.prologue else 0
 	bonus += wbonus
+	# Job score (Daniel 2026-12-08): clean run, kills, every hostile down; civilian fines.
+	var score: Dictionary = {}
+	if civilians and not Game.prologue and def.type != "pega":
+		score = civilians.score(success, kills, traffic != null or civilians.pedestrian_count() > 0)
+		bonus += int(score.net)
+		bonus = maxi(bonus, -Game.job_pay(def))      # fines eat the pay, never more
 	var ws: WeaponSystem = gunner.weapons
 	result = {
-		"weather": weather_kind, "weather_bonus": wbonus,
+		"weather": weather_kind, "weather_bonus": wbonus, "score": score,
 		"job": def.id, "success": success, "reason": reason, "totalled": totalled,
 		"bonus": bonus if success else 0, "scrap_cash": scrap_cash, "salvage": salvage, "salvage_weapons": salvage_weapons,
 		"kills": kills, "time": t,
@@ -1685,7 +1704,7 @@ func _autoplay_gunner() -> void:
 		if autoplay_ram:
 			# A player hunting takedowns: shove the nearest attacker that is close and roughly alongside.
 			var rb: BBVehicle = null
-			var rd := 45.0
+			var rd := 45.0 if zone == null else 160.0      # a yard brawl: go and find one
 			for e in enemies:
 				if e.is_wrecked or e.team == 3 or roles.get(e, "") == "target":
 					continue
@@ -1694,7 +1713,13 @@ func _autoplay_gunner() -> void:
 					rd = d
 					rb = e
 			_ram_victim = rb if rb and rd < 15.0 else null
-			if rb:
+			if rb and zone != null:
+				# In a zone the gang laps the aisles: run one down and T-bone it into the stacks.
+				a.mode = "pursue"
+				a.ram = true
+				a.top_kmh = 130.0
+				a.target = rb
+			elif rb:
 				# Like a player going for it: pull alongside, then swipe across into its flank.
 				a.mode = "escort"
 				a.tactic = "flank"
