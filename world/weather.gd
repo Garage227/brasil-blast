@@ -20,7 +20,7 @@ const KINDS := {
 ## How often each district sees each kind: [clear, overcast, rain, storm] weights.
 const CLIMATE := {
 	"aterro": [5, 3, 2, 1], "lapa": [4, 3, 3, 1], "copacabana": [6, 2, 1, 1], "porto": [3, 4, 3, 1],
-	"santa_teresa": [3, 4, 3, 1], "ponte": [4, 3, 2, 2],
+	"santa_teresa": [3, 4, 3, 1], "ponte": [4, 3, 2, 2], "niemeyer": [4, 3, 3, 1],
 }
 const ORDER := ["clear", "overcast", "rain", "storm"]
 const PUDDLE_GRIP := 0.62          ## on top of the rain's own grip, while a car is in the water

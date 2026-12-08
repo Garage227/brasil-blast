@@ -15,6 +15,17 @@ const SHOTS := [
 	["copa_d_dusk", "aterro_ultima_fuga", 0.80, 5.25, 0.0, 1, "dusk"],
 	["copa_e_back", "aterro_ultima_fuga", 0.70, 5.25, 180.0, 1, "dusk"],
 	["copa_f_night", "aterro_ultima_fuga", 0.45, 5.25, 0.0, 1, "night"],
+	["copa_g_leme", "aterro_ultima_fuga", 0.84, 5.25, 0.0, 1, "noon"],
+	["copa_h_mirante", "aterro_ultima_fuga", 0.92, 5.25, 0.0, 1, "dusk"],
+	["copa_i_curve", "aterro_ultima_fuga", 0.93, 5.25, 150.0, 1, "noon"],
+	["niem_a_climb", "ride:niemeyer", 0.18, 5.25, 0.0, 1, "noon"],
+	["niem_b_ledge", "ride:niemeyer", 0.35, 5.25, 0.0, 1, "noon"],
+	["niem_c_sea", "ride:niemeyer", 0.45, 5.25, 60.0, 0, "dusk"],
+	["niem_d_joa", "ride:niemeyer", 0.75, 5.25, 0.0, 1, "noon"],
+	["niem_e_back", "ride:niemeyer", 0.55, 5.25, 180.0, 1, "dusk"],
+	["niem_f_night", "ride:niemeyer", 0.70, 5.25, 0.0, 1, "night"],
+	["niem_g_irmaos", "ride:niemeyer", 0.20, 5.25, -35.0, 1, "noon"],
+	["niem_z_air", "ride:niemeyer", 0.40, 5.25, 70.0, 9, "noon"],
 	["aterro_a_noon", "aterro_intercept", 0.20, 5.25, 0.0, 1, "noon"],
 	["aterro_b_bay", "aterro_intercept", 0.55, 5.25, 60.0, 0, "noon"],
 	["aterro_c_back", "aterro_intercept", 0.55, 5.25, 180.0, 1, "dusk"],
@@ -53,10 +64,16 @@ func _wanted(n: String) -> bool:
 
 func _at(s: Array) -> void:
 	var job: String = s[1]
-	var def: Resource = load("res://data/missions/%s.tres" % job)
-	var keep: String = def.time_of_day
-	def.time_of_day = s[6]
-	Game.current_job = job
+	var def: Resource = null
+	var keep := ""
+	if job.begins_with("ride:"):
+		Game.start_joyride(job.substr(5), s[6], "clear", false)
+	else:
+		Game.joyride = {}
+		def = load("res://data/missions/%s.tres" % job)
+		keep = def.time_of_day
+		def.time_of_day = s[6]
+		Game.current_job = job
 	RunController.force_autoplay = true
 	RunController.force_embedded = true
 	var g: GameRoot = load("res://mission/run.tscn").instantiate()
@@ -93,7 +110,8 @@ func _at(s: Array) -> void:
 	await _frames(4)
 	await _shot(str(s[0]))
 	g.queue_free()
-	def.time_of_day = keep
+	if def:
+		def.time_of_day = keep
 	await _frames(3)
 
 

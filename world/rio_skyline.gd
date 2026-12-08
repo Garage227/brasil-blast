@@ -73,7 +73,7 @@ func _inland(dir: Vector3) -> float:
 	var r := district.right_at(district.route_length * 0.5)
 	if district.district_id == "ponte":
 		return 0.6                     # the bay is ringed by hills on every side
-	var sea_side: bool = district.district_id in ["aterro", "copacabana", "porto"]
+	var sea_side: bool = district.district_id in ["aterro", "copacabana", "porto", "niemeyer"]
 	var d := -dir.dot(r) if sea_side else 1.0
 	return clampf(0.35 + 0.65 * d, 0.0, 1.0) if sea_side else 0.85
 
@@ -308,7 +308,7 @@ func _far_city(c: Vector3) -> void:
 
 ## Aterro and Copacabana have real water on the right of the route (world/ocean.gd): no towers in it.
 func _over_sea(p: Vector3) -> bool:
-	if not district.district_id in ["aterro", "copacabana"]:
+	if not district.district_id in ["aterro", "copacabana", "niemeyer"]:
 		return false
 	var s := district.offset_of(p)
 	return district.lateral_of(p, s) > 40.0
@@ -376,8 +376,13 @@ const ANCHORS := {
 	"porto": [Vector2(-0.8, 1.2), 310.0],
 	"santa_teresa": [Vector2(-1.8, -1.8), 225.0],
 	"ponte": [Vector2(1.0, 3.5), 80.0],
+	# Mirrored (third entry): the corridor keeps its sea on the right, the real Atlantic is on the
+	# left driving west, so the map is flipped across the road. Dois Irmãos and the Gávea are built
+	# by the district itself (overhead / over the tunnel), so the map skips them.
+	"niemeyer": [Vector2(-9.9, -11.0), 250.0, true],
 }
 
+const LOCAL := {"niemeyer": ["irmaos", "gavea"]}   ## landmarks a district builds itself
 const COMPRESS := 0.5          ## game distance = real distance x this (landmarks come in)
 const MAX_DIST := 4300.0       ## and never further than this (inside the hill ring)
 ## Silhouette scale: keep each landmark at least this many degrees tall from the route
@@ -403,7 +408,10 @@ func _shared_map(c: Vector3) -> void:
 		var real_d := v.length() * 1000.0
 		if real_d < 300.0:
 			continue                               # we are standing in it (the district's own morro is built by the street)
-		var dir := (f * v.dot(head) + r * v.dot(rgt)).normalized()
+		if key in LOCAL.get(district.district_id, []):
+			continue
+		var mirror := -1.0 if a.size() > 2 and a[2] else 1.0
+		var dir := (f * v.dot(head) + r * v.dot(rgt) * mirror).normalized()
 		var game_d := minf(real_d * COMPRESS, MAX_DIST)
 		var min_clear := 420.0 if kind == "morro" else 900.0
 		var p := c + dir * game_d
@@ -478,33 +486,46 @@ func _build(kind: String, p: Vector3, k: float, view_d: float, c: Vector3) -> vo
 ## The sugarloaf: a tall granite bullet, sheer on the sea side and leaning toward it, forest
 ## only at its foot. Narrow for its height, so it reads as that one rock and not a dome.
 func _sugarloaf(p: Vector3, k: float, toward: Vector3) -> void:
-	var seg := 40
-	var rings := 18
+	# Cityscape pass 2 (2026-12-08): the striped bullet read as an onion. Now a smooth granite
+	# dome (per-vertex colour so the faces blend), flared at the foot, forest clinging to the
+	# lower slopes and the land-side saddle, a few soft rain streaks down the sea face.
+	var seg := 48
+	var rings := 22
 	var h := 396.0 * k
 	var rad := 175.0 * k
 	var lean := -toward * rad * 0.35          # leans away from the viewer, toward the sea
-	for j in rings:
-		var y0 := float(j) / rings
-		var y1 := float(j + 1) / rings
+	var grid := []
+	var cols := []
+	for j in rings + 1:
+		var yy := float(j) / rings
+		var row := []
+		var crow := []
 		for i in seg:
-			var a0 := TAU * i / seg
-			var a1 := TAU * (i + 1) / seg
-			var q := []
-			for yy in [y0, y1]:
-				for aa in [a0, a1]:
-					# Bullet profile: near vertical sides, a rounded cap over the top third.
-					var w := pow(maxf(1.0 - pow(yy, 2.4), 0.0), 0.42)
-					var wob := 1.0 + 0.05 * sin(aa * 3.0 + yy * 4.0)
-					# Flatter on the land side so the silhouette is asymmetric.
-					var dir := Vector3(cos(aa), 0, sin(aa))
-					var flat := 1.0 - 0.22 * maxf(dir.dot(toward), 0.0)
-					q.append(p + lean * yy * yy + dir * rad * w * wob * flat + Vector3.UP * yy * h)
-			var am := (a0 + a1) * 0.5
-			var streak := 0.5 + 0.25 * sin(am * 9.0 + 1.3) + 0.12 * sin(am * 23.0)
-			var col := GRANITE.lerp(GRANITE_DARK, clampf(streak, 0.1, 0.9))
-			if j == 0 or (j == rings - 1):
-				col = FOREST.lerp(FOREST_LIT, 0.3)
-			_quad(q[0], q[1], q[3], q[2], col)
+			var aa := TAU * i / seg
+			var w := pow(maxf(1.0 - pow(yy, 2.0), 0.0), 0.5) + 0.35 * pow(1.0 - yy, 4.0)
+			var wob := 1.0 + 0.04 * sin(aa * 3.0 + yy * 4.0) + 0.02 * sin(aa * 7.0 - yy * 3.0)
+			var dir := Vector3(cos(aa), 0, sin(aa))
+			var flat := 1.0 - 0.22 * maxf(dir.dot(toward), 0.0)
+			row.append(p + lean * yy * yy + dir * rad * w * wob * flat + Vector3.UP * yy * h)
+			var streak := 0.5 + 0.18 * sin(aa * 5.0 + 1.3) * smoothstep(0.2, 0.7, yy) + 0.08 * sin(aa * 13.0)
+			var c := GRANITE.lerp(GRANITE_DARK, clampf(streak, 0.15, 0.85))
+			var land := maxf(-dir.dot(toward), 0.0)
+			var veg := 0.30 + 0.25 * land + 0.06 * sin(aa * 6.0) - yy
+			if veg > 0.0:
+				c = c.lerp(FOREST.lerp(FOREST_LIT, 0.35), clampf(veg * 8.0, 0.0, 1.0))
+			crow.append(c)
+		grid.append(row)
+		cols.append(crow)
+	for j in rings:
+		for i in seg:
+			var i1 := (i + 1) % seg
+			_quadc(grid[j][i], grid[j][i1], grid[j + 1][i1], grid[j + 1][i], cols[j][i], cols[j][i1], cols[j + 1][i1], cols[j + 1][i])
+
+
+func _quadc(a: Vector3, b: Vector3, c: Vector3, d: Vector3, ca: Color, cb: Color, cc: Color, cd: Color) -> void:
+	for v in [[a, ca], [b, cb], [c, cc], [a, ca], [c, cc], [d, cd]]:
+		_st.set_color(v[1])
+		_st.add_vertex(v[0])
 
 
 ## A flat-topped block of granite (the table rock at the end of the beaches).

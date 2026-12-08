@@ -18,7 +18,7 @@ const HEAD := {
 	"helicoptero": "Helicóptero abatido %s",
 }
 const WHERE := {"aterro": "no Aterro", "lapa": "na Lapa", "copacabana": "em Copacabana", "porto": "no Porto",
-	"santa_teresa": "em Santa Teresa", "ponte": "na Ponte"}
+	"santa_teresa": "em Santa Teresa", "ponte": "na Ponte", "niemeyer": "na Niemeyer"}
 const PHOTO := {"lapa": "res://art/extras/postal_arcos.jpg", "aterro": "res://art/extras/postal_mam.jpg",
 	"porto": "res://art/extras/postal_maua.jpg"}
 const DAYS := ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado", "Domingo"]
