@@ -12,8 +12,8 @@ const OUT := [0.0, 2.0, 5.0, 9.0, 14.0, 21.0, 30.0, 42.0, 60.0, 85.0, 120.0, 170
 
 
 ## shore_lat: lateral metres from the path to the waterline (+ = right). y: water height.
-static func along(d: District, shore_lat: float, y: float, preset: Dictionary, step := 10.0, run_on := 2500.0) -> Ocean:
-	var o := Ocean.new()
+static func along(d: District, shore_lat: float, y: float, preset: Dictionary, step := 10.0, run_on := 2500.0) -> MeshInstance3D:
+	var o: MeshInstance3D = load("res://world/ocean.gd").new()   # no bare class name: stale class caches
 	o.name = "Ocean"
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -48,8 +48,8 @@ static func along(d: District, shore_lat: float, y: float, preset: Dictionary, s
 
 
 ## Open water on every side (the bay under the bridge): a grid, dense at the middle.
-static func plane(centre: Vector3, half: Vector2, y: float, preset: Dictionary) -> Ocean:
-	var o := Ocean.new()
+static func plane(centre: Vector3, half: Vector2, y: float, preset: Dictionary) -> MeshInstance3D:
+	var o: MeshInstance3D = load("res://world/ocean.gd").new()   # no bare class name: stale class caches
 	o.name = "Ocean"
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

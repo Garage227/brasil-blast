@@ -15,6 +15,7 @@ extends Node3D
 const ROAD_HALF := 8.0                ## 4 lanes of 3.5 m plus 1 m shoulders
 const LANES := [-5.25, -1.75, 1.75, 5.25]
 const WALK := 4.0                     ## sidewalk width outside the road
+const _OCEAN := preload("res://world/ocean.gd")   ## preloaded: a .bat launch with a stale class cache does not know Ocean
 const STEP := 6.0                     ## geometry sampling step along the path
 const RUN_OUT := 220.0                ## the job's finish sits this far before the end wall, so a car
                                       ## crossing it flat out can pull up before the tunnel mouth
@@ -1044,7 +1045,7 @@ func _aterro_scenery() -> void:
 	# Park on the right: lawn, palms, then the seawall and the bay.
 	_tstrip("lawn", ROAD_HALF + WALK + 0.8, ROAD_HALF + WALK + 34.0, 0.02)
 	_strip(ROAD_HALF + WALK + 34.0, ROAD_HALF + WALK + 37.0, 0.6, Color(0.70, 0.68, 0.62))
-	_add_ocean(ROAD_HALF + WALK + 37.0, Ocean.BAY)
+	_add_ocean(ROAD_HALF + WALK + 37.0, _OCEAN.BAY)
 	s = 15.0
 	while s < length - 60.0:
 		_palm(point_at(s, ROAD_HALF + WALK + _rng.randf_range(4.0, 28.0)))
@@ -1160,7 +1161,7 @@ func _pedestrians() -> void:
 
 ## The bay under the bridge, at sea level far below the deck.
 func _ponte_water() -> void:
-	var o := Ocean.plane(Vector3(0, 0, -2250), Vector2(4500, 5200), -1.0, Ocean.BAY)
+	var o := _OCEAN.plane(Vector3(0, 0, -2250), Vector2(4500, 5200), -1.0, _OCEAN.BAY)
 	o.top_level = true
 	add_child(o)
 
@@ -1168,7 +1169,7 @@ func _ponte_water() -> void:
 ## The sea beside the route (cityscape pass 2026-12-08): render/ocean.gdshader via world/ocean.gd.
 ## It sits just above the ground plane (the old "sea" strips sat under it and never showed).
 func _add_ocean(shore_lat: float, preset: Dictionary) -> void:
-	var o := Ocean.along(self, shore_lat, 0.04, preset)
+	var o := _OCEAN.along(self, shore_lat, 0.04, preset)
 	o.top_level = true
 	add_child(o)
 
@@ -1432,7 +1433,7 @@ func _copacabana_scenery() -> void:
 	_street_furniture(-1.0, 0.0, length - 90.0)
 	_tstrip_ground("sand", ROAD_HALF + WALK + 0.8, ROAD_HALF + WALK + 70.0, 0.02, bore_end - 10.0, leme_s() + 60.0)
 	_leme()
-	_add_ocean(ROAD_HALF + WALK + 70.0, Ocean.ATLANTIC)   # surf bands come from the water shader
+	_add_ocean(ROAD_HALF + WALK + 70.0, _OCEAN.ATLANTIC)   # surf bands come from the water shader
 	s = bore_end + 40.0
 	while s < leme_s():
 		var lat := ROAD_HALF + WALK + _deco.randf_range(14.0, 60.0)
@@ -1636,7 +1637,7 @@ func _niteroi_scenery() -> void:
 	_street_furniture(-1.0, 0.0, hs)
 	# Narrow beach, then the bay with Rio on the far side.
 	_tstrip_ground("sand", ROAD_HALF + WALK + 0.8, ROAD_HALF + WALK + 34.0, 0.02, 0.0, hs + 40.0)
-	_add_ocean(ROAD_HALF + WALK + 34.0, Ocean.BAY)
+	_add_ocean(ROAD_HALF + WALK + 34.0, _OCEAN.BAY)
 	s = 30.0
 	while s < hs:
 		_palm(_ground_at(s, ROAD_HALF + WALK + r.randf_range(2.5, 6.0)))
@@ -1743,7 +1744,7 @@ func joa_s() -> float:
 func _niemeyer_scenery() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 1916
-	_add_ocean(ROAD_HALF + WALK + 4.0, Ocean.ATLANTIC)
+	_add_ocean(ROAD_HALF + WALK + 4.0, _OCEAN.ATLANTIC)
 	# The Leblon end: a few slab blocks on the city side before the climb.
 	var s := 10.0
 	while s < 220.0:

@@ -460,7 +460,16 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_skip()
 	elif _cine and _waiting != "choice":
-		return                     # the edit runs on the music; only skip stops it
+		# A press or a click moves the edit on one cut (Daniel 2026-12-08); Esc still skips it all.
+		if event.is_action_pressed("ui_accept") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+			get_viewport().set_input_as_handled()
+			var now := _now()
+			_seg_end = minf(_seg_end, now)
+			_line_ready = minf(_line_ready, now)
+			_sub_until = minf(_sub_until, now)
+			if _waiting in ["cine", "cine_end"]:
+				_wait_until = now
+		return
 	elif _waiting != "choice" and (event.is_action_pressed("ui_accept") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)):
 		get_viewport().set_input_as_handled()
 		_advance()
@@ -506,10 +515,11 @@ func _set_mode(m: String) -> void:
 	_sub.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	if _cine and m == "stage":
 		# Cinema subtitles: in the lower black bar, no box, no names.
+		# Centred in the lower bar, so a long line never runs off the bottom of the screen.
 		var hb := _cine_bar()
-		_sub.anchor_top = 1.0 - hb + 0.008
-		_sub.anchor_bottom = 1.0 - hb + 0.008
-		_sub.grow_vertical = Control.GROW_DIRECTION_END
+		_sub.anchor_top = 1.0 - hb * 0.5
+		_sub.anchor_bottom = 1.0 - hb * 0.5
+		_sub.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sub.z_index = 4            # over the letterbox bar: long lines run into the black
 	add_child(_sub)
@@ -554,9 +564,9 @@ func _set_mode(m: String) -> void:
 	if m == "stage" and not _cine:
 		# Subtitles sit in the lower bar, like the opening's; the speaker's name stays small above.
 		var hb := _cine_bar()
-		_sub.anchor_top = 1.0 - hb + 0.006
+		_sub.anchor_top = 1.0 - hb * 0.5
 		_sub.anchor_bottom = _sub.anchor_top
-		_sub.grow_vertical = Control.GROW_DIRECTION_END
+		_sub.grow_vertical = Control.GROW_DIRECTION_BOTH
 		_sub_text.add_theme_font_size_override("font_size", UIStyle.px(24))
 		_sub_text.add_theme_color_override("font_color", Color(0.96, 0.93, 0.86))
 
