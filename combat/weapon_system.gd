@@ -122,9 +122,8 @@ func setup(v: BBVehicle, ids: Array) -> void:
 				# The gunner standing in the bed behind the gun, turning with it.
 				var gm := GunArt.bed_gunner()
 				if gm:
-					var gunner := MeshInstance3D.new()
+					var gunner := _GPU.single(gm, _GPU.clip_data(gm, "gunner", randf() * 2.0))
 					gunner.name = "Gunner"
-					gunner.mesh = gm
 					gunner.position = Vector3(0, -1.04, 0.48)
 					(w.pivot as Node3D).get_parent().add_child(gunner)
 					w.gunner = gunner
@@ -212,10 +211,10 @@ func _aim_visual(w: Dictionary, dir: Vector3, xf: Transform3D) -> void:
 		gn.rotation = Vector3(0.0, yaw, 0.0)
 		# GPU clip (people_gpu GUNNER): braced at the grips, shaking while the gun runs.
 		var firing := 1 if fire_primary and int(w.get("ammo", 1)) != 0 else 0
-		if int(gn.get_meta("firing", -1)) != firing and gn is MeshInstance3D:
+		if int(gn.get_meta("firing", -1)) != firing and gn is MultiMeshInstance3D:
 			gn.set_meta("firing", firing)
-			var gmesh := (gn as MeshInstance3D).mesh as ArrayMesh
-			(gn as MeshInstance3D).set_instance_shader_parameter("anim_clip", _GPU.clip_data(gmesh, "gunner_fire" if firing else "gunner", randf() * 2.0))
+			var gmi := gn as MultiMeshInstance3D
+			_GPU.set_clip(gmi, _GPU.clip_data(gmi.multimesh.mesh as ArrayMesh, "gunner_fire" if firing else "gunner", randf() * 2.0))
 
 
 ## World muzzle of a pivoted gun: the barrel tip, following where the gun points.
