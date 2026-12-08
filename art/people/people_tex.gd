@@ -319,7 +319,17 @@ static func torso(f, w: int, h: int) -> ImageTexture:
 	var cx := w / 2
 	var skin: Color = f.skin
 	var rows := float(h)
-	if top in ["shirt_open", "jacket", "suit", "safari", "vest", "shirt"]:
+	if w >= 128 and top in ["shirt_open", "jacket", "suit", "safari", "vest", "shirt", "suit_tie"]:
+		# v5: the open collar as a clean antialiased V (the collar points are geometry).
+		var vd := rows * (0.42 if top in ["shirt_open", "jacket", "safari", "vest"] else (0.2 if top == "shirt" else 0.45))
+		var vw := w * 0.075
+		var inner: Color = skin if top != "suit_tie" else s.get("shirt_col", Color(0.92, 0.9, 0.86))
+		_v_aa(p, float(cx), 0.0, vw, vd, inner)
+		if top == "suit_tie":
+			_v_aa(p, float(cx), 0.0, w * 0.012, rows * 0.62, s.get("tie_col", Color(0.5, 0.1, 0.12)), true)
+		if top == "shirt":
+			p.rect(cx - 1, int(vd), cx, h - 2, tc.darkened(0.2))
+	elif top in ["shirt_open", "jacket", "suit", "safari", "vest", "shirt"]:
 		# Open collar: a V of skin, collar points either side.
 		var depth := int(rows * (0.42 if top != "shirt" else 0.2))
 		for y in depth:
@@ -337,13 +347,13 @@ static func torso(f, w: int, h: int) -> ImageTexture:
 					p.px(xx, y, cc)
 		if top == "shirt":
 			p.vline(cx, depth, h - 2, tc.darkened(0.25))
-		if s.get("chest_hair", false):
+		if s.get("chest_hair", false) and w < 128:
 			for y in range(2, depth - 1):
 				for x in range(cx - 3, cx + 3):
 					if PixelPaint.bayer(x, y) < 0.4:
 						p.px(x, y, skin.darkened(0.45))
 		# Chain: gold dots around the V.
-		if "chain" in s.get("extras", []):
+		if "chain" in s.get("extras", []) and w < 128:
 			for i in 9:
 				var t := float(i) / 8.0
 				var x := int(lerpf(cx - w * 0.09, cx + w * 0.09, t))
@@ -366,7 +376,7 @@ static func torso(f, w: int, h: int) -> ImageTexture:
 		if s.get("tie", false):
 			for y in int(rows * 0.6):
 				p.hline(cx - 1, cx, y, s.get("tie_col", Color(0.1, 0.1, 0.12)))
-	elif top in ["suit_tie"]:
+	elif top in ["suit_tie"] and w < 128:
 		for y in int(rows * 0.45):
 			var half := int((1.0 - float(y) / (rows * 0.45)) * w * 0.07) + 1
 			for x in range(cx - half, cx + half):
@@ -382,7 +392,7 @@ static func torso(f, w: int, h: int) -> ImageTexture:
 				p.px(x, y, skin)
 	if top == "overalls" or s.get("bottom", "") == "overalls":
 		pass
-	if f.st.get("hard", false) and top != "farda":   # the Major's shirt is pressed and clean
+	if f.st.get("hard", false) and top != "farda" and w < 128:   # the Major's shirt is pressed and clean
 		# Sweat under the arms and down the back, road dirt at the hem.
 		for y in range(int(rows * 0.2), int(rows * 0.55)):
 			for x in w:
@@ -400,7 +410,7 @@ static func torso(f, w: int, h: int) -> ImageTexture:
 		for y in range(h - (2 if hi else 1), h):
 			p.hline(0, w - 1, y, bc)
 		p.rect(cx - 1, h - (3 if hi else 1), cx + (1 if hi else 0), h - 1, Color(0.85, 0.75, 0.4))
-	var tex := p.texture_hi()
+	var tex := p.texture_native() if w >= 128 else p.texture_hi()
 	_cache[key] = tex
 	return tex
 
@@ -411,7 +421,8 @@ static func fabric(f, w: int, h: int, sleeve := false, skirt := false) -> ImageT
 	var key := "fab|%s|%s|%d|%s|%s" % [s.get("name", ""), f.style, w, sleeve, skirt]
 	if _cache.has(key):
 		return _cache[key]
-	var tex := _fabric_page(f, w, h, sleeve, skirt).texture_hi()
+	var pp := _fabric_page(f, w, h, sleeve, skirt)
+	var tex := pp.texture_native() if w >= 64 and f.st.get("block", false) else pp.texture_hi()
 	_cache[key] = tex
 	return tex
 
@@ -435,12 +446,17 @@ static func _fabric_page(f, w: int, h: int, sleeve: bool, skirt: bool) -> PixelP
 	match pat:
 		"stripe":
 			var period := 4 if hi else 3
+			var band := 1 if hi else 0
+			if w >= 64 and f.st.get("block", false):
+				period = maxi(6, h / 8)            # v5: bold bands like a car's livery stripes
+				band = period / 2 - 1
 			for y in h:
-				if y % period == 0 or (hi and y % period == 1):
+				if y % period <= band:
 					p.hline(0, w - 1, y, mul)
 		"vstripe":
+			var vp := maxi(4, w / 16) if w >= 64 else 4
 			for x in w:
-				if x % 4 == 0:
+				if x % vp < maxi(1, vp / 3):
 					p.vline(x, 0, h - 1, mul)
 		"floral":
 			var n := 9 if hi else 5
@@ -575,3 +591,26 @@ static func hair(f, hc: Color, style_: String) -> ImageTexture:
 	var tex := p.texture_hi(true)       # grain tile: smooth, or the stipple turns to dots
 	_cache[key] = tex
 	return tex
+
+
+## An antialiased V (or a straight strip with `strip`) from the neckline down: 4x4 samples a pixel.
+static func _v_aa(p: PixelPaint, cx: float, y0: float, half: float, depth: float, c: Color, strip := false) -> void:
+	var x0 := maxi(0, floori(cx - half - 1.0))
+	var x1 := mini(p.w() - 1, ceili(cx + half + 1.0))
+	for y in range(int(y0), mini(p.h(), ceili(y0 + depth) + 1)):
+		for x in range(x0, x1 + 1):
+			var cov := 0.0
+			for sy in 4:
+				for sx in 4:
+					var fx := float(x) + (sx + 0.5) / 4.0
+					var fy := float(y) + (sy + 0.5) / 4.0
+					var t := (fy - y0) / depth
+					if t < 0.0 or t > 1.0:
+						continue
+					var hw := half if strip else half * (1.0 - t)
+					if absf(fx - cx) <= hw:
+						cov += 1.0
+			if cov > 0.0:
+				var old := p.img.get_pixel(x, y)
+				p.px(x, y, old.lerp(Color(c, 1.0), cov / 16.0))
+

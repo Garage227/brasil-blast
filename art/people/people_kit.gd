@@ -67,12 +67,19 @@ static var sun_dir := Vector3.ZERO
 static var hi := true
 static var _outline: Shader
 static var _toon: Shader
+## v5 polish (2026-12-08, Daniel: "polish the art to look way better, more unique within our style"):
+## Bloco+ people go fully solid like the cars. No painted face page: eye sockets, eye slits, brows
+## and the mouth are geometry laid on the head's planes, crisp at native 3440x1440 (Daniel
+## 2026-12-07: no stair-stepped texels). Trapezius slope, V-taper, fuller limbs and hands; hair and
+## jeans in flat colour; the torso page (open collars, stripes) painted at 128 px and sampled smooth.
+static var v5 := true
 
 
 ## Build a person. `spec` is a cast entry (see PeopleCast); `style` is "A", "B" or "C".
 static func build(spec: Dictionary, style: String, pose := "stand") -> Node3D:
 	var f := _Fig.new(spec, STYLES[style], style)
 	f.make()
+	f.root.set_meta("spec", spec)
 	apply_pose(f.root, pose)
 	return f.root
 
@@ -152,7 +159,7 @@ static func material(st: Dictionary, tex: Texture2D = null) -> ShaderMaterial:
 	var t: Texture2D = tex if tex else white()
 	m.set_shader_parameter("tex", t)
 	m.set_shader_parameter("tex_s", t)
-	m.set_shader_parameter("smooth_tex", not st.flat)
+	m.set_shader_parameter("smooth_tex", not st.flat or (v5 and st.get("block", false)))
 	m.set_shader_parameter("flat_shade", st.flat)
 	m.set_shader_parameter("specular", st.spec)
 	m.set_shader_parameter("rim", 0.0 if st.flat else 0.1)
@@ -202,6 +209,9 @@ class _Fig:
 			sides = 8
 		root.name = str(s.get("name", "person"))
 
+	func v5b() -> bool:
+		return PeopleKit.v5 and st.get("block", false)
+
 	func col(key: String, def := Color(0.5, 0.5, 0.5)) -> Color:
 		return s.get(key, def)
 
@@ -216,7 +226,7 @@ class _Fig:
 		var chest := _j("chest", hips, Vector3(0, 0.10 * k, 0))
 		var torso_h := 0.47 * k
 		var neck := _j("neck", chest, Vector3(0, torso_h, 0))
-		var head := _j("head", neck, Vector3(0, 0.045 * k, 0))
+		var head := _j("head", neck, Vector3(0, (0.032 if PeopleKit.v5 and st.get("block", false) else 0.045) * k, 0))
 		var sw := 0.175 * b * k
 		var sh_y := torso_h - 0.065 * k
 		var arm := 0.29 * k
@@ -256,6 +266,7 @@ class _Fig:
 		var stl := SurfaceTool.new()
 		stl.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var full := arc.x == 0.0 and arc.y == 1.0
+		var paged: bool = tex_n > 0 and not (mat is ShaderMaterial and (mat as ShaderMaterial).get_shader_parameter("tex") == PeopleKit.white())
 		var cols := n + 1
 		var rows := rings.size()
 		var pts := []
@@ -269,7 +280,7 @@ class _Fig:
 				var p := Vector3(rcx + float(ring[1]) * sin(a), float(ring[0]), float(ring[3]) - float(ring[2]) * cos(a))
 				var rc: Color = ring[4]
 				var kc := key if key.a > 0.0 else key_col
-				rc.a = 1.0 if tex_n > 0 and kc.a > 0.0 and rc.is_equal_approx(Color(kc, 1.0)) else 0.0
+				rc.a = 1.0 if paged and kc.a > 0.0 and rc.is_equal_approx(Color(kc, 1.0)) else 0.0
 				row.append([p, Vector2(u, lerpf(v_range.x, v_range.y, float(r) / maxf(rows - 1, 1))), rc])
 			pts.append(row)
 		for r in rows - 1:
@@ -345,6 +356,8 @@ class _Fig:
 	func textured(key: String, tex: Texture2D) -> Material:
 		if tex == null:
 			return plain()
+		if v5b() and key in ["face", "hair", "jeans", "jacket"]:
+			return plain()
 		if not mats.has(key):
 			mats[key] = PeopleKit.material(st, tex)
 		return mats[key]
@@ -364,12 +377,16 @@ class _Fig:
 		if s.get("top", "") in ["jacket", "suit", "suit_tie", "safari"]:
 			tc = col("jacket_col", tc)
 		var sl := sleeve()
-		var r0 := 0.052 * k * sqrt(g) * (0.85 if fem else 1.0) * (1.05 if style == "B" else 1.0)
+		var r0 := 0.052 * k * sqrt(g) * (0.85 if fem else 1.0) * (1.05 if style == "B" else 1.0) * (1.08 * sqrt(b / float(st.build)) if v5b() else 1.0)
 		var r1 := r0 * 0.8
 		var upper := []
 		var tex_arm: Texture2D = null
 		if sl == "none":
 			upper = [[0.03 * k, r0 * 0.8, r0 * 0.8, 0.0, skin], [0.0, r0 * 1.05, r0 * 1.0, 0.0, skin], [-arm * 0.5, r0 * 0.95, r0 * 0.95, 0.0, skin], [-arm, r1, r1, 0.0, skin]]
+		elif sl == "short" and v5b():
+			# v5: the sleeve hangs off the shoulder, wider at the hem than the arm (no puff at the top).
+			upper = [[0.03 * k, r0 * 0.80, r0 * 0.80, 0.0, tc], [0.0, r0 * 0.98, r0 * 0.96, 0.0, tc], [-arm * 0.45, r0 * 1.10, r0 * 1.06, 0.0, tc],
+				[-arm * 0.45, r0 * 0.90, r0 * 0.90, 0.0, skin], [-arm * 0.7, r0 * 0.88, r0 * 0.84, 0.0, skin], [-arm, r1, r1, 0.0, skin]]
 		elif sl == "short":
 			upper = [[0.03 * k, r0 * 0.85, r0 * 0.85, 0.0, tc], [0.0, r0 * 1.04, r0 * 1.0, 0.0, tc], [-arm * 0.45, r0 * 1.04, r0 * 1.04, 0.0, tc],
 				[-arm * 0.45, r0 * 0.92, r0 * 0.92, 0.0, skin], [-arm, r1, r1, 0.0, skin]]
@@ -377,13 +394,16 @@ class _Fig:
 			upper = [[0.03 * k, r0 * 0.85, r0 * 0.85, 0.0, tc], [0.0, r0 * 1.1, r0 * 1.04, 0.0, tc], [-arm * 0.5, r0 * 1.08, r0 * 1.08, 0.0, tc], [-arm, r1 * 1.08, r1 * 1.08, 0.0, tc]]
 		var arm_mat: Material = plain()
 		if tex_n > 0 and sl != "none" and s.get("pattern", "plain") != "plain" and tc == top_col():
-			arm_mat = textured("arm", PeopleTex.fabric(self, 16, 16, true))
+			arm_mat = textured("arm", PeopleTex.fabric(self, 64 if v5b() else 16, 64 if v5b() else 16, true))
 		key_col = tc if arm_mat != plain() else Color(0, 0, 0, 0)
 		loft(sh, _more(upper, 1.04), arm_mat)
 		if PeopleKit.hi and st.get("block", false) and sl == "short":
-			loft(sh, [[-arm * 0.42, r0 * 1.10, r0 * 1.10, 0.0, tc.darkened(0.1)], [-arm * 0.47, r0 * 1.10, r0 * 1.10, 0.0, tc.darkened(0.1)]], plain(), sides, Vector2(0, 1), false)
+			var hb := 1.16 if v5b() else 1.10
+			loft(sh, [[-arm * 0.42, r0 * hb, r0 * hb, 0.0, tc.darkened(0.1)], [-arm * 0.47, r0 * hb, r0 * hb, 0.0, tc.darkened(0.1)]], plain(), sides, Vector2(0, 1), false)
 		var fc := skin if sl != "long" else tc
 		var fore_r := [[0.0, r1 * 1.02, r1 * 1.02, 0.0, fc], [-fore * 0.85, r1 * 0.78, r1 * 0.72, 0.0, fc]]
+		if v5b():
+			fore_r = [[0.0, r1 * 1.02, r1 * 1.02, 0.0, fc], [-fore * 0.3, r1 * 1.08, r1 * 1.0, 0.0, fc], [-fore * 0.85, r1 * 0.74, r1 * 0.66, 0.0, fc]]
 		if sl == "long":
 			fore_r.append([-fore * 0.85, r1 * 0.66, r1 * 0.6, 0.0, skin])
 		fore_r.append([-fore, r1 * 0.66, r1 * 0.6, 0.0, skin])
@@ -408,7 +428,7 @@ class _Fig:
 	func _leg(hp: Node3D, kn: Node3D, an: Node3D, side: float) -> void:
 		var bot: String = s.get("bottom", "jeans")
 		var bc := bot_col()
-		var r0 := 0.085 * k * sqrt(g) * (1.04 if fem else 1.0)
+		var r0 := 0.085 * k * sqrt(g) * (1.04 if fem else 1.0) * (1.08 if v5b() else 1.0)
 		var shorts := bot in ["shorts", "trunks", "skirt", "minidress"]
 		var skirt_long := bot in ["long_skirt"]
 		var tc := skin if shorts or skirt_long else bc
@@ -422,7 +442,7 @@ class _Fig:
 				thigh = [[0.03 * k, r0 * 0.95, r0, 0.0, skin]]
 		thigh.append([-0.41 * k, r0 * 0.62, r0 * 0.65, 0.0, tc])
 		var leg_mat := plain()
-		if tex_n > 0 and bot == "jeans":
+		if tex_n > 0 and bot == "jeans" and not v5b():
 			leg_mat = textured("jeans", PeopleTex.denim(self))
 		key_col = bc if leg_mat != plain() else Color(0, 0, 0, 0)
 		loft(hp, _more(thigh, 1.03), leg_mat)
@@ -432,6 +452,10 @@ class _Fig:
 		var rk := r0 * 0.6
 		var shin := [[0.0, rk, rk, 0.0, tc], [-0.25 * k, rk * 0.85, rk * 0.88, -0.008 * k, tc],
 			[-0.37 * k, rk * 0.72 * flare, rk * 0.72 * flare, 0.0, tc]]
+		if v5b():
+			# Calf: the widest point a third of the way down, behind the shin line.
+			var cb := 1.0 if (shorts or skirt_long or tc == skin) else 0.5
+			shin.insert(1, [-0.12 * k, rk * (1.0 + 0.10 * cb), rk * (1.0 + 0.16 * cb), 0.012 * k * cb, tc])
 		if shorts or skirt_long:
 			shin[1][1] = rk * 0.9
 			shin[1][2] = rk * 0.95
@@ -465,7 +489,7 @@ class _Fig:
 		var d := 0.105 * k * sqrt(g)
 		var belt := col("belt_col", Color(0.18, 0.11, 0.06))
 		var tex: Texture2D = null
-		if tex_n > 0 and bot == "jeans":
+		if tex_n > 0 and bot == "jeans" and not v5b():
 			tex = PeopleTex.denim(self)
 		var top_c := bc if bot != "dress" else top_col()
 		var rings := [[0.10 * k, w * 0.98, d, 0.0, top_c], [0.05 * k, w, d * 1.02, 0.0, top_c],
@@ -484,7 +508,7 @@ class _Fig:
 				[-len_, w * (1.55 if len_ > 0.5 else 1.35), d * 1.9, 0.0, dc]]
 			var smat := plain()
 			if tex_n > 0 and s.get("pattern", "plain") != "plain":
-				smat = textured("skirt", PeopleTex.fabric(self, 32, 32, false, true))
+				smat = textured("skirt", PeopleTex.fabric(self, 64 if v5b() else 32, 64 if v5b() else 32, false, true))
 			key_col = dc
 			loft(hips, sk, smat, sides + 2, Vector2(0, 1), false)
 			key_col = Color(0, 0, 0, 0)
@@ -521,11 +545,26 @@ class _Fig:
 			[h - 0.37 * k, w * 0.84 * g, d * g * 1.05, belly_z, tc],
 			[0.0, 0.155 * k * g * (1.1 if fem else 1.0), 0.105 * k * sqrt(g), belly_z * 0.4, tc],
 		]
+		if v5b():
+			# Trapezius: the neck runs down into sloped shoulders instead of a flat yoke, and men
+			# taper from a broad chest to the waist (O Agente Secreto men: heavy shoulders, no neck).
+			rings[1] = [h - 0.012 * k, w * 0.58, d * 0.80, 0.010 * k, tc]
+			rings.insert(2, [h - 0.040 * k, w * 0.90, d * 0.92, 0.004 * k, tc])
+			rings[3] = [h - 0.085 * k, w * 1.03, d * 1.0, 0.0, tc]
+			if not fem:
+				rings[4][1] = w * 0.97
+				var slim := clampf(1.15 - g, 0.0, 0.2)
+				rings[5][1] *= 1.0 - slim * 0.6
+				rings[6][1] *= 1.0 - slim * 0.7
 		if top in ["tank", "bikini", "dress_sleeveless"]:
 			# Bare shoulders: the top ring band at the shoulders is skin.
 			rings[1][4] = skin
-			rings.insert(2, [h - 0.06 * k, w * 0.98, d * 0.96, 0.0, skin])
-			rings.insert(3, [h - 0.06 * k, w * 0.98, d * 0.96, 0.0, tc])
+			var ti := 2
+			if v5b():
+				rings[2][4] = skin
+				ti = 3
+			rings.insert(ti, [h - 0.06 * k, w * 0.98, d * 0.96, 0.0, skin])
+			rings.insert(ti + 1, [h - 0.06 * k, w * 0.98, d * 0.96, 0.0, tc])
 		if top == "bikini":
 			for i in range(4, rings.size()):
 				rings[i][4] = skin
@@ -544,7 +583,7 @@ class _Fig:
 					break
 		var mat := plain()
 		if tex_n > 0:
-			mat = textured("torso", PeopleTex.torso(self, tex_n, tex_n))
+			mat = textured("torso", PeopleTex.torso(self, 128 if v5b() else tex_n, 128 if v5b() else tex_n))
 		key_col = tc
 		var trings := _more(rings, 1.02)
 		loft(chest, trings, mat)
@@ -567,7 +606,7 @@ class _Fig:
 			else:
 				jr = _more(jr, 1.02)
 			var jm := plain()
-			if tex_n > 0:
+			if tex_n > 0 and not v5b():
 				jm = textured("jacket", PeopleTex.jacket(self))
 			key_col = jc
 			loft(chest, jr, jm, jn, arc, false)
@@ -632,7 +671,7 @@ class _Fig:
 			_torso_hi(chest, h, w, d, belly_z, top, tc)
 
 	func _neck(neck: Node3D) -> void:
-		var r := 0.056 * k * lerpf(1.0, g, 0.5) * (0.85 if fem else 1.0)
+		var r := 0.056 * k * lerpf(1.0, g, 0.5) * (0.85 if fem else 1.0) * (1.16 if v5b() and not fem else 1.0)
 		var nc := skin
 		var top: String = s.get("top", "")
 		if top == "turtleneck":
@@ -670,7 +709,7 @@ class _Fig:
 				r[1] *= 0.93
 				r[2] *= 0.95
 		var mat := plain()
-		if st.faces:
+		if st.faces and not v5b():
 			mat = textured("face", PeopleTex.face(self, tex_n, tex_n))
 		key_col = skin
 		var hm := loft(head, rings, mat, hn)
@@ -687,7 +726,9 @@ class _Fig:
 			box(head, Vector3(sd * 0.082 * q, 0.13 * q, 0.005 * q), Vector3(0.016, 0.05, 0.035) * q, skin.darkened(0.08))
 		# Faceless: suggest a brow ridge and eye shadow with geometry, the way the 1997 heads did.
 		if not st.faces or st.get("hard", false):
-			if st.get("block", false):
+			if v5b():
+				pass                     # v5: brows, sockets, eyes and mouth come from _face_v5
+			elif st.get("block", false):
 				box(head, Vector3(0, 0.152 * q, -0.088 * q), Vector3(0.112, 0.02, 0.022) * q, skin.darkened(0.18), Vector3(14, 0, 0))
 			else:
 				box(head, Vector3(0, 0.155 * q, -0.094 * q), Vector3(0.125, 0.022, 0.024) * q, skin.darkened(0.3), Vector3(8, 0, 0))
@@ -696,6 +737,8 @@ class _Fig:
 		key_col = Color(0, 0, 0, 0)
 		if PeopleKit.hi and st.get("block", false):
 			_head_hi(head, q)
+		if v5b():
+			_face_v5(head, q)
 		_facial(head, q)
 		_hat(head, q)
 		_eyewear(head, q)
@@ -791,7 +834,7 @@ class _Fig:
 		var U := Vector3(0, bot - 0.002 * q, zf - depth * 0.35)
 		var stl := SurfaceTool.new()
 		stl.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var c := Color(skin, 1.0)
+		var c := Color(skin, 0.0 if v5b() else 1.0)
 		var uv := Vector2(0.5, 0.62)          # a plain skin pixel on the face page, between eyes and mouth
 		for tri in [[T, L, P], [T, P, R], [L, U, P], [P, U, R]]:
 			var n: Vector3 = ((tri[2] - tri[0]) as Vector3).cross(tri[1] - tri[0]).normalized()
@@ -802,7 +845,7 @@ class _Fig:
 				stl.add_vertex(v)
 		var mi := MeshInstance3D.new()
 		mi.mesh = stl.commit()
-		mi.material_override = textured("face", PeopleTex.face(self, tex_n, tex_n)) if st.faces else plain()
+		mi.material_override = textured("face", PeopleTex.face(self, tex_n, tex_n)) if st.faces and not v5b() else plain()
 		head.add_child(mi)
 		if ns == "hook":
 			box(head, Vector3(0, 0.124 * q, zf - 0.006 * q), Vector3(0.012, 0.024, 0.014) * q, skin, Vector3(-25, 0, 0))
@@ -812,7 +855,7 @@ class _Fig:
 		var hc := col("hair_col", Color(0.08, 0.06, 0.05))
 		var hn: int = st.head_sides
 		var m := plain()
-		if tex_n > 0:
+		if tex_n > 0 and not v5b():
 			m = textured("hair", PeopleTex.hair(self, hc, hair))
 		match hair:
 			"bald":
@@ -1158,7 +1201,7 @@ class _Fig:
 	## Block hand: palm slab, a two-joint finger slab curled toward the palm, a thumb, and a cuff
 	## band at the wrist for long sleeves.
 	func _hand_hi(wr: Node3D, side: float, sl: String, tc: Color, r1: float) -> void:
-		var hk := float(st.hands) * k
+		var hk := float(st.hands) * k * (1.12 if v5b() else 1.0)
 		var hc := skin
 		if has("gloves"):
 			hc = col("glove_col", Color(0.35, 0.25, 0.15))
@@ -1257,3 +1300,80 @@ class _Fig:
 		if hair in ["short", "crop", "slick", "pompadour", "curly", "medium"]:
 			box(head, Vector3(0, 0.12 * q, 0.096 * q), Vector3(0.11, 0.05, 0.02) * q, hc, Vector3(-12, 0, 0))
 			box(head, Vector3(0, 0.215 * q, -0.072 * q), Vector3(0.12, 0.022, 0.03) * q, hc, Vector3(24, 0, 0))
+
+
+	# ---- v5 face (2026-12-08): every mark is geometry on the head's planes -----------------------
+	## Bloco+ faces with no paint: a socket plane under a brow block per eye, a dark eye slit in it,
+	## a cheekbone plane, a mouth slot (lips for women). Brow angle carries the mood: "frown" drops
+	## the inner ends, "smile" lifts the mouth corners. Built on the head's real facets with _on.
+	func _face_v5(head: Node3D, q: float) -> void:
+		var fem2 := fem
+		var age := float(s.get("age", 0.3))
+		var hair: Color = col("hair_col", Color(0.08, 0.06, 0.05))
+		var hs2: String = s.get("hair", "short")
+		var brow_c := skin.darkened(0.22).lerp(hair, 0.0 if hs2 in ["bald", "none"] else 0.35)
+		if age > 0.75:
+			brow_c = skin.darkened(0.1).lerp(Color(0.72, 0.71, 0.69), 0.55)
+		var frown: bool = s.get("frown", false)
+		var smile: bool = s.get("smile", false)
+		var sock_c := skin.darkened(0.30 if not fem2 else 0.24)
+		var eye_c := skin.darkened(0.78).lerp(Color(0.05, 0.035, 0.03), 0.5)
+		var ey := 0.134 * q
+		var ex := 0.034 * q
+		var sname := shape_name()
+		if sname == "long":
+			ey -= 0.004 * q
+		for sd: float in [-1.0, 1.0]:
+			var x: float = sd * ex
+			# Socket: a recessed-looking darker plane the brow casts down onto.
+			_on("head", head, x, ey + 0.002 * q, 0.044 * q, 0.026 * q, 0.003 * q, sock_c)
+			# The eye itself: one hard slit, lower and inner half of the socket.
+			var eb := _on("head", head, x + sd * 0.002 * q, ey - 0.002 * q, 0.026 * q, 0.0075 * q, 0.005 * q, eye_c)
+			eb.rotation_degrees.z += sd * (-4.0 if frown else 3.0)
+			if fem2:
+				# Lashes / liner: a dark wedge off the outer corner.
+				var lw := _on("head", head, x + sd * 0.015 * q, ey + 0.001 * q, 0.012 * q, 0.004 * q, 0.006 * q, Color(0.04, 0.03, 0.03))
+				lw.rotation_degrees.z += sd * 18.0
+				var shadow: Color = s.get("shadow_col", Color(0, 0, 0, 0))
+				if shadow.a > 0.0:
+					_on("head", head, x, ey + 0.010 * q, 0.036 * q, 0.008 * q, 0.0035 * q, skin.lerp(shadow, 0.6))
+			# Brow: a hard block over each socket. Frown: inner end down. Women: thinner, arched.
+			var bw := 0.046 * q
+			var bh := (0.012 if fem2 else 0.017) * q
+			var bb := _on("head", head, x + sd * 0.002 * q, ey + 0.019 * q, bw, bh, (0.008 if fem2 else 0.012) * q, brow_c)
+			var tilt := 0.0
+			if frown:
+				tilt = -14.0
+			elif fem2:
+				tilt = 9.0
+			elif smile:
+				tilt = 5.0
+			bb.rotation_degrees.z += sd * tilt
+			# Cheekbone: a plane a shade lighter under the outer eye (catches the key light).
+			# Age: a hard crease from the nose wing to the mouth corner.
+			if age > 0.45 and not fem2:
+				var cr := _on("head", head, sd * 0.024 * q, 0.080 * q, 0.004 * q, 0.030 * q, 0.003 * q, skin.darkened(0.22))
+				cr.rotation_degrees.z += sd * 16.0
+		# Mouth: a dark slot; lips for women (upper darker, lower catching light).
+		var my := 0.062 * q
+		var mw := 0.040 * q
+		if fem2:
+			var lip: Color = s.get("lip_col", skin.darkened(0.3).lerp(Color(0.55, 0.2, 0.18), 0.5))
+			_on("head", head, 0.0, my + 0.004 * q, mw * 0.92, 0.008 * q, 0.005 * q, lip.darkened(0.15))
+			_on("head", head, 0.0, my - 0.005 * q, mw * 0.78, 0.010 * q, 0.006 * q, lip)
+			_on("head", head, 0.0, my, mw * 0.86, 0.0025 * q, 0.0065 * q, lip.darkened(0.55))
+		else:
+			var mc := skin.darkened(0.55)
+			_on("head", head, 0.0, my, mw * 0.6, 0.0045 * q, 0.005 * q, mc)
+			for sd: float in [-1.0, 1.0]:
+				var corner := _on("head", head, sd * mw * 0.36, my + (0.0015 if smile else -0.0015) * q, mw * 0.24, 0.004 * q, 0.005 * q, mc)
+				corner.rotation_degrees.z += sd * (10.0 if smile else (-8.0 if frown else 0.0))
+			# Lower lip catching light.
+			_on("head", head, 0.0, my - 0.007 * q, mw * 0.5, 0.006 * q, 0.003 * q, skin.lightened(0.04))
+		# Stubble: a darker jaw shell (one planar band, no dither).
+		if not fem2 and (s.get("stubble", false)) and s.get("facial", "") != "beard":
+			var hr: Array = surf["head"].rings
+			var band := _over(hr, 1.012, 0.0005 * q, skin.darkened(0.10).lerp(hair, 0.10), 0.074 * q, -1.0)
+			if band.size() >= 2:
+				loft(head, band, plain(), int(st.head_sides), Vector2(0.18, 0.82), false)
+
