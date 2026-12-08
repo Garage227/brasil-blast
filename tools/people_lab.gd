@@ -39,6 +39,8 @@ func _ready() -> void:
 		await _plates()
 	if _want("anim"):
 		await _anim()
+	if _want("faces"):
+		await _faces()
 	if _want("orelhao"):
 		await _orelhao_shots()
 	if _want("gpu"):
@@ -175,6 +177,20 @@ func _plates() -> void:
 		_key_at(Vector3(0.55, hy, 0), Vector3(-1.0, hy + 1.3, -2.0))
 		_look(Vector3(0.36, hy - 0.02, -1.45), Vector3(0.55, hy - 0.06, 0), 85.0)
 		await _snap("plate_%s_close" % id)
+
+
+## Front three-quarter heads under a cutscene key (Character Art Bible: hard warm key, chest height).
+func _faces() -> void:
+	for id in ids:
+		await _studio()
+		var a := _figure(id)
+		world.add_child(a)
+		a.rotation_degrees.y = -18.0
+		var spec := PeopleCast.by_id(id)
+		var hy := 1.60 * float(spec.get("height", 1.75)) / 1.75
+		_key_at(Vector3(0, hy, 0), Vector3(-0.9, hy + 0.35, -1.6))
+		_look(Vector3(-0.12, hy - 0.04, -1.25), Vector3(0.0, hy - 0.02, 0), 60.0)
+		await _snap("face_%s" % id)
 
 
 # ---- animation strips -------------------------------------------------------------------------
