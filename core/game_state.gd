@@ -195,7 +195,7 @@ const CAMPAIGN_OPTIONS := {
 		[[0.5, "Metade"], [0.75, "Menos"], [1.0, "Normal"], [1.25, "Mais"], [1.5, "Muito mais"]]],
 	"dano_causado": ["Dano que você causa", "Suas armas e suas batidas nos outros carros.",
 		[[1.5, "Muito mais"], [1.25, "Mais"], [1.0, "Normal"], [0.85, "Menos"], [0.7, "Bem menos"]]],
-	"dinheiro": ["Dinheiro na rua", "Pagamento dos trampos, bônus, sucata e takedowns.",
+	"dinheiro": ["Dinheiro na rua", "Pagamento dos trampos, bônus, sucata e quem dançou.",
 		[[1.5, "Muito mais"], [1.25, "Mais"], [1.0, "Normal"], [0.85, "Menos"], [0.7, "Bem menos"]]],
 	"conserto": ["Preço do conserto", "O que a oficina cobra acima da gambiarra grátis.",
 		[[0.5, "Metade"], [0.75, "Menos"], [1.0, "Normal"], [1.25, "Mais"], [1.5, "Muito mais"]]],

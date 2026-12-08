@@ -11,7 +11,7 @@ func _init() -> void:
 	a.district = "aterro"
 	a.time_of_day = "dusk"
 	a.phone_text = "Aqui é o Bigode, do bicho. A turma do Major resolveu fazer racha no Aterro hoje, tudo de carro roubado. Tira eles da pista no muque, sem tiro, que é pra não chamar a polícia. Pago por cabeça."
-	a.brief = "Dois minutos no Aterro: jogue os carros da turma no muro e no trânsito. Sem armas. Cada takedown paga na hora; bata a meta pelo pagamento do bico (prata e ouro pagam mais)."
+	a.brief = "Dois minutos no Aterro: jogue os carros da turma no muro e no trânsito. Sem armas. Cada carro que dança paga na hora; bata a meta pelo pagamento do bico (prata e ouro pagam mais)."
 	a.pay = 1200
 	a.reputation = 2
 	a.start_offset = 40.0
@@ -35,7 +35,7 @@ func _init() -> void:
 	b.district = "lapa"
 	b.time_of_day = "night"
 	b.phone_text = "Bigode de novo. Agora é na Lapa, de madrugada, e os moleques vieram de carro forte. Rua estreita, curva fechada: é parede pra todo lado. Mesma regra: no muque."
-	b.brief = "Cem segundos na Lapa à noite, ruas estreitas e mais gente na pista. Sem armas. Takedowns pagam na hora; bata a meta pelo bico."
+	b.brief = "Cem segundos na Lapa à noite, ruas estreitas e mais gente na pista. Sem armas. Cada um que dança paga na hora; bata a meta pelo bico."
 	b.pay = 2000
 	b.reputation = 2
 	b.start_offset = 70.0

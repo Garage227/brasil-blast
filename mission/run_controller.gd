@@ -980,7 +980,7 @@ func _tick_pancadaria(delta: float) -> void:
 	var marks := def.medal_marks()
 	var medal := "OURO" if n >= marks[2] else ("PRATA" if n >= marks[1] else ("BRONZE" if n >= marks[0] else ""))
 	var next: int = marks[0] if n < marks[0] else (marks[1] if n < marks[1] else marks[2])
-	objective = "Takedowns: %d / %d%s" % [n, next, ("  ·  " + medal) if medal != "" else ""]
+	objective = "Dançaram: %d / %d%s" % [n, next, ("  ·  " + medal) if medal != "" else ""]
 	objective_sub = "%d:%02d  ·  sem armas: muro, trânsito, capotada" % [int(maxf(time_left, 0.0)) / 60, int(maxf(time_left, 0.0)) % 60]
 	if time_left < 20.0:
 		radio("hurry")
@@ -1006,9 +1006,9 @@ func _tick_pancadaria(delta: float) -> void:
 	if time_left <= 0.0 or ps >= goal:
 		var why := "Tempo!" if time_left <= 0.0 else "Fim da pista!"
 		if n >= marks[0]:
-			_end(true, "%s %d takedowns: %s." % [why, n, medal.to_lower()])
+			_end(true, "%s %d dançaram: %s." % [why, n, medal.to_lower()])
 		else:
-			_end(false, "%s %d de %d takedowns." % [why, n, marks[0]])
+			_end(false, "%s %d de %d dançaram." % [why, n, marks[0]])
 
 
 ## A zone job's start marker: objectives {"kind": "start", "marker": ...}, else "start".

@@ -68,7 +68,7 @@ func _ready() -> void:
 				d.queue_free()
 			"news":
 				var d := MissionDef.load_id("lapa_arcos")
-				var lines := [["Pagamento", Game.money(d.pay), true], ["Takedowns ×2", Game.money(300), true], ["Guincho", "- " + Game.money(325), false]]
+				var lines := [["Pagamento", Game.money(d.pay), true], ["Dançaram ×2", Game.money(300), true], ["Guincho", "- " + Game.money(325), false]]
 				var bgc := ColorRect.new()
 				bgc.color = Color.BLACK
 				bgc.set_anchors_preset(Control.PRESET_FULL_RECT)
