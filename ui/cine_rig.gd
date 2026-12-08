@@ -414,4 +414,4 @@ func _drive_player(p: AudioStreamPlayer, eye: Vector3, i: int, top_db: float) ->
 		db = top_db - 2.0
 	p.volume_db = clampf(db, -48.0, top_db)
 	var dop := 1.0 if onboard else clampf(343.0 / (343.0 - clampf(closing, -60.0, 60.0)), 0.82, 1.2)
-	p.pitch_scale = lerpf(p.pitch_scale, dop, 0.35)
+	p.pitch_scale = Sfx.safe_pitch(lerpf(p.pitch_scale, dop, 0.35))

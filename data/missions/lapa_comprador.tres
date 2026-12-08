@@ -39,6 +39,11 @@ radio = Array[Dictionary]([{
 weather = "clear"
 layout = "lapa_centro"
 objectives = Array[Dictionary]([{
+"ahead": 70.0,
+"do": "cutoff",
+"kind": "surprise",
+"on": "reveal"
+}, {
 "kind": "start",
 "marker": "s_lavradio"
 }, {

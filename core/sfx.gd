@@ -166,6 +166,8 @@ func _free_player(pool: Array) -> Node:
 
 ## Positional one-shot. min_gap stops machine-gun sounds from stacking into noise.
 func at(name: String, pos: Vector3, volume_db := 0.0, pitch_jitter := 0.06, min_gap := 0.0, pitch := 1.0) -> void:
+	if not pos.is_finite():
+		return
 	var now := Time.get_ticks_msec() / 1000.0
 	if min_gap > 0.0 and now - float(_last_play.get(name, -10.0)) < min_gap:
 		return
@@ -173,12 +175,17 @@ func at(name: String, pos: Vector3, volume_db := 0.0, pitch_jitter := 0.06, min_
 	var p: AudioStreamPlayer3D = _free_player(_pool3d)
 	p.stream = stream(_take(name))
 	p.volume_db = volume_db
-	p.pitch_scale = pitch * (1.0 + randf_range(-pitch_jitter, pitch_jitter))
+	p.pitch_scale = safe_pitch(pitch * (1.0 + randf_range(-pitch_jitter, pitch_jitter)))
 	p.global_position = pos
 	p.play()
 
 
 ## Flat (UI, radio, pickups).
+## A pitch the mixer can always take: finite and inside 0.05-4 (see car_audio's signal-11 note).
+static func safe_pitch(p: float) -> float:
+	return clampf(p, 0.05, 4.0) if is_finite(p) else 1.0
+
+
 func ui(name: String, volume_db := 0.0) -> void:
 	var p: AudioStreamPlayer = _free_player(_pool2d)
 	p.stream = stream(name)

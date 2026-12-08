@@ -16,11 +16,11 @@ kind: radio
 note: alvo destruído
 Ademar: Uma já era. A outra tá correndo entre os contêineres!
 
-=== porto_maua_r_crane
-on: job_event porto_maua crane
+=== porto_maua_r_surprise
+on: job_event porto_maua surprise
 kind: radio
-note: o guindaste larga uma pilha
-Ademar: Olha pra cima! O guindasteiro largou uma pilha no corredor!
+note: o navio apita e desce reforço (o guindaste agora é só do Cerco no Cais)
+Ademar: Ouviu o apito? Desceu mais gente do Major pela rampa!
 
 === porto_maua_r_win
 on: job_event porto_maua win
@@ -492,7 +492,7 @@ Ademar: Tão entrando pelos dois portões. Aguenta!
 on: job_event porto_cais crane
 kind: radio
 note: crane
-Ademar: Cuidado com o guindaste! O pátio fechou no meio!
+Ademar: O guindaste soltou a pilha! Sai de baixo!
 
 === porto_cais_r_hurry
 on: job_event porto_cais hurry

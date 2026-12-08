@@ -234,6 +234,9 @@ func tick(delta: float) -> void:
 			var cord: Dictionary = _obj.get("cordon", {})
 			# one_at_a_time: the Major's men come in one by one (ch1), the next when the last is down.
 			for k in (mini(1, int(cord.get("men", 0))) if cord.get("one_at_a_time", false) else int(cord.get("men", 0))):
+				if k == 0 and _surprise("reveal"):
+					_men_sent += 1
+					continue
 				_major_man(k)
 				_men_sent += 1
 		return
@@ -311,6 +314,7 @@ func _tick_coleta(pp: Vector3) -> void:
 				Sfx.ui("pickup", -6.0)
 				run.hud.toast("Caixa no porta-malas (+%d s)" % int(pk.get("seconds_each", 0.0)))
 				run.radio("pickup")
+				_surprise("pickup_%d" % ((pk.get("markers", []) as Array).size() - _left.size()))
 		if _left.is_empty():
 			_stage = "deliver"
 			_beacon(_drop, Color(0.3, 0.95, 0.35))
@@ -342,6 +346,9 @@ func _tick_caca(pp: Vector3) -> void:
 			nearest = d
 			goal_point = e.global_position
 	run.objective = "Ache e destrua as peruas"
+	var down: int = run.enemies.filter(func(e): return run.roles.get(e, "") == "target" and e.is_wrecked).size()
+	if down > 0:
+		_surprise("kill_%d" % down)
 	if not targets.is_empty():
 		run.objective_sub = "%d restante%s  ·  a mais perto: %d m  ·  %s" % [targets.size(), "" if targets.size() == 1 else "s", int(nearest), _clock_text()]
 	if targets.is_empty():
@@ -476,7 +483,9 @@ func _raise_alarm() -> void:
 
 
 ## The yard's scripted change (objectives {"kind": "crane", "a": marker, "b": marker, "after":
-## "target_down" | seconds}): the crane drops a stack across an aisle mid-fight.
+## "target_down" | "wave_N" | seconds, "hang": s}): the crane drops a stack across an aisle
+## mid-fight. With hang it sways overhead first (shadow on the ground, Ademar's warning, Lia
+## baits them under it), then lands: any car under it is crushed, yours takes a beating.
 func _tick_drop() -> void:
 	if _drop_done or not _obj.has("crane"):
 		return
@@ -485,13 +494,41 @@ func _tick_drop() -> void:
 	var go := false
 	if after is String and after == "target_down":
 		go = run.enemies.any(func(e): return run.roles.get(e, "") == "target" and e.is_wrecked)
+	elif after is String and String(after).begins_with("wave_"):
+		go = _wave + 1 >= int(String(after).substr(5))
 	else:
 		go = run.t >= float(after)
 	if not go:
 		return
 	_drop_done = true
-	zone.drop_stack(zone.zdef.marker(o.get("a", "")), zone.zdef.marker(o.get("b", "")))
+	var hang := float(o.get("hang", 0.0))
+	zone.drop_stack(zone.zdef.marker(o.get("a", "")), zone.zdef.marker(o.get("b", "")), hang, _crane_landed)
 	run.radio("crane")
+	if hang > 0.0 and run.hud:
+		run.hud.callout("GUINDASTE!", "Sai de baixo!", false)
+
+
+var crane_crushed := 0                  ## tests read it
+
+func _crane_landed(mid: Vector3, basis: Basis, size: Vector3) -> void:
+	var cars: Array = run.enemies.duplicate()
+	if run.player:
+		cars.append(run.player)
+	for c in cars:
+		if not is_instance_valid(c) or c.is_wrecked:
+			continue
+		var rel: Vector3 = basis.inverse() * (c.global_position - mid)
+		if absf(rel.x) < size.x * 0.5 + 1.0 and absf(rel.z) < size.z * 0.5 + 1.5:
+			if c == run.player:
+				run.player.apply_hit(40.0, mid, null, true)
+				run.player.linear_velocity += (c.global_position - mid).slide(Vector3.UP).normalized() * 6.0
+			else:
+				c.wreck()
+				crane_crushed += 1
+				if run.hud:
+					run.hud.callout("ESMAGADO!", "O guindaste fez o serviço", true)
+	if run.player and run.player.global_position.distance_to(mid) < 45.0:
+		Feel.slowmo(1.0, 0.35)
 
 
 ## Pancadaria in a zone: the gang keeps coming at you round the yard; takedowns against the clock.
@@ -648,6 +685,74 @@ func _reveal() -> void:
 
 
 ## Os homens do Major: dark sedans out of the side streets round the garage.
+# ---------------------------------------------------------------- surprises
+## One scripted oh-shit beat per job (ch1 review v2, item 13): objectives {"kind": "surprise",
+## "on": "pickup_N" | "posto_N" | "kill_N" | "reveal", "do": "headon" | "cutoff"}.
+##   headon  a Rádio Patrulha comes round the corner ahead of you, on your route, against the
+##           traffic, lights and siren: it rams (tier 1) and the alarm is up.
+##   cutoff  the first of the Major's men is waiting on the way to the nearest open exit (or
+##           the goal), facing you, so the breakout has one fight in it. Optional title, sub,
+##           horn (a sound played big over the yard: Mauá's freighter).
+var surprises := 0                       ## tests read it
+
+func _surprise(event: String) -> bool:
+	var o: Dictionary = _obj.get("surprise", {})
+	if o.is_empty() or String(o.get("on", "")) != event or o.get("_done", false):
+		return false
+	o["_done"] = true
+	var to: Vector3 = goal_point
+	var pp: Vector3 = run.player.global_position
+	if String(o.get("do", "")) == "cutoff" and not _exits_open.is_empty():
+		to = zone.zdef.marker(_nearest(pp, _exits_open))
+	elif not to.is_finite() or pp.distance_to(to) < 60.0:
+		# Fired as you reach a marker: aim at where you go next (the next crate or posto, else
+		# the drop).
+		to = zone.zdef.marker(_nearest(pp, _left)) if not _left.is_empty() else (zone.zdef.marker(_drop) if _drop != "" else to)
+	var xf := _ahead_frame(to, float(o.get("ahead", 80.0)))
+	if xf == Transform3D.IDENTITY:
+		return false
+	surprises += 1
+	match String(o.get("do", "")):
+		"headon":
+			var e: BBVehicle = run._spawn_enemy(run._cop_kind(), 0.0, 1.75, "police", "", null, xf)
+			e.set_lights(true)
+			var a: AIDriver = run.ai[e]
+			a.mode = "pursue"
+			a.can_shoot = def.tier >= 2
+			_patrols.append(e)
+			_alarm = true
+			run.heat = maxi(run.heat, 1)
+			run.hud.callout("SUJOU!", String(o.get("sub", "Rádio Patrulha na contramão")), false)
+			Sfx.at("siren", xf.origin, 4.0)
+			run.radio("surprise")
+		"cutoff":
+			var e: BBVehicle = run._spawn_enemy("sedan", 0.0, 1.75, "escort", "", Color(0.16, 0.17, 0.19), xf)
+			e.set_meta("major_man", true)
+			e.set_lights(true)
+			if o.has("horn"):
+				Sfx.at(String(o.horn), run.player.global_position + Vector3(0, 20, -60), 6.0)
+			run.hud.callout(String(o.get("title", "FECHARAM A SAÍDA!")), String(o.get("sub", "Os homens do Major tavam esperando")), false)
+			run.radio("surprise")
+	return true
+
+
+## A spawn frame on the player's route to `to`, about `ahead` metres along it, facing back at
+## the player. IDENTITY when the route is too short to hide a car.
+func _ahead_frame(to: Vector3, ahead: float) -> Transform3D:
+	var pp: Vector3 = run.player.global_position
+	if not to.is_finite():
+		return Transform3D.IDENTITY
+	var pts: Array[Vector3] = zone.path_points(pp, -run.player.global_transform.basis.z, to)
+	var acc := 0.0
+	for i in range(1, pts.size()):
+		acc += pts[i - 1].distance_to(pts[i])
+		if acc >= ahead:
+			return zone.frame_near(pts[i], pts[i - 1] - pts[i])
+	if acc > 45.0 and pts.size() >= 2:
+		return zone.frame_near(pts[-1], pts[-2] - pts[-1])
+	return Transform3D.IDENTITY
+
+
 func _major_man(k: int) -> void:
 	var spots: Array = _obj.get("cordon", {}).get("markers", [])
 	if spots.is_empty():
@@ -666,6 +771,7 @@ func _tick_postos(pp: Vector3) -> void:
 			_unbeacon(m)
 			Sfx.ui("beep", -6.0)
 			run.hud.toast("Posto! Faltam %d" % _left.size())
+			_surprise("posto_%d" % ((_obj.get("checkpoints", {}).get("markers", []) as Array).size() - _left.size()))
 	var total: int = (_obj.get("checkpoints", {}).get("markers", []) as Array).size()
 	run.objective = "Passe pelos postos, na ordem que quiser"
 	run.objective_sub = "%d de %d  ·  %s" % [total - _left.size(), total, _clock_text()]

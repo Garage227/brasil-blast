@@ -276,7 +276,23 @@ func _build_body() -> void:
 # Physics
 # =============================================================================
 
+var _last_good := Transform3D.IDENTITY
+var nan_resets := 0                ## tests and the bug report read it
+
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	# NaN guard (signal-11 hunt, 2026-12-08): a body that goes non-finite in a pile-up poisons
+	# its audio pitch, ray casts and the AI. Put it back where it last was, at rest.
+	if not (state.linear_velocity.is_finite() and state.angular_velocity.is_finite() and state.transform.origin.is_finite()) \
+			or not is_finite(engine_rpm):
+		nan_resets += 1
+		if nan_resets == 1:
+			push_warning("vehicle %s went non-finite; reset to its last good transform" % name)
+		state.transform = _last_good
+		state.linear_velocity = Vector3.ZERO
+		state.angular_velocity = Vector3.ZERO
+		engine_rpm = tuning.idle_rpm if tuning else 800.0
+		return
+	_last_good = state.transform
 	var t := tuning
 	var dt := state.step
 	var xf := state.transform

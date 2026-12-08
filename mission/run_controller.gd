@@ -256,7 +256,14 @@ func _ready() -> void:
 		countdown = 4.0
 		_hold_all(true)
 	radio("start")
-	Sfx.music(_music_cue(), -11.0)
+	if def.type == "pega" and not Game.quick_mode:
+		# Engines only off the line (ch1 review v2): the pega cue comes in 6 s after the go.
+		Sfx.music("", -11.0)
+		get_tree().create_timer(countdown + 6.0).timeout.connect(func():
+			if is_inside_tree() and state == "live":
+				Sfx.music(_music_cue(), -11.0))
+	else:
+		Sfx.music(_music_cue(), -11.0)
 	CarRadio.resume()
 	CarRadio.changed.connect(_on_radio_changed)
 	CarRadio.talk.connect(_on_radio_talk)
@@ -337,7 +344,9 @@ func _music_cue() -> String:
 	# hour; a landmark set piece (Mauá, the Arcos) gets the big one. Heat still mixes calm/full.
 	if def.type == "rabo":
 		return "music_noturno"
-	if def.landmark != "":
+	# The big cue is kept for the cold open, the chapter's set piece and finals (ch1 review v2:
+	# it was used up in Mauá, the Arcos and Pedra do Sal before the pega).
+	if def.dev_slot == "set_piece":
 		return "music_chefe"
 	if _tod() == "night":
 		return "music_noturno"
@@ -798,6 +807,48 @@ func _tick_intercept() -> void:
 		var a: AIDriver = ai[e]
 		if a.mode == "flee":
 			a.cruise_kmh = 92.0 if ai[e].s - ps < 320.0 else 66.0
+		# Oh-shit beat (ch1 review v2, item 13): a hurt van sheds its load out of the back doors,
+		# crates tumbling at you at speed. Twice: at 65% and 35% health.
+		var shed := int(e.get_meta("shed", 0))
+		var hf: float = e.health_fraction()
+		if (shed == 0 and hf < 0.65) or (shed == 1 and hf < 0.35):
+			e.set_meta("shed", shed + 1)
+			_shed_crates(e, 3 if shed == 0 else 4)
+
+
+var crates_shed := 0                     ## tests read it
+
+func _shed_crates(e: BBVehicle, n: int) -> void:
+	var back: Vector3 = e.global_transform.basis.z
+	var side: Vector3 = e.global_transform.basis.x
+	for i in n:
+		var rb := RigidBody3D.new()
+		rb.mass = 45.0
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(0.9, 0.7, 1.1)
+		cs.shape = bs
+		rb.add_child(cs)
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = bs.size
+		mi.mesh = bm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.55, 0.40, 0.22).darkened(randf() * 0.25)
+		m.roughness = 0.9
+		mi.material_override = m
+		rb.add_child(mi)
+		rb.set_meta("surface_name", "wood")
+		district.add_child(rb)
+		rb.global_position = e.global_position + back * (2.9 + 0.6 * i) + side * randf_range(-0.6, 0.6) + Vector3.UP * (1.0 + 0.3 * i)
+		rb.rotation = Vector3(randf() * 0.5, randf() * TAU, randf() * 0.5)
+		# Out the back doors: the van's speed minus a shove backwards, so they land in your lane.
+		rb.linear_velocity = e.linear_velocity + back * randf_range(5.0, 9.0) + side * randf_range(-2.5, 2.5) + Vector3.UP * randf_range(1.5, 3.0)
+		rb.angular_velocity = Vector3(randf_range(-4, 4), randf_range(-3, 3), randf_range(-4, 4))
+		get_tree().create_timer(18.0).timeout.connect(rb.queue_free)
+		crates_shed += 1
+	Sfx.at("crash_heavy_2", e.global_position, -2.0)
+	hud.flair("CAIXOTE NA PISTA!")
 
 
 func _tick_getaway(delta: float) -> void:
