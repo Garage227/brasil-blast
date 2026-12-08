@@ -9,7 +9,7 @@
 === cap1_cartao
 on: chapter 1
 title: Capítulo 1 — O Ventania
-[shot: stage district=porto tod=noon at=300 cam=wide move=push cars=hero_coupe people=juca,seu_dito]
+[shot: stage district=porto tod=dusk at=300 cam=low lens=35 move=push time=14 cars=hero_coupe people=juca]
 [music: preciso_me_encontrar]
 Juca: Meu nome é Juca. Na rua ninguém sabe. Pra rua eu sou o irmão do Chico.
 Juca: Gêmeo, mas não igual. Ele é o bonito. Eu sou o que sobrou do almoço.
@@ -46,6 +46,7 @@ Juca: Ele tá ali dentro. Meu irmão tá ali dentro.
 on: job_accept aterro_pega
 priority: 10
 [shot: stage district=aterro tod=dusk at=200 cam=low move=push cars=cometa_gt,hero_coupe people=tiao]
+[camera: cam=single who=tiao lens=85]
 [music: alquimistas]
 Juca: E aí tem o Tião.
 [freeze]

@@ -8,6 +8,7 @@
 on: job_accept prologo_entrega
 kind: scene
 title: A primeira entrega
+[shot: stage district=oficina tod=noon cam=wide move=push cars=hero_coupe wear=0.6 people=seu_dito,juca]
 Seu Dito: Motor de seis cilindros, câmbio de quatro e uma metralhadora no capô que o Chico nunca me explicou. Cuidado com ela.
 Seu Dito: Hoje é só entrega. Três caixotes, três armazéns da Saúde, a ordem tu escolhe. Tudo na porta do Ademar, no cais.
 Seu Dito: Cada caixote no porta-malas te dá um tempinho a mais, mas o carro fica pesado. E tem uma rádio-patrulha rodando o bairro: não encosta nela.
@@ -68,6 +69,9 @@ Seu Dito: Fechou a porta na tua cara, né? Amanhã tem mais.
 on: job_accept aterro_intercept
 kind: scene
 title: Peruas do contrabando
+[shot: stage district=oficina tod=noon cam=insert on=phone cars=hero_coupe wear=0.6]
+[ring]
+[shot: stage district=oficina tod=noon cam=phone spot=phone cars=hero_coupe wear=0.6 people=juca,seu_dito]
 Ademar: Uma perua e um furgão blindado saem do porto agora, rumo ao túnel. Uísque, cigarro, vitrola. Coisa que não paga imposto.
 Ademar: A escolta anda em sedã vermelho, com um atirador no banco do carona. Eles gostam de encostar do lado. Não deixa.
 Seu Dito: A metralhadora do capô vira só um pouquinho. Mira um pouco à frente de quem corre: a bala demora a chegar.
@@ -116,6 +120,9 @@ Ademar: Que vergonha, rapaz.
 on: job_accept lapa_comprador
 kind: scene
 title: O comprador
+[shot: stage district=oficina tod=noon cam=insert on=phone cars=hero_coupe wear=0.6]
+[ring]
+[shot: stage district=oficina tod=noon cam=phone spot=phone cars=hero_coupe wear=0.6 people=juca,seu_dito]
 Ademar: O homem do terno tá no Lavradio, num sedã de luxo. Pagou as peruas adiantado, com nota novinha.
 Ademar: Fica longe, mas não perde ele. Se ele te ver no retrovisor, some e leva a carga junto.
 Seu Dito: E nada de tiro, Juca. Hoje tu é sombra.
@@ -135,6 +142,9 @@ on: job_accept porto_furgao
 kind: scene
 title: O furgão do Ademar
 note: Escalada. Os caixotes carimbados viram prova, e o Major quer a prova de volta. Juca escolhe um lado.
+[shot: stage district=oficina tod=noon cam=insert on=phone cars=hero_coupe wear=0.6]
+[ring]
+[shot: stage district=oficina tod=noon cam=phone spot=phone cars=hero_coupe wear=0.6 people=juca,seu_dito]
 Ademar: Os homens do Major passaram na Saúde hoje cedo perguntando por caixote carimbado. De porta em porta.
 Ademar: Meu furgão leva tudo morro acima, pra um lugar que nem a polícia sobe. Tu vai do lado. Carro preto saindo de travessa, tu chega nele primeiro.
 Seu Dito: Furgão é lento e grande, Juca. Tu é que tem que ser rápido por ele.
@@ -162,6 +172,9 @@ on: job_accept porto_cais
 kind: scene
 title: Cerco no Cais
 note: O Major responde com força. Primeira vez que os homens dele vêm atrás do Juca, e não da carga.
+[shot: stage district=oficina tod=noon cam=insert on=phone cars=hero_coupe wear=0.6]
+[ring]
+[shot: stage district=oficina tod=noon cam=phone spot=phone cars=hero_coupe wear=0.6 people=juca,seu_dito]
 Ademar: Eles vieram pro cais com três carros e sem placa. Meus homens demoram. Segura o pátio até a gente chegar.
 Seu Dito: Os contêineres são teu escudo, garoto. E cuidado com o guindaste: ele não para pra ninguém.
 

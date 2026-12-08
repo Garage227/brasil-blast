@@ -22,19 +22,20 @@ note: Montagem v2 (2026-12-08): perseguição de verdade, cortada no compasso da
 [shot: stage district=aterro tod=night cam=bumper chase=hero_coupe,viuva_negra,police_sedan,police_sedan at=560 speed=130 bars=1 mus=intro]
 [shot: stage district=aterro tod=night cam=track chase=hero_coupe,viuva_negra,police_sedan,police_sedan at=700 speed=130 bars=2 mus=hit]
 [logo: Brasil Blast | bars=2]
-[shot: stage district=lapa tod=night cam=across chase=hero_coupe,viuva_negra,police_sedan at=250 speed=115 people=bigode park=sedan,wagon pass=0.3 bars=3]
+[shot: stage district=lapa tod=night cam=across chase=hero_coupe,viuva_negra,police_sedan at=250 speed=115 people=bigode park=sedan:#1e8a4a,wagon:#e0609a prop=banca pass=0.3 bars=3]
 Juca: O bicho é do Bigode. Ele paga por cabeça e nunca esquece um rosto. O que é um problema pra quem tem um gêmeo.
 [freeze]
 [card: O Bigode. | bars=1]
-[shot: stage district=lapa tod=night cam=passby chase=hero_coupe,viuva_negra,police_sedan at=520 speed=120 people=mestre_surdo pass=0.35 bars=3]
+[shot: stage district=lapa tod=night cam=passby chase=hero_coupe,viuva_negra,police_sedan at=520 speed=120 people=mestre_surdo park=truck:#1a1a1c prop=paredao pass=0.35 bars=3]
 Juca: O sábado é do Trovão Black. Quando o paredão liga, a Lapa inteira treme e a polícia finge que é trovoada.
 [freeze]
 [card: Trovão Black. | bars=1]
 [shot: stage district=porto tod=night cam=track chase=hero_coupe,viuva_negra,police_sedan,police_sedan,police_sedan at=300 speed=125 on=2 bars=2]
 Juca: A madrugada é da Rádio PX. Viatura com placa, viatura sem placa. As sem placa são as que tu tem que temer.
 [shot: stage district=porto tod=night cam=heli chase=hero_coupe,viuva_negra,police_sedan,police_sedan,police_sedan at=500 speed=125 bars=1]
-[shot: stage district=porto tod=night cam=across chase=hero_coupe,viuva_negra,police_sedan,police_sedan at=800 speed=120 people=major_sousa park=blindado pass=0.3 bars=3 mus=break]
+[shot: stage district=porto tod=night cam=across chase=hero_coupe,viuva_negra,police_sedan,police_sedan at=800 speed=120 people=major_sousa park=blindado pass=0.3 bars=2 mus=break]
 Juca: E o resto é do Major. Ninguém nunca viu ele gritar. Ninguém nunca viu ele perder.
+[shot: stage district=porto tod=night cam=single who=major_sousa lens=85 at=800 cars=blindado people=major_sousa bars=1]
 [freeze]
 [card: Este é o Major Sousa. | Segunda Seção do Comando Militar do Leste. Prende a muamba do porto de manhã e revende de noite. A Viúva Negra é o único carro preto que a polícia não para. | who=major_sousa | bars=3]
 [shot: stage district=aterro tod=night cam=bumper chase=hero_coupe,viuva_negra,police_sedan at=900 speed=125 bars=3]
@@ -54,16 +55,20 @@ on: new_career
 replaces: abertura_tres_semanas
 title: Madureira, três semanas depois
 note: Cidade de Deus (o narrador se apresenta pelo que não é). Gone in 60 Seconds (a crew aparece pela oficina: Seu Dito, a Lia na solda). Comédia de gêmeos: quem conhece nunca confunde.
-[shot: stage district=oficina tod=dusk cam=wide move=push cars=hero_coupe people=seu_dito,juca,lia]
-[music: preciso_me_encontrar]
+note: Encenação (revisão de 2026-12-08): o túnel é a ferida (Akira), só motor, sem trilha; corte seco pra Madureira ao meio-dia ("Juca, quebrado, de dia"); a máscara da Lia levanta em close; o resto em cobertura (master e planos de quem fala).
+[shot: stage district=aterro tod=night at=-84 cam=behind move=zoom lens=35 zoom=90 time=5 focus=1 cars=hero_coupe,sedan:#0e0e10 block=1]
+[sfx: tyre_squeal]
 > Na boca do túnel, uma viatura sem placa fechou a pista. Ninguém viu o Chico sair do carro. Ninguém viu ele de novo.
+[shot: stage district=oficina tod=noon cam=insert on=holes cars=hero_coupe wear=0.9 people=seu_dito,juca,lia]
+[music: preciso_me_encontrar]
 > Três semanas depois, o fastback laranja voltou pro ferro-velho do Seu Dito todo furado de bala. Quem foi buscar foi o irmão gêmeo.
-[shot: heads left=juca right=seu_dito]
+[shot: stage district=oficina tod=noon cam=wide move=push cars=hero_coupe wear=0.9 people=seu_dito,juca,lia]
 Seu Dito: Tu tá mais gordo que ele, Juca. E penteia o cabelo pro lado errado. Ninguém que conhece o Chico ia te confundir.
 Juca: A polícia diz que ele fugiu.
 Seu Dito: A polícia diz muita coisa. Essa rua não acredita em nenhuma.
 Seu Dito: Voltou pelado: sem foguete, sem mina, lataria uma peneira. O que prestava, os homens do Major arrancaram.
 [sfx: scrape]
+[camera: cam=insert on=mask who=lia]
 > Debaixo do carro, uma máscara de solda levanta.
 Lia: A metralhadora do capô ficou. Ninguém achou o parafuso escondido. Eu achei.
 Juca: E tu é...?

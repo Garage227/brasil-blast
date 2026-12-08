@@ -93,7 +93,11 @@ func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionar
 				(c.wheels as Array).append(w)
 				c.r = maxf(0.2, (w as MeshInstance3D).position.y)
 		if night and i < 5:
-			_lights(node, i == 0 or i == 1)
+			# A lens in front of the lead looks straight down its beams: the fog glow washed the
+			# orange Ventania to cream (2026-12-08 review). Those rigs get dry beams on the lead.
+			var facing := i == on and rig in ["bumper", "hood", "ground"]
+			# The pack's beams land on the lead from behind: at full power they bleached it.
+			_lights(node, i == on, 0.15 if facing else 2.0)
 		if id.begins_with("police") or model == "police_sedan":
 			c.beacon = _beacon(node, i)
 		cars.append(c)
@@ -117,10 +121,19 @@ func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionar
 			# On the pavement beside the pack's carriageway, looking up the road at it coming.
 			_fixed = Transform3D(Basis(), district.point_at(_pass_s + 8.0, District.ROAD_HALF + 0.7) + Vector3.UP * 0.8)
 		"across":
-			_fixed = Transform3D(Basis(), district.point_at(_pass_s - 1.5, District.ROAD_HALF - 0.5) + Vector3.UP * 1.5)
+			# On the near pavement (it stood in the pack's outer lane and a car drove through the
+			# lens, 2026-12-08 review); the pack crosses the frame between it and the cast.
+			_fixed = Transform3D(Basis(), district.point_at(_pass_s - 1.5, District.ROAD_HALF + 1.3) + Vector3.UP * 1.5)
 			_look = district.point_at(_pass_s, -(District.ROAD_HALF + 1.4)) + Vector3.UP * 1.35
 		"ground":
-			_fixed = Transform3D(Basis(), district.point_at(_pass_s, float(cars[on].lat0) - 2.4) + Vector3.UP * 0.32)
+			# The lead splits past a lens low on the lane line; every other car keeps its lane
+			# clear of it (a police car drove through the lens, 2026-12-08 review).
+			var glat := float(cars[on].lat0) - 2.4
+			_fixed = Transform3D(Basis(), district.point_at(_pass_s, glat) + Vector3.UP * 0.45)
+			cars[on].weave = 0.4
+			_clear_lanes(glat, on)
+		"track":
+			_clear_lanes(clampf(float(cars[on].lat0) + (1.0 if float(cars[on].lat0) > 0.0 else -1.0) * 7.5, -(District.ROAD_HALF + 2.5), District.ROAD_HALF + 2.5), on)
 	shake = float(kv.get("shake", {"heli": 0.35, "bumper": 0.5, "track": 0.4, "chase": 0.5, "hood": 0.45,
 		"cockpit": 0.55, "passenger": 0.5, "passby": 0.15, "across": 0.1, "ground": 0.0}.get(rig, 0.2)))
 	cam.fov = float(kv.get("fov", {"heli": 44.0, "bumper": 60.0, "track": 38.0, "chase": 62.0, "hood": 52.0,
@@ -131,6 +144,48 @@ func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionar
 	step(0.0)
 
 
+## Move every car but `keep` off a lateral line by at least CLEAR metres from its weave edge
+## (cars are ~1.9 m wide), so a locked-off lens in the road is never driven through.
+const CLEAR := 1.9
+
+
+func _clear_lanes(lat: float, keep: int) -> void:
+	for i in cars.size():
+		if i == keep:
+			continue
+		var c: Dictionary = cars[i]
+		var reach: float = float(c.weave) + 0.35
+		var lo: float = 1.4 + reach
+		var hi: float = District.ROAD_HALF - 1.2 - reach
+		var l: float = c.lat0
+		if absf(l - lat) < reach + CLEAR:
+			var up_: float = lat + reach + CLEAR
+			var down_: float = lat - reach - CLEAR
+			if up_ <= hi:
+				l = up_
+			elif down_ >= lo:
+				l = down_
+			else:
+				# No room across the carriageway: tighten its weave and take the far edge.
+				c.weave = 0.15
+				l = hi if absf(hi - lat) > absf(lo - lat) else lo
+			c.lat0 = l
+
+
+## Pull a moving camera in front of any wall, pillar or sign between it and what it films
+## (the track rig opened inside a viaduct pillar, 2026-12-08 review).
+func _unclip(from: Vector3, to: Vector3) -> Vector3:
+	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	if space == null:
+		return to
+	var q := PhysicsRayQueryParameters3D.create(from, to)
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		return to
+	var p: Vector3 = hit.position
+	return p + (from - p).normalized() * 0.5
+
+
 ## Where people stand for this shot (StoryStage places the cast and parked cars there): across
 ## the road for the long lens, or right beside the pass-by camera, in the foreground.
 func cast_spot() -> Dictionary:
@@ -139,17 +194,17 @@ func cast_spot() -> Dictionary:
 	return {"s": _pass_s, "lat": -(District.ROAD_HALF + 1.4), "park_lat": -(District.ROAD_HALF - 1.3)}
 
 
-func _lights(node: Node3D, strong: bool) -> void:
+func _lights(node: Node3D, strong: bool, fog := 2.0) -> void:
 	for x in [-0.55, 0.55]:
 		var s := SpotLight3D.new()
 		s.position = Vector3(x, 0.62, -2.25)
 		s.rotation_degrees = Vector3(-5, 0, 0)
 		s.light_color = Color(1.0, 0.92, 0.72)
-		s.light_energy = 12.0 if strong else 8.0
+		s.light_energy = 6.0 if strong else 2.2
 		s.spot_range = 70.0
 		s.spot_angle = 26.0
 		s.spot_attenuation = 0.8
-		s.light_volumetric_fog_energy = 2.0
+		s.light_volumetric_fog_energy = fog
 		node.add_child(s)
 	var tail := OmniLight3D.new()
 	tail.position = Vector3(0, 0.7, 2.6)
@@ -275,8 +330,11 @@ func _camera(delta: float) -> void:
 			pos = T * Vector3(0.35, 0.7, -6.5)
 			look = T * Vector3(0.0, 0.85, 10.0)
 		"track":
+			# A camera car on the shoulder at the same speed (Bullitt), long lens, drifting back.
 			var side := 1.0 if float(cars[on].lat0) > 0.0 else -1.0
-			pos = T.origin + right * side * 7.5 + fwd * lerpf(1.5, -1.5, k) + Vector3.UP * 0.9
+			var hs: float = cars[on].s0 + cars[on].v * t
+			var tl: float = clampf(float(cars[on].lat0) + side * 7.5, -(District.ROAD_HALF + 2.5), District.ROAD_HALF + 2.5)
+			pos = district.point_at(hs + lerpf(1.5, -1.5, k), tl) + Vector3.UP * 0.9
 			look = T.origin + Vector3.UP * 0.7 + fwd * 0.6
 		"chase":
 			pos = T * Vector3(0.0, 1.25, 7.0)
@@ -307,6 +365,8 @@ func _camera(delta: float) -> void:
 		"across":
 			pos = _fixed.origin
 			look = _look
+	if rig in ["heli", "track", "chase", "bumper"]:
+		pos = _unclip(T.origin + Vector3.UP * 0.9, pos)
 	var sh := Vector3.ZERO
 	if shake > 0.0:
 		var n := t * 7.0

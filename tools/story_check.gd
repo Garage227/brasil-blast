@@ -12,12 +12,14 @@ const EVENTS := ["wait", "wait_half", "alarm_early", "escape", "crew_hit", "stag
 	"wave_2", "wave_3", "boss_drums", "boss_volley", "boss_call", "boss_glare", "boss_harpoon", "boss_free", "boss_slab", "boss_pinch", "boss_twin_down",
 	"pickup", "loaded", "alarm", "crane", "reveal"]   # zone jobs (mission/zone_job.gd)
 const SHOT_KEYS := ["district", "tod", "weather", "at", "cam", "move", "cars", "burn", "people", "landmark", "fov", "time", "img", "left", "right", "wear",
-	"chase", "speed", "gap", "on", "driver", "park", "bars", "mus", "shake", "pass", "seat_y", "seat_z"]
+	"chase", "speed", "gap", "on", "driver", "park", "bars", "mus", "shake", "pass", "seat_y", "seat_z",
+	"lens", "zoom", "cover", "who", "single", "block", "spot", "hold", "car", "from", "to", "face", "gun_h", "prop", "focus"]   # 2026-12-08 coverage/lens kit
 const TODS := ["noon", "dusk", "night", "dawn", "sunrise", "day"]
 const WEATHERS := ["clear", "overcast", "rain", "storm"]
 const CAMS := ["wide", "low", "side", "front", "sky", "skyline", "cockpit", "close",
-	"heli", "bumper", "track", "chase", "hood", "passby", "across", "ground"]   # the last row: chase= rigs (ui/cine_rig.gd)
-const MOVES := ["none", "push", "pull", "pan", "orbit", "rise"]
+	"heli", "bumper", "track", "chase", "hood", "passby", "across", "ground",
+	"single", "insert", "phone", "behind"]   # the last row: chase= rigs (ui/cine_rig.gd)
+const MOVES := ["none", "push", "pull", "pan", "orbit", "rise", "zoom", "zoomout"]
 const ENEMY_KINDS := ["sedan", "pickup", "van", "blindado", "patrol", "wagon", "rival", "coupe", "besouro", "police"]
 const LINE_MAX := 220
 
@@ -173,7 +175,8 @@ func _check_shot(st: Dictionary, at: String) -> void:
 			errors.append("%s: cam '%s' (use: %s)" % [at, kv.cam, ", ".join(CAMS)])
 		if kv.has("move") and not kv.move in MOVES:
 			errors.append("%s: move '%s' (use: %s)" % [at, kv.move, ", ".join(MOVES)])
-		for c in str(kv.get("cars", "")).split(",", false):
+		for c0 in str(kv.get("cars", "")).split(",", false):
+			var c := c0.get_slice(":", 0)   # a car can carry a colour: sedan:#101012
 			if not Game.CARS.has(c) and not c in ENEMY_KINDS:
 				errors.append("%s: carro '%s' (Game.CARS ou %s)" % [at, c, ", ".join(ENEMY_KINDS)])
 		for c in str(kv.get("people", "")).split(",", false):

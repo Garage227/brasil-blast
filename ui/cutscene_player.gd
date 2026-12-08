@@ -56,6 +56,7 @@ var _sub_until := 0.0
 var _grain: ColorRect
 var _logo_box: Control
 var _logo_until := 0.0
+var _auto_t := 0.0
 
 
 static func play(parent: Node, b: Dictionary, on_done: Callable = Callable()) -> CutscenePlayer:
@@ -308,6 +309,8 @@ func _exec(st: Dictionary) -> bool:
 				_stage.frozen = true
 				if _stage.rig:
 					_stage.rig.stop_audio()
+			if not _skipping:
+				_freeze_hit(not _cine)
 		"card":
 			if _skipping:
 				return false
@@ -386,7 +389,12 @@ func _process(delta: float) -> void:
 				_cur.visible_characters = int(_chars)
 			elif _cur:
 				_cur.visible_characters = -1
-				if _vo_done and _vo.stream != null:
+				if _mode == "stage" and _vo.stream == null and Game.settings.get("story_auto", true):
+					# Timed lines (fix 12): a stage scene plays on like film; a press still skips ahead.
+					_auto_t -= delta
+					if _auto_t <= 0.0:
+						_advance()
+				elif _vo_done and _vo.stream != null:
 					_wait_t -= delta
 					if _wait_t <= 0.0:
 						_advance()
@@ -539,6 +547,18 @@ func _set_mode(m: String) -> void:
 			move_child(pc, _sub.get_index())
 			_heads[side] = pc
 	_letterbox(m == "stage" or m == "still")
+	if m == "stage":
+		_cine_grain()
+	if _grain:
+		_grain.visible = m == "stage" or _cine
+	if m == "stage" and not _cine:
+		# Subtitles sit in the lower bar, like the opening's; the speaker's name stays small above.
+		var hb := _cine_bar()
+		_sub.anchor_top = 1.0 - hb + 0.006
+		_sub.anchor_bottom = _sub.anchor_top
+		_sub.grow_vertical = Control.GROW_DIRECTION_END
+		_sub_text.add_theme_font_size_override("font_size", UIStyle.px(24))
+		_sub_text.add_theme_color_override("font_color", Color(0.96, 0.93, 0.86))
 
 
 var _rule_nodes: Array = []
@@ -574,7 +594,8 @@ func _letterbox(on: bool) -> void:
 			b.z_index = 3
 			add_child(b)
 			_bars.append(b)
-	var h := (_cine_bar() if _cine else LETTERBOX) if on else 0.0
+	# One film language (2026-12-08 review, fix 12): every in-engine scene is 2.39:1, like the opening.
+	var h := (_cine_bar() if (_cine or _mode == "stage") else LETTERBOX) if on else 0.0
 	_bars[0].anchor_top = 0.0
 	var tw := create_tween().set_parallel()
 	tw.tween_property(_bars[0], "anchor_bottom", h, 0.5)
@@ -664,6 +685,7 @@ func _show_line(st: Dictionary) -> void:
 			_place_head(who, st.mood)
 	_cur.visible_characters = 0
 	_chars = 0.0
+	_auto_t = maxf(2.4, float(text.length()) / 15.0) + 0.6
 	# Voice-over slot: audio/vo/<line id>.ogg plays when it exists; the line then moves on by itself.
 	_vo_done = false
 	_vo.stream = null
@@ -961,6 +983,23 @@ class FileCard extends Control:
 
 
 # ---------------------------------------------------------------- cine mode looks
+
+## The Cidade de Deus freeze: a two-frame flash and the shutter. Out of cine mode the music drops
+## out under the card too (the stop-sound), and comes back when the card goes.
+func _freeze_hit(stop_sound: bool) -> void:
+	var f := ColorRect.new()
+	f.color = Color(1.0, 0.97, 0.9, 0.8)
+	f.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	f.z_index = 2
+	add_child(f)
+	var tw := create_tween()
+	tw.tween_interval(0.066)
+	tw.tween_property(f, "color:a", 0.0, 0.09)
+	tw.tween_callback(f.queue_free)
+	Sfx.ui("ui_click", -2.0)
+	if stop_sound:
+		Sfx.duck_music(2.5, -40.0)
 
 ## Bars for a 2.39:1 picture on this screen (at least a strip for the subtitles).
 func _cine_bar() -> float:

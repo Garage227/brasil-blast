@@ -157,4 +157,5 @@ on: job_won porto_cais
 kind: scene
 if: salvou_lia !preso_lia
 once: yes
+[shot: stage district=porto tod=dusk cam=close move=push at=900 cars=hero_coupe people=lia,juca]
 Lia: Lá no cais, quando aquele sedan grudou em mim... valeu. Não conta pro Seu Dito que eu gritei.
