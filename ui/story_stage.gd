@@ -429,7 +429,7 @@ func _place_chase(kv: Dictionary, tod: String) -> void:
 	for i in who.size():
 		var p := _person(who[i])
 		root.add_child(p)
-		p.global_transform = district.frame_at(s - 0.9 + 1.4 * i, float(spot.lat) + signf(float(spot.lat)) * 0.5 * (i % 2), 0.0)
+		p.global_transform = _grounded(district.frame_at(s - 0.9 + 1.4 * i, float(spot.lat) + signf(float(spot.lat)) * 0.5 * (i % 2), 0.0))
 		p.set_meta("cast_id", who[i])
 		_people.append(p)
 		_IDLE.attach.call_deferred(p)
@@ -445,7 +445,10 @@ func _place_chase(kv: Dictionary, tod: String) -> void:
 		var ps := s + (5.5 if i == 0 else -6.5 - 5.5 * (i - 1))
 		if i == 0 and str(kv.get("prop", "")) == "paredao":
 			ps = s + 17.0        # down the street, in the depth of the shot: a truck up close fills the lens
-		var pf := district.frame_at(ps, float(spot.get("park_lat", -(District.ROAD_HALF - 1.3))), 0.0)
+		# On the road, never in a kerb extension: the Lapa narrow's paving stands 18 cm proud, and
+		# the paredão truck parked in it sat with its wheels sunk in the stones (playtest 2026-12-08).
+		var pl := _road_lat(ps, float(spot.get("park_lat", -(District.ROAD_HALF - 1.3))), 4.0 if model in ["truck", "bus"] else 2.4)
+		var pf := district.frame_at(ps, pl, 0.0)
 		# Facing on down the street, so its tail and the speaker wall face the lens.
 		car.global_transform = pf
 		_cars.append(car)
@@ -551,6 +554,42 @@ func _person(id: String) -> Node3D:
 	tag.no_depth_test = true
 	n.add_child(tag)
 	return n
+
+
+## Stand a frame on whatever is under it (pavement, kerb extension, road).
+func _grounded(xf: Transform3D) -> Transform3D:
+	var space := district.get_world_3d().direct_space_state if district.is_inside_tree() else null
+	if space == null:
+		return xf
+	var q := PhysicsRayQueryParameters3D.create(xf.origin + Vector3.UP * 2.0, xf.origin + Vector3.DOWN * 2.0)
+	q.collision_mask = 1
+	var hit := space.intersect_ray(q)
+	if hit:
+		xf.origin.y = float(hit.position.y)
+	return xf
+
+
+## The nearest lateral to `lat` (stepping toward the crown) where a parked car of this half
+## length sits on flat road: the collision under its four corners is at road height.
+func _road_lat(s: float, lat: float, half_len: float) -> float:
+	var space := district.get_world_3d().direct_space_state if district.is_inside_tree() else null
+	if space == null:
+		return lat
+	var step := -signf(lat) * 0.25
+	for k in 16:
+		var l := lat + step * k
+		var flat := true
+		for dz in [-half_len, half_len]:
+			for dx in [-1.0, 1.0]:
+				var at := district.point_at(s + dz, l + dx)
+				var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.0, at + Vector3.DOWN * 2.0)
+				q.collision_mask = 1
+				var hit := space.intersect_ray(q)
+				if hit and float(hit.position.y) > at.y + 0.05:
+					flat = false
+		if flat:
+			return l
+	return lat
 
 
 func _place_oficina(kv: Dictionary) -> void:
