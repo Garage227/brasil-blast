@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mb"]
+
+[resource]
+script = ExtResource("1_mb")
+id = "copa_lista"
+title = "Nitro pro Posto Seis"
+type = "lista"
+tier = 4
+requires = PackedStringArray()
+district = "copacabana"
+time_of_day = "night"
+pay = 3800
+reputation = 6
+phone_text = "Bigode: \"Quatro caixotes de nitro escondidos em Copacabana. Pega tudo e leva pro Posto Seis. E não para, que nitro parado esquenta.\""
+brief = "Pegue os quatro caixotes de nitro pelo bairro e leve pro Posto Seis. Carga quente: com os quatro caixotes no carro, se ficar abaixo de 40 km/h por mais de 4 segundos, a carga explode. Do último caixote até o Posto Seis, não pare."
+time_limit = 210.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Quatro caixotes. Carrega rápido e anda.",
+"who": "Bigode"
+}, {
+"event": "pickup",
+"text": "Mais um no porta-malas. Anda, anda!",
+"who": "Bigode"
+}, {
+"event": "win",
+"text": "Posto Seis abastecido. Ninguém virou churrasco.",
+"who": "Bigode"
+}, {
+"event": "lose",
+"text": "Larga isso e corre.",
+"who": "Bigode"
+}])
+weather = "clear"
+layout = "copa_grade"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "start"
+}, {
+"kind": "pickup",
+"label": "Pegue os caixotes de nitro",
+"markers": ["h1", "h2", "h3", "h4"],
+"seconds_each": 2.0
+}, {
+"kind": "deliver",
+"label": "Leve pro Posto Seis",
+"marker": "posto6"
+}, {
+"count": 1,
+"kind": "patrol"
+}])
+mods = {
+"hot_cargo": {
+"after": "loaded",
+"min_kmh": 40.0,
+"seconds": 4.0
+}
+}
+dev_archetype = "Lista (Coleta + Carga quente)"
+dev_area_km2 = 0.16
+dev_difficulty = 8
+dev_gap_m = 0.0
+dev_map_type = "Grade"
+dev_minutes_max = 3.5
+dev_minutes_min = 2.0
+dev_slot = "bico"
+dev_story_weight = 0

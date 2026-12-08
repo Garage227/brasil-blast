@@ -68,7 +68,7 @@ const DIR := "res://data/missions/"
 const IDS := ["prologo_entrega", "aterro_intercept", "lapa_comprador", "porto_furgao", "porto_cais", "aterro_pega",
 	"lapa_getaway", "lapa_comboio", "lapa_teste", "santa_escolta", "lapa_banco", "lapa_pega",
 	"porto_galpao_sete", "porto_brasa", "aterro_pega_marcao", "porto_carroforte", "madureira_subida", "aterro_noturno",
-	"copa_banco", "aterro_ultima_fuga", "ponte_gaviao", "final_coronel"]
+	"copa_concreto", "lapa_blindados", "copa_banco", "aterro_ultima_fuga", "ponte_gaviao", "final_coronel"]
 ## The cold open, played once when a new career starts: Chico's last night, in his built car.
 const PROLOGUE := "prologo_chico"
 const COLD_OPEN := [
@@ -99,12 +99,12 @@ const DEBT_CLEARED := [
 ]
 ## Landmark jobs: optional calls on the hub phone in their tier, each with a set piece of the city.
 const LANDMARK_IDS := ["porto_maua", "lapa_arcos", "porto_pedra_sal", "santa_corcovado", "aterro_bondinho", "porto_maracana",
-	"ponte_comboio", "copa_reveillon"]
+	"ponte_comboio", "copa_reveillon", "lapa_turibio", "lapa_trovoada", "madureira_caveira", "copa_iara"]
 ## Side jobs: outside the story, playable from Trampo avulso.
-const EXTRA_IDS := ["lapa_brasa", "lapa_piloto", "aterro_fuga", "lapa_cerco", "lapa_blindados", "aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria", "madureira_lista", "madureira_engavetamento",
-	"lapa_turibio", "madureira_caveira", "madureira_trovoada", "porto_arpao", "copa_iara", "copa_concreto"]
+const EXTRA_IDS := ["lapa_brasa", "lapa_piloto", "aterro_fuga", "lapa_cerco", "aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria", "madureira_lista", "madureira_engavetamento",
+	"porto_arpao", "copa_piloto", "copa_lista"]
 ## Bicos: repeatable side jobs on the hub phone from their tier on (pay, takedown cash; no story).
-const SIDE_IDS := ["aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria", "lapa_piloto", "madureira_lista", "madureira_engavetamento"]
+const SIDE_IDS := ["aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria", "lapa_piloto", "madureira_lista", "madureira_engavetamento", "copa_piloto", "copa_lista"]
 ## The scene that opens a new career (before the first phone call).
 const OPENING := [
 	{"who": "Narrador", "text": "A ponte para Niterói acabou de abrir, o Aterro fervilha à noite e o porto não dorme."},

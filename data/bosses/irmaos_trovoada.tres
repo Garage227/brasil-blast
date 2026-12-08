@@ -23,7 +23,7 @@ opts = {
 "name1": "Raio",
 "name2": "Trovão",
 "colour2": Color(0.06, 0.06, 0.07, 1),
-"spawn2": "u1"
+"spawn2": "h1"
 }
 phases = Array[Dictionary]([{
 "at": 1.0

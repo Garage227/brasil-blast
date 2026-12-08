@@ -975,7 +975,9 @@ func _tick_cf(pp: Vector3, delta: float) -> void:
 			var close := pp.distance_to(cp) < near
 			if close:
 				_cf_hold -= delta
-			_tick_heat(pp, delta, 2)
+			elif pp.distance_to(cp) < near * 1.6:
+				_cf_hold -= delta * 0.5         # knocked a little wide: the crew still works, slower
+			_tick_heat(pp, delta, 3)            # the guns come out at heat 3, as on every Assalto job
 			run.objective = "Segure a área: a turma tá abrindo a porta"
 			run.objective_sub = ("%d s" % ceili(maxf(_cf_hold, 0.0))) if close else "Volte pra perto do carro-forte!"
 			if _cf_hold <= float(o.get("hold", 25.0)) * 0.5:
@@ -1000,12 +1002,32 @@ func _setup_isca() -> void:
 	isca_stage = "bait"
 	isca_t = float(o.get("hold", 60.0))
 	run.heat = maxi(run.heat, int(o.get("heat", 3)))
+	# The bait is for the police: any gang cars left from the stage before break off and leave,
+	# so the bait run isn't a clinch with the last stage's escorts.
+	for e in run.enemies.duplicate():
+		if is_instance_valid(e) and not e.is_wrecked and e.team == 1 and e != run.ally and run.roles.get(e, "") != "target":
+			var a: AIDriver = run.ai[e]
+			a.mode = "cruise"
+			a.can_shoot = false
+			a.cruise_kmh = 70.0
+			var far := ""
+			var fd := -1.0
+			for m in zone.zdef.markers_with("x"):
+				var dd := zone.zdef.marker(m).distance_to(run.player.global_position)
+				if dd > fd:
+					fd = dd
+					far = m
+			a.nav_dest = zone.zdef.marker(far) if far != "" else Vector3.INF
+			e.set_meta("leaving", true)
 	for i in mini(run.heat, 3):
 		_police()
 
 
 func _tick_isca(pp: Vector3, delta: float) -> void:
 	var o: Dictionary = _obj.get("isca", {})
+	for e in run.enemies.duplicate():
+		if is_instance_valid(e) and e.has_meta("leaving") and (e.is_wrecked or e.global_position.distance_to(pp) > 110.0):
+			run._remove_enemy(e)
 	if isca_stage == "bait":
 		# The heat won't drop while you're the bait: they keep coming.
 		_p_clear = 0.0

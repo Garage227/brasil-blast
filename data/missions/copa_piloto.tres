@@ -1,0 +1,81 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mb"]
+
+[resource]
+script = ExtResource("1_mb")
+id = "copa_piloto"
+title = "Joias da Rua Barata Ribeiro"
+type = "piloto"
+tier = 4
+requires = PackedStringArray()
+district = "copacabana"
+time_of_day = "dusk"
+pay = 4200
+reputation = 6
+phone_text = "Estela: \"Uma joalheria na Barata Ribeiro. Porcelana e cristal no banco de trás de presente pro dono. Cada batida é dinheiro quebrado.\""
+brief = "Pare na porta do banco e espere a turma sair com a mala. Depois, até a troca de carro. Frágil: a mala tá cheia de cristal, e cada batida forte desconta do pagamento."
+time_limit = 330.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Porta do banco. Motor ligado, pé leve.",
+"who": "Estela"
+}, {
+"event": "wait",
+"text": "Dois minutos. Ninguém buzina.",
+"who": "Estela"
+}, {
+"event": "alarm",
+"text": "Vai! Devagar nas curvas, tem cristal aqui!",
+"who": "Estela"
+}, {
+"event": "alarm_early",
+"text": "Polícia! Pula todo mundo!",
+"who": "Estela"
+}, {
+"event": "escape",
+"text": "Dentro. Cuidado com o cristal.",
+"who": "Estela"
+}, {
+"event": "heat_down",
+"text": "Limpo. Troca.",
+"who": "Estela"
+}, {
+"event": "win",
+"text": "Nem um copo trincado. Quase.",
+"who": "Estela"
+}, {
+"event": "lose",
+"text": "Quebrou tudo. Larga.",
+"who": "Estela"
+}])
+weather = "clear"
+layout = "copa_grade"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "s_banco"
+}, {
+"bank": "banco",
+"board": 3.0,
+"crew": 2,
+"heat": 2,
+"kind": "piloto",
+"patrols": 2,
+"swap": "troca",
+"wait": 25.0
+}])
+mods = {
+"fragile": {
+"min": 5,
+"per_hit": 60
+}
+}
+dev_archetype = "Assalto: Piloto de fuga + Fragil"
+dev_area_km2 = 0.16
+dev_difficulty = 9
+dev_gap_m = 0.0
+dev_map_type = "Grade"
+dev_minutes_max = 4.0
+dev_minutes_min = 2.5
+dev_slot = "bico"
+dev_story_weight = 0

@@ -4,17 +4,18 @@
 
 [resource]
 script = ExtResource("1_mb")
-id = "madureira_trovoada"
+id = "lapa_trovoada"
 title = "Raio e Trovão"
 type = "chefe"
-tier = 3
+tier = 2
 requires = PackedStringArray()
-district = "porto"
+district = "lapa"
 time_of_day = "noon"
-pay = 5000
+pay = 4500
 reputation = 12
+chapter = ""
 phone_text = "Tião Cromado: \"Os Irmãos Trovoada querem tua cabeça. Dois fastbacks iguais, um amarelo e um preto. Um te fecha, o outro te pega.\""
-brief = "Os Irmãos Trovoada caçam em dupla em Madureira: um corre na frente pra te fechar, o outro bate por trás, e eles trocam. Separe os dois: irmão sozinho (mais de 80 m do outro) apanha dobrado de qualquer lado. Derrube os dois."
+brief = "Os Irmãos Trovoada caçam em dupla na Lapa: um corre na frente pra te fechar, o outro bate por trás, e eles trocam. Separe os dois: irmão sozinho (mais de 80 m do outro) apanha dobrado de qualquer lado. Derrube os dois."
 time_limit = 240.0
 radio = Array[Dictionary]([{
 "event": "start",
@@ -46,14 +47,14 @@ radio = Array[Dictionary]([{
 "who": "Tião Cromado"
 }])
 weather = "clear"
-layout = "madureira"
+layout = "lapa_centro"
 objectives = Array[Dictionary]([{
 "kind": "start",
 "marker": "start"
 }, {
 "boss": "irmaos_trovoada",
 "kind": "chefe",
-"spawn": "f2"
+"spawn": "x2"
 }])
 dev_archetype = "Sub-chefe: pinça (Irmaos Trovoada)"
 dev_area_km2 = 0.12
@@ -62,5 +63,5 @@ dev_gap_m = 0.0
 dev_map_type = "Grade"
 dev_minutes_max = 5.0
 dev_minutes_min = 3.0
-dev_slot = "sub_boss"
+dev_slot = "landmark"
 dev_story_weight = 1
