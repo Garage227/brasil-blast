@@ -6,7 +6,7 @@ extends Resource
 @export var id := ""
 @export var title := ""
 @export_enum("intercept", "getaway", "pega", "timed", "escort", "ambush", "pancadaria", "helicoptero", "passeio",
-	"coleta", "caca", "rabo", "cerco", "postos", "sobrevivencia", "defesa", "demolicao") var type := "intercept"
+	"coleta", "caca", "rabo", "cerco", "postos", "sobrevivencia", "defesa", "demolicao", "chefe", "piloto", "teste", "carroforte", "isca", "lista", "subida", "engavetamento", "cadeia") var type := "intercept"
 @export var tier := 1
 @export var requires: PackedStringArray = []
 @export var district := "aterro"
@@ -29,6 +29,9 @@ extends Resource
 @export var outro_scene: Array[Dictionary] = []   ## {who, text}: the scene after a win, before the debrief numbers
 @export var time_limit := 0.0                 ## timed run: seconds to reach the goal
 @export var ally: Dictionary = {}             ## escort: {kind, name, offset, lane, kmh} the car you protect
+## Crew wingmen (mission/crew_wing.gd, Mission Builder Manual > Crew wingmen): the oficina crew driving with
+## you. [{id (data/crew/crew.json), marker | offset+lane | side+behind, on_down auto|capture|die|fail, script}]
+@export var crew: Array[Dictionary] = []
 @export var landmark := ""                    ## set piece built beside the district (world/landmarks.gd)
 @export var weather := ""                     ## clear, overcast, rain, storm; "" = rolled per day from the district climate (Weather.for_job)
 @export var takedown_goal := 0                ## pancadaria: takedowns for the job (bronze); x1.6 prata, x2.2 ouro
@@ -40,15 +43,32 @@ extends Resource
 ##   {kind: survive, spawn_markers, max_alive, bonus}
 @export var layout := ""
 @export var objectives: Array[Dictionary] = []
+## Job modifiers (mission/job_mods.gd): discreet, fragile, hot_cargo, tape. Two at most per job.
+@export var mods: Dictionary = {}
+
+## DEV ONLY (Mission Builder Manual, 2026-12-08): planning measurements for tools and reports
+## (tools/chapter_report.tscn). Never read by gameplay or UI; never shown to players.
+@export_group("Dev planning (never player-facing)")
+@export var dev_slot := ""                    ## chapter recipe slot: hook, first_fight, turn, escalation, set_piece, pega, landmark, bico, side, prologue
+@export var dev_archetype := ""               ## manual archetype name, e.g. "Escolta", "Rabo > Cerco"
+@export var dev_map_type := ""                ## Corredor, Trecho, Circuito, Grade, Patio
+@export var dev_route_km := 0.0               ## linear: start to finish line (0 = area job)
+@export var dev_area_km2 := 0.0               ## area: playable bounds (0 = linear job)
+@export var dev_gap_m := 0.0                  ## area: longest street gap between objectives
+@export var dev_minutes_min := 0.0            ## estimated first-clean-attempt job time, low
+@export var dev_minutes_max := 0.0            ## ... and high (replace with playtest medians)
+@export var dev_difficulty := 0               ## 5 dials x 1-3 (5-15)
+@export var dev_story_weight := 0             ## S0-S4
+@export_group("")
 
 const DIR := "res://data/missions/"
 ## Career order: a ten-job story campaign in four chapters (tiers), each closed by a
 ## pink-slip pega; the last one is the Major. Introduces the world the way a prologue does:
 ## one new idea per job, characters and the Major's story told over the radio and in scenes.
-const IDS := ["prologo_entrega", "aterro_intercept", "lapa_comprador", "aterro_pega",
-	"lapa_getaway", "santa_escolta", "lapa_pega",
-	"aterro_noturno", "aterro_pega_marcao",
-	"aterro_ultima_fuga", "ponte_gaviao", "final_coronel"]
+const IDS := ["prologo_entrega", "aterro_intercept", "lapa_comprador", "porto_furgao", "porto_cais", "aterro_pega",
+	"lapa_getaway", "lapa_comboio", "lapa_teste", "santa_escolta", "lapa_banco", "lapa_pega",
+	"porto_galpao_sete", "porto_brasa", "aterro_pega_marcao", "porto_carroforte", "madureira_subida", "aterro_noturno",
+	"copa_concreto", "lapa_blindados", "copa_banco", "aterro_ultima_fuga", "ponte_gaviao", "final_coronel"]
 ## The cold open, played once when a new career starts: Chico's last night, in his built car.
 const PROLOGUE := "prologo_chico"
 const COLD_OPEN := [
@@ -78,12 +98,13 @@ const DEBT_CLEARED := [
 	{"who": "Seu Dito", "text": "Agora vai ver o que o Major fez com teu irmão. E não me traz o carro desse jeito de novo."},
 ]
 ## Landmark jobs: optional calls on the hub phone in their tier, each with a set piece of the city.
-const LANDMARK_IDS := ["porto_maua", "lapa_arcos", "santa_corcovado", "aterro_bondinho", "porto_maracana",
-	"ponte_comboio", "copa_reveillon"]
+const LANDMARK_IDS := ["porto_maua", "lapa_arcos", "porto_pedra_sal", "santa_corcovado", "aterro_bondinho", "porto_maracana",
+	"ponte_comboio", "copa_reveillon", "lapa_turibio", "lapa_trovoada", "madureira_caveira", "copa_iara"]
 ## Side jobs: outside the story, playable from Trampo avulso.
-const EXTRA_IDS := ["lapa_comboio", "aterro_fuga", "lapa_cerco", "lapa_blindados", "aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria"]
+const EXTRA_IDS := ["lapa_brasa", "lapa_piloto", "aterro_fuga", "lapa_cerco", "aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria", "madureira_lista", "madureira_engavetamento",
+	"porto_arpao", "copa_piloto", "copa_lista"]
 ## Bicos: repeatable side jobs on the hub phone from their tier on (pay, takedown cash; no story).
-const SIDE_IDS := ["aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria"]
+const SIDE_IDS := ["aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria", "lapa_piloto", "madureira_lista", "madureira_engavetamento", "copa_piloto", "copa_lista"]
 ## The scene that opens a new career (before the first phone call).
 const OPENING := [
 	{"who": "Narrador", "text": "A ponte para Niterói acabou de abrir, o Aterro fervilha à noite e o porto não dorme."},
@@ -94,7 +115,7 @@ const OPENING := [
 ]
 const TYPE_NAMES := {"intercept": "Interceptar", "getaway": "Fuga", "pega": "Pega", "timed": "Contra o relógio", "escort": "Escolta", "ambush": "Fuga", "pancadaria": "Pancadaria", "helicoptero": "Chefão: helicóptero",
 	"coleta": "Coleta e entrega", "caca": "Caça", "rabo": "Rabo", "cerco": "Cerco", "postos": "Postos",
-	"sobrevivencia": "Sobrevivência", "defesa": "Defesa", "demolicao": "Demolição"}
+	"sobrevivencia": "Sobrevivência", "defesa": "Defesa", "demolicao": "Demolição", "chefe": "Chefão", "piloto": "Piloto de fuga", "teste": "Teste do piloto", "carroforte": "Carro-forte", "isca": "Isca", "lista": "Lista", "subida": "Subida", "engavetamento": "Engavetamento", "cadeia": "Golpe em etapas"}
 
 
 static func all_with_extras() -> Array[MissionDef]:

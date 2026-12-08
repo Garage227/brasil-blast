@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_ped01"]
+
+[resource]
+script = ExtResource("1_ped01")
+id = "porto_pedra_sal"
+title = "Roda na Pedra do Sal"
+type = "postos"
+requires = PackedStringArray("prologo_entrega")
+district = "porto"
+time_of_day = "night"
+phone_text = "Zé Agulha: \"Suingue noventa e quatro e um! Hoje a brincadeira é na Saúde: quatro esquinas antes do disco acabar, e o prêmio é teu. Começou!\""
+brief = "Passe pelos quatro postos da Saúde, na ordem que quiser, antes que o disco acabe. A roda de samba da Pedra do Sal tá te esperando no alto. Escolher o caminho é metade do jogo."
+pay = 2000
+reputation = 5
+time_limit = 120.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "O disco tá rodando! Quatro esquinas, ordem tua.",
+"who": "Zé Agulha"
+}, {
+"event": "hurry",
+"text": "Último refrão, ouvinte! Corre!",
+"who": "Zé Agulha"
+}, {
+"event": "win",
+"text": "Fechou antes do disco! A Pedra do Sal te saúda!",
+"who": "Zé Agulha"
+}, {
+"event": "lose",
+"text": "O disco acabou primeiro. Fica pra próxima, ouvinte.",
+"who": "Zé Agulha"
+}])
+weather = "clear"
+landmark = "pedra_do_sal"
+layout = "porto_saude"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "s_pedra"
+}, {
+"kind": "checkpoints",
+"markers": ["c1", "c2", "c3", "c4"]
+}])
+dev_slot = "landmark"
+dev_archetype = "Postos"
+dev_map_type = "Grade"
+dev_area_km2 = 0.27
+dev_gap_m = 330.0
+dev_minutes_min = 1.5
+dev_minutes_max = 2.0
+dev_difficulty = 6
+dev_story_weight = 1

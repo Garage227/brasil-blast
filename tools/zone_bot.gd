@@ -7,7 +7,23 @@ static func setup(run: RunController) -> void:
 	var a := run.driver as AIDriver
 	if run.zone_job == null or a == null:
 		return
-	match run.def.type:
+	_apply(run, run.zone_job.kind)
+
+
+## The driver set-up for one kind of rules (a chained job calls it again at each stage).
+static func _apply(run: RunController, kind: String) -> void:
+	var a := run.driver as AIDriver
+	run.set_meta("bot_kind", kind)
+	run.autoplay_steer = true
+	run.autoplay_guns = true
+	a.mode = "race"
+	a.top_kmh = 185.0
+	a.ram = true
+	match kind:
+		"escort":
+			a.mode = "escort"
+			a.tactic = "ram"
+			a.top_kmh = 150.0
 		"rabo":
 			run.autoplay_guns = false
 			run.autoplay_steer = false
@@ -29,6 +45,8 @@ static func tick(run: RunController) -> void:
 	var a := run.driver as AIDriver
 	if run.zone_job == null or a == null:
 		return
+	if run.zone_job.kind != String(run.get_meta("bot_kind", run.zone_job.kind)):
+		_apply(run, run.zone_job.kind)
 	if run.def.type == "rabo" and run.zone_job.kind != "rabo" and not run.autoplay_steer:
 		# The tail is over (the reveal): now drive for the open exit, guns on.
 		run.autoplay_steer = true
@@ -37,7 +55,7 @@ static func tick(run: RunController) -> void:
 		a.top_kmh = 185.0
 	if run.zone_job.kind == "rabo":
 		a.target = run.zone_job._lead
-	elif run.def.type == "pancadaria":
+	elif run.zone_job.kind == "pancadaria":
 		var best: BBVehicle = null
 		var bd := INF
 		for e in run.enemies:
@@ -45,5 +63,44 @@ static func tick(run: RunController) -> void:
 				bd = e.global_position.distance_to(run.player.global_position)
 				best = e
 		a.target = best
-	elif run.def.type != "sobrevivencia" and run.zone_job.goal_point != Vector3.INF:
+	elif run.zone_job.kind != "sobrevivencia" and run.zone_job.goal_point != Vector3.INF:
 		a.nav_dest = run.zone_job.goal_point
+	if run.zone_job.kind == "teste":
+		var zj := run.zone_job
+		var g: Array = zj._gates()
+		if zj._gate < g.size():
+			var gp := zj.goal_point
+			var d := Vector2(run.player.global_position.x - gp.x, run.player.global_position.z - gp.z).length()
+			a.hold = String(g[zj._gate].get("do", "pass")) == "stop" and d < 4.0
+			a.top_kmh = 70.0 if d < 40.0 else 120.0
+		run.autoplay_guns = false
+	if run.zone_job.kind == "piloto":
+		# The wheelman waits at the bank door: stop on it, then go when the crew is in.
+		var zj := run.zone_job
+		var gp := zj.goal_point
+		var near := gp != Vector3.INF and Vector2(run.player.global_position.x - gp.x, run.player.global_position.z - gp.z).length() < 9.0
+		a.hold = near and zj.p_stage in ["approach", "wait", "board"]
+		run.autoplay_guns = zj.p_stage == "escape"
+		if zj.p_stage == "escape" and run.heat > 0:
+			# Shake them first: run for the grid marker farthest from the nearest police car,
+			# re-picked every few seconds, instead of leading them to the swap.
+			var t := float(run.get_meta("bot_shake_t", 0.0)) - run.get_physics_process_delta_time()
+			if t <= 0.0:
+				t = 5.0
+				var cops: Array = run.enemies.filter(func(e): return is_instance_valid(e) and not e.is_wrecked)
+				var best := Vector3.INF
+				var bs := -1.0
+				for m in zj.zone.zdef.markers:
+					var mp: Vector3 = zj.zone.zdef.markers[m]
+					var dc := INF
+					for e in cops:
+						dc = minf(dc, mp.distance_to(e.global_position))
+					var score := minf(dc, 250.0) - 0.15 * mp.distance_to(run.player.global_position)
+					if mp.distance_to(run.player.global_position) > 60.0 and score > bs:
+						bs = score
+						best = mp
+				run.set_meta("bot_shake_dest", best)
+			run.set_meta("bot_shake_t", t)
+			var dest: Vector3 = run.get_meta("bot_shake_dest", Vector3.INF)
+			if dest != Vector3.INF:
+				a.nav_dest = dest

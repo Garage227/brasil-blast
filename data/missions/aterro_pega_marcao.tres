@@ -8,7 +8,7 @@ id = "aterro_pega_marcao"
 title = "Pega com o Marcão Turbo"
 type = "pega"
 tier = 3
-requires = PackedStringArray("aterro_noturno")
+requires = PackedStringArray("porto_brasa")
 district = "copacabana"
 time_of_day = "night"
 phone_text = "Marcão Turbo falando. O Tião e a Sônia já eram, né? Meu Furacão V8 é outra conversa. Avenida Atlântica de ponta a ponta, de madrugada, sem tiro. O documento do perdedor fica no capô do vencedor."
@@ -47,7 +47,7 @@ radio = Array[Dictionary]([{
 "text": "Vai treinar no estacionamento.",
 "who": "Marcão"
 }])
-chapter = "Capítulo 3 — O Porto"
+chapter = "Capítulo 3 — O Resgate"
 intro_scene = Array[Dictionary]([{
 "text": "O Tião e a Sônia já eram, né? Que bonitinho. O Furacão V8 é outra conversa.",
 "who": "Marcão Turbo"
@@ -65,3 +65,11 @@ outro_scene = Array[Dictionary]([{
 "text": "Mas presta atenção: o Major mandou a cidade inteira atrás de ti. Viatura, rádio-patrulha, barreira. Tudo.",
 "who": "Marcão Turbo"
 }])
+dev_slot = "pega"
+dev_archetype = "Pega"
+dev_map_type = "Corredor"
+dev_route_km = 3.9
+dev_minutes_min = 1.5
+dev_minutes_max = 2.0
+dev_difficulty = 10
+dev_story_weight = 3

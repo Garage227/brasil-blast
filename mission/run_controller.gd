@@ -13,6 +13,7 @@ signal ended(result: Dictionary)
 
 const _LOD := preload("res://render/lod.gd")
 const _CIV := preload("res://mission/civilians.gd")
+const _JOB_MODS := preload("res://mission/job_mods.gd")
 const TIME_OF_DAY := {"aterro_intercept": "noon", "lapa_getaway": "night", "aterro_pega": "dusk",
 	"lapa_comboio": "night", "aterro_fuga": "dusk", "lapa_pega": "noon"}
 const CLEAR_DIST := 120.0        ## getaway: no police this close ...
@@ -238,6 +239,12 @@ func _ready() -> void:
 		add_child(traffic)
 	if zone_job:
 		zone_job.setup()
+	elif not def.mods.is_empty():
+		# Job modifiers on a corridor job (Mission Builder Manual 2026-12-08); zone jobs add their own.
+		var jm: Node = _JOB_MODS.new()
+		jm.name = "JobMods"
+		add_child(jm)
+		jm.setup(self, def.mods)
 	if def.type in ["pega", "timed", "pancadaria", "escort", "coleta", "postos"]:   # escort: the protected car waits on the line with you
 		state = "countdown"
 		countdown = 4.0
@@ -1233,6 +1240,7 @@ func _end(success: bool, reason: String, totalled := false) -> void:
 		bonus += int(ally.health_fraction() * Game.econ.escort_bonus)
 	# Adicional de chuva: working in the wet pays extra.
 	bonus = int(round(bonus * Game.money_mult()))
+	bonus -= int(get_meta("pay_cut", 0))      # Frágil (JobMods): hits cost pay
 	var wbonus := int(Game.job_pay(def) * Weather.pay_bonus(weather_kind)) if success and not Game.prologue else 0
 	bonus += wbonus
 	# Job score (Daniel 2026-12-08): clean run, kills, every hostile down; civilian fines.

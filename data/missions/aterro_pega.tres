@@ -7,7 +7,7 @@ script = ExtResource("1_nr3ij")
 id = "aterro_pega"
 title = "Pega com o Tião Cromado"
 type = "pega"
-requires = PackedStringArray("lapa_comprador")
+requires = PackedStringArray("porto_cais")
 phone_text = "Fala, laranjinha. Aqui é o Tião Cromado. Ouvi dizer que teu Ventania anda. Pega no Aterro, do Monumento até o túnel, sem tiro. Quem perder entrega o documento do carro."
 brief = "Corrida sem armas contra o Tião até o túnel. Quem chegar primeiro leva o carro do outro. Vencer abre a próxima faixa."
 pay = 2500
@@ -63,3 +63,11 @@ outro_scene = Array[Dictionary]([{
 "text": "Quem sabe o resto é a Dona Zezé, lá em Santa Teresa. O Chico carregava umas coisas pra ela.",
 "who": "Tião Cromado"
 }])
+dev_slot = "pega"
+dev_archetype = "Pega"
+dev_map_type = "Corredor"
+dev_route_km = 4.5
+dev_minutes_min = 1.8
+dev_minutes_max = 2.2
+dev_difficulty = 7
+dev_story_weight = 3

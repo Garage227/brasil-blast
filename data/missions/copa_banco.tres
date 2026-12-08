@@ -1,0 +1,121 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mb"]
+
+[resource]
+script = ExtResource("1_mb")
+id = "copa_banco"
+title = "Expropriação: o Cofre 214"
+type = "cadeia"
+tier = 4
+requires = PackedStringArray("lapa_blindados")
+district = "copacabana"
+time_of_day = "dusk"
+pay = 8000
+reputation = 18
+chapter = "Capítulo 4 — O Major"
+phone_text = "Estela: \"Sexta, quatro e meia. Banco Comercial da Guanabara, Posto Seis. O caderno do Chico tá no cofre 214. Vem armado de paciência.\""
+brief = "Primeira etapa da Expropriação. Deixe a equipe nos três postos do quarteirão (vigia, telefone, carro de troca) sem chamar atenção. Depois pare na porta do banco e espere a fita: quatro minutos de serviço lá dentro, contados no toca-fitas. Quando a Estela sair, leve todo mundo até a troca de carro. A fuga pela Atlântica vem em seguida."
+time_limit = 0.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Três postos, um de cada vez. Devagar, como quem procura vaga.",
+"who": "Estela"
+}, {
+"event": "stage_2",
+"text": "Equipe no lugar. Agora a porta do banco. Motor ligado, cara de tédio.",
+"who": "Estela"
+}, {
+"event": "wait",
+"text": "Põe a fita. Quando acabar o lado A, a gente tá saindo.",
+"who": "Estela"
+}, {
+"event": "wait_half",
+"text": "Tem um fusca da polícia rodando a Barata Ribeiro. Fica frio, irmão.",
+"who": "Chico Ventania"
+}, {
+"event": "alarm",
+"text": "Abre! Vai, vai!",
+"who": "Estela"
+}, {
+"event": "alarm_early",
+"text": "Tu chamou a polícia! A gente pula com o carro andando!",
+"who": "Estela"
+}, {
+"event": "escape",
+"text": "É ele. A minha letra feia. Eu seguro o caderno, tu segura o volante.",
+"who": "Chico Ventania"
+}, {
+"event": "crew_hit",
+"text": "Acertaram o carro! Dirige!",
+"who": "Estela"
+}, {
+"event": "heat_down",
+"text": "Perderam a gente. Até a troca, devagar.",
+"who": "Estela"
+}, {
+"event": "tape_half",
+"text": "Interrompemos a programação: movimentação estranha no Posto Seis...",
+"who": "Zé Agulha"
+}, {
+"event": "tape_last",
+"text": "A fita tá no fim. Acaba com isso.",
+"who": "Estela"
+}, {
+"event": "win",
+"text": "Carro trocado. O caderno tá com a gente. Agora a Atlântica.",
+"who": "Estela"
+}, {
+"event": "lose",
+"text": "Acabou. Cada um por si.",
+"who": "Estela"
+}])
+weather = "clear"
+layout = "copa_grade"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "s_banco"
+}, {
+"kind": "chain",
+"stages": [{
+"objectives": [{
+"kind": "checkpoints",
+"markers": ["c1", "c4", "c2"]
+}],
+"time": 120.0,
+"type": "postos"
+}, {
+"beat": {
+"cam": "banco",
+"seconds": 2.5,
+"title": "O cofre 214",
+"toast": "Equipe no lugar. Pra porta do banco."
+},
+"objectives": [{
+"bank": "banco",
+"board": 3.0,
+"crew": 2,
+"crew_hurt": 0.2,
+"heat": 2,
+"kind": "piloto",
+"patrols": 2,
+"swap": "troca",
+"wait": 40.0
+}],
+"type": "piloto"
+}]
+}])
+mods = {
+"tape": {
+"seconds": 330.0
+}
+}
+dev_archetype = "Assalto: Expropriacao etapa 1 (Postos > Piloto de fuga)"
+dev_area_km2 = 0.16
+dev_difficulty = 11
+dev_gap_m = 380.0
+dev_map_type = "Grade"
+dev_minutes_max = 6.0
+dev_minutes_min = 4.0
+dev_slot = "hook"
+dev_story_weight = 4

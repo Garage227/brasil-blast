@@ -125,7 +125,60 @@ on: job_won lapa_comprador
 kind: scene
 Juca: Uma garagem cheia, Seu Dito. Caixote até o teto, tudo com o carimbo da Delegacia do Porto.
 Seu Dito: Então é isso: o Major apreende de manhã, guarda na Lapa e revende de noite. E os homens dele vigiam a porta.
-Ademar: O Chico sabia dessa garagem. Se tu quer saber do teu irmão, começa pelo Tião Cromado. Ele correu com o Chico na última noite.
+Ademar: O Chico sabia dessa garagem. E eu tenho três caixotes desses no meu galpão, comprados de boa-fé. Agora eles são prova. E perigo.
+
+# ---------------------------------------------------------------- O furgão do Ademar (porto_furgao)
+# Mission Builder Manual 2026-12-08, ch1 slot 4 (Escalation), S2. PLACEHOLDER lines: Daniel writes the script.
+
+=== porto_furgao_intro
+on: job_accept porto_furgao
+kind: scene
+title: O furgão do Ademar
+note: Escalada. Os caixotes carimbados viram prova, e o Major quer a prova de volta. Juca escolhe um lado.
+Ademar: Os homens do Major passaram na Saúde hoje cedo perguntando por caixote carimbado. De porta em porta.
+Ademar: Meu furgão leva tudo morro acima, pra um lugar que nem a polícia sobe. Tu vai do lado. Carro preto saindo de travessa, tu chega nele primeiro.
+Seu Dito: Furgão é lento e grande, Juca. Tu é que tem que ser rápido por ele.
+
+=== porto_furgao_outro
+on: job_won porto_furgao
+kind: scene
+note: Respiro curto. A prova está escondida; o Major vai responder no cais.
+Ademar: Tá tudo lá em cima. O Major não sabe onde, e quem sabe não fala.
+Juca: E agora?
+Ademar: Agora ele vai procurar quem ajudou. E tu andou de laranja pela Saúde inteira.
+
+=== porto_furgao_perdeu
+on: job_lost porto_furgao
+kind: scene
+once: no
+note: A derrota tem custo de história: a prova voltou para o Major.
+Ademar: Levaram o furgão e os caixotes. Amanhã a prova tá carimbada de novo, num depósito da polícia.
+
+# ---------------------------------------------------------------- Cerco no Cais (porto_cais)
+# Ch1 slot 5 (Set piece), S3: the turn. PLACEHOLDER lines.
+
+=== porto_cais_intro
+on: job_accept porto_cais
+kind: scene
+title: Cerco no Cais
+note: O Major responde com força. Primeira vez que os homens dele vêm atrás do Juca, e não da carga.
+Ademar: Eles vieram pro cais com três carros e sem placa. Meus homens demoram. Segura o pátio até a gente chegar.
+Seu Dito: Os contêineres são teu escudo, garoto. E cuidado com o guindaste: ele não para pra ninguém.
+
+=== porto_cais_outro
+on: job_won porto_cais
+kind: scene
+note: A virada. Eles não procuravam os caixotes: procuravam o carro do Chico. O fio leva ao Tião.
+Ademar: Fugiram. Mas olha o que um deles gritou pro outro: "o fastback laranja, é esse".
+Juca: Eles conhecem o carro.
+Seu Dito: Conhecem o carro e quem dirigia. Quem viu o Chico por último foi o Tião Cromado. Tá na hora de tu conversar com ele.
+
+=== porto_cais_perdeu
+on: job_lost porto_cais
+kind: scene
+once: no
+note: Perder o cais custa caro: a oficina fica marcada.
+Ademar: Levaram tudo. E anotaram a placa do teu carro, garoto.
 
 # ---------------------------------------------------------------- Pega com o Tião Cromado (aterro_pega)
 

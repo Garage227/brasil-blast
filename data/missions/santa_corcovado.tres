@@ -37,3 +37,11 @@ radio = Array[Dictionary]([{
 }])
 time_limit = 150.0
 landmark = "corcovado"
+dev_slot = "landmark"
+dev_archetype = "Contra o relogio"
+dev_map_type = "Corredor"
+dev_route_km = 3.3
+dev_minutes_min = 2.0
+dev_minutes_max = 2.5
+dev_difficulty = 8
+dev_story_weight = 1

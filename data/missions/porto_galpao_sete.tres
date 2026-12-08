@@ -1,0 +1,125 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mb"]
+
+[resource]
+script = ExtResource("1_mb")
+id = "porto_galpao_sete"
+title = "A Fuga do Galpão Sete"
+type = "cadeia"
+tier = 3
+requires = PackedStringArray("lapa_pega")
+district = "porto"
+time_of_day = "night"
+pay = 7000
+reputation = 20
+chapter = "Capítulo 3 — O Resgate"
+phone_text = "Seu Dito: \"Meia-noite. O Tião e tu no portão. O Surdo na Avenida Brasil. O Zé Agulha no ar. Vem pra oficina.\""
+brief = "Quatro etapas, onze minutos. Siga a Kombi da guarda até o portão do Galpão Sete sem ser visto. Passe pelos três postos da baderna falsa (o paredão do Surdo, os carros do Bigode, o rádio do Zé Agulha). Segure o pátio enquanto o Tião abre as celas. Depois tire todo mundo de lá até a rua de saída, com o Rabecão na cola."
+time_limit = 0.0
+enemies = Array[Dictionary]([{
+"colour": Color(0.3, 0.36, 0.26, 1),
+"kind": "van",
+"marker": "g7_lead",
+"model": "van",
+"role": "lead"
+}])
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "A Kombi da guarda saiu da Mauá. Três postes de distância. Sem farol.",
+"who": "Ademar"
+}, {
+"event": "stage_2",
+"text": "Paredão ligado na Avenida Brasil! Passa nos postos que a baderna começa!",
+"who": "Mestre Surdo"
+}, {
+"event": "stage_3",
+"text": "Portão no chão! Segura o pátio, Juca!",
+"who": "Tião Cromado"
+}, {
+"event": "stage_4",
+"text": "Tô no banco de trás de um carro que não é meu. Que saudade.",
+"who": "Chico"
+}, {
+"event": "crew_hit",
+"text": "Tão em cima da gente! Dirige, Juca!",
+"who": "Sônia"
+}, {
+"event": "win",
+"text": "Todo mundo fora. Todo mundo. Eu contei duas vezes.",
+"who": "Seu Dito"
+}, {
+"event": "lose",
+"text": "Fugitivos contidos no cais.",
+"who": "Rádio PX"
+}])
+weather = "clear"
+layout = "porto_saude"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "s_g7"
+}, {
+"kind": "chain",
+"stages": [{
+"objectives": [{
+"far": 150.0,
+"kind": "tail",
+"marker": "g7_portao",
+"near": 30.0
+}],
+"time": 150.0,
+"type": "rabo"
+}, {
+"beat": {
+"seconds": 2.5,
+"title": "A baderna falsa",
+"toast": "Kombi no portão. Agora a baderna!"
+},
+"clear": true,
+"objectives": [{
+"kind": "checkpoints",
+"markers": ["c1", "c2", "c4"]
+}],
+"time": 100.0,
+"type": "postos"
+}, {
+"beat": {
+"cam": "g7_portao",
+"seconds": 2.5,
+"title": "O portão do Galpão Sete",
+"toast": "Polícia na Avenida Brasil. Pro portão!"
+},
+"objectives": [{
+"bonus": 0.0,
+"kind": "survive",
+"max_alive": 3,
+"spawn_markers": ["y_b1", "y_b2", "y_b3", "y_b4"]
+}],
+"time": 45.0,
+"type": "sobrevivencia"
+}, {
+"beat": {
+"seconds": 3.0,
+"title": "Todo mundo pra fora",
+"toast": "Celas abertas! Todo mundo no carro!"
+},
+"objectives": [{
+"crew": 6,
+"crew_hurt": 0.2,
+"heat": 2,
+"hot": true,
+"kind": "piloto",
+"swap": "x1"
+}],
+"type": "piloto"
+}]
+}])
+dev_archetype = "Cadeia: Rabo > Postos > Sobrevivencia > Fuga"
+dev_area_km2 = 0.15
+dev_difficulty = 12
+dev_gap_m = 330.0
+dev_map_type = "Grade"
+dev_minutes_max = 8.0
+dev_minutes_min = 5.0
+dev_slot = "hook"
+dev_story_weight = 4

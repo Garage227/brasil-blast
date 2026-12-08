@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="BossDef" format=3]
+
+[ext_resource type="Script" path="res://mission/boss_def.gd" id="1_bos01"]
+
+[resource]
+script = ExtResource("1_bos01")
+id = "sargento_brasa"
+name = "Sargento Brasa"
+epithet = "o Rabecão"
+tier = "sub_chefe"
+kind = "patrol"
+model = "police_sedan"
+colour = Color(0.04, 0.04, 0.05, 1)
+armour = 170.0
+chassis = 460.0
+top_kmh = 150.0
+weak_facing = "rear"
+weak_mult = 1.6
+weak_name = "o estepe e o tanque"
+gimmick = "stalk"
+see_m = 110.0
+strike_m = 70.0
+strike_s = 6.0
+phases = Array[Dictionary]([{
+"at": 1.0
+}, {
+"at": 0.6,
+"crew": 2,
+"crew_kind": "sedan"
+}, {
+"at": 0.25,
+"flee": true
+}])
+crew_colour = Color(0.1, 0.1, 0.11, 1)
+reward = {
+"slot": "armour",
+"tier": 3
+}

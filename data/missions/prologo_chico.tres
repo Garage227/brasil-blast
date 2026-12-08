@@ -80,3 +80,11 @@ radio = Array[Dictionary]([{
 "text": "Fastback contido. O carro vai pro ferro-velho. O motorista vai com a gente.",
 "who": "Rádio PX"
 }])
+dev_slot = "prologue"
+dev_archetype = "Emboscada"
+dev_map_type = "Corredor"
+dev_route_km = 4.5
+dev_minutes_min = 2.0
+dev_minutes_max = 3.0
+dev_difficulty = 7
+dev_story_weight = 3

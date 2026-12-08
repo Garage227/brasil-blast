@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="BossDef" format=3]
+
+[ext_resource type="Script" path="res://mission/boss_def.gd" id="1_bos01"]
+
+[resource]
+script = ExtResource("1_bos01")
+id = "dona_iara"
+name = "Dona Iara"
+epithet = "a Sereia"
+tier = "sub_chefe"
+kind = "coronel"
+model = "rival"
+colour = Color(0.93, 0.91, 0.86, 1)
+armour = 200.0
+chassis = 750.0
+top_kmh = 175.0
+weak_facing = "front"
+weak_mult = 1.5
+weak_name = "o holofote"
+gimmick = "searchlight"
+every_s = 11.0
+opts = {
+"glare_max": 0.75
+}
+phases = Array[Dictionary]([{
+"at": 1.0
+}, {
+"at": 0.55,
+"crew": 2,
+"crew_kind": "sedan"
+}, {
+"at": 0.2,
+"flee": true
+}])
+crew_colour = Color(0.95, 0.94, 0.9, 1)

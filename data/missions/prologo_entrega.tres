@@ -74,3 +74,12 @@ objectives = Array[Dictionary]([{
 "kind": "patrol",
 "count": 1
 }])
+dev_slot = "hook"
+dev_archetype = "Coleta e entrega"
+dev_map_type = "Grade"
+dev_area_km2 = 0.27
+dev_gap_m = 360.0
+dev_minutes_min = 2.0
+dev_minutes_max = 3.0
+dev_difficulty = 6
+dev_story_weight = 2

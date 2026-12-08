@@ -1,0 +1,120 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mb"]
+
+[resource]
+script = ExtResource("1_mb")
+id = "porto_carroforte"
+title = "O Carro-Forte do Major"
+type = "cadeia"
+tier = 3
+requires = PackedStringArray("aterro_pega_marcao")
+district = "porto"
+time_of_day = "night"
+pay = 8000
+reputation = 16
+chapter = "Capítulo 3 — O Resgate"
+phone_text = "Sônia: \"O Major paga os homens dele em dinheiro vivo. O carro-forte sai do cais toda sexta. A gente precisa desse dinheiro pro banco.\""
+brief = "O carro-forte do Major dá voltas no cais com dois carros de escolta. Pare o carro-forte sem explodir: bata até a blindagem cair pra menos da metade. Segure a área enquanto a turma abre a porta. Depois seja a isca: puxe a polícia pra longe da turma por um minuto e despiste todo mundo."
+time_limit = 420.0
+enemies = Array[Dictionary]([{
+"colour": Color(0.2, 0.22, 0.2, 1),
+"kind": "van",
+"marker": "cf",
+"model": "van",
+"role": "target"
+}, {
+"kind": "sedan",
+"marker": "cf_e1",
+"role": "escort"
+}, {
+"kind": "pickup",
+"marker": "cf_e2",
+"role": "escort"
+}])
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Lá vem ele. Bate nele, mas não explode: o dinheiro tá dentro.",
+"who": "Sônia"
+}, {
+"event": "cf_stopped",
+"text": "Parou! Segura eles longe, a gente abre a porta.",
+"who": "Sônia"
+}, {
+"event": "cf_half",
+"text": "Metade da porta aberta. Mais um pouco!",
+"who": "Lia"
+}, {
+"event": "stage_2",
+"text": "Dinheiro no carro. Agora tu é a isca, Juca: leva a polícia pra longe.",
+"who": "Sônia"
+}, {
+"event": "isca_half",
+"text": "A gente já tá na Rodrigues Alves. Segura mais um pouco!",
+"who": "Sônia"
+}, {
+"event": "isca_done",
+"text": "Escapamos! Agora some tu também.",
+"who": "Sônia"
+}, {
+"event": "heat_down",
+"text": "A rádio-patrulha perdeu o fastback laranja no cais...",
+"who": "Zé Agulha"
+}, {
+"event": "hurry",
+"text": "O exército tá vindo. Acaba logo.",
+"who": "Sônia"
+}, {
+"event": "win",
+"text": "Dinheiro do Major contado. Agora o banco.",
+"who": "Sônia"
+}, {
+"event": "lose",
+"text": "Perdemos. Volta pra oficina.",
+"who": "Sônia"
+}])
+weather = "overcast"
+layout = "porto_saude"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "s_cf"
+}, {
+"kind": "chain",
+"stages": [{
+"objectives": [{
+"heat": 2,
+"hold": 25.0,
+"kind": "carroforte",
+"kmh": 48.0,
+"laps": 3.0,
+"near": 36.0,
+"route": ["q1", "q2", "q3", "q4"],
+"stop_at": 0.45
+}],
+"type": "carroforte"
+}, {
+"beat": {
+"seconds": 2.5,
+"title": "Seja a isca",
+"toast": "Dinheiro no carro! Agora seja a isca."
+},
+"clear": true,
+"objectives": [{
+"heat": 2,
+"hideout": "isca_toca",
+"hold": 45.0,
+"kind": "isca",
+"tail_m": 150.0
+}],
+"type": "isca"
+}]
+}])
+dev_archetype = "Assalto: Carro-forte > Isca"
+dev_area_km2 = 0.15
+dev_difficulty = 11
+dev_gap_m = 250.0
+dev_map_type = "Grade"
+dev_minutes_max = 6.0
+dev_minutes_min = 4.0
+dev_slot = "escalation"
+dev_story_weight = 3

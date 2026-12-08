@@ -1,0 +1,74 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mb"]
+
+[resource]
+script = ExtResource("1_mb")
+id = "lapa_teste"
+title = "O Teste"
+type = "teste"
+tier = 2
+requires = PackedStringArray("lapa_comboio")
+district = "lapa"
+time_of_day = "dusk"
+pay = 2400
+reputation = 8
+weapons_allowed = false
+chapter = "Capítulo 2 — A Queda"
+phone_text = "Ademar: \"Tem uma moça querendo conhecer o piloto do carro laranja. Ela não quer papo, quer ver tu dirigir.\""
+brief = "Sônia quer ver o piloto antes de confiar o plano. Passe pelas marcas na ordem: as azuis são de passagem, as amarelas pede pra parar em cima, a rosa é cavalo de pau. Sem armas, e sem amassar o carro."
+time_limit = 150.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Quero ver se tu é o Ventania mesmo. Marca azul, passa. Amarela, para em cima. Rosa, dá meia-volta.",
+"who": "Sônia"
+}, {
+"event": "hurry",
+"text": "O relógio não espera. Nem a polícia.",
+"who": "Sônia"
+}, {
+"event": "win",
+"text": "Tá bom. Tu dirige que nem ele. Amanhã a gente conversa de verdade.",
+"who": "Sônia"
+}, {
+"event": "lose",
+"text": "Não. Ainda não.",
+"who": "Sônia"
+}])
+weather = "clear"
+layout = "lapa_centro"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "start"
+}, {
+"damage": 20.0,
+"gates": [{
+"do": "pass",
+"marker": "t1"
+}, {
+"do": "pass",
+"marker": "t2"
+}, {
+"do": "stop",
+"marker": "t3"
+}, {
+"do": "turn",
+"marker": "t4"
+}, {
+"do": "pass",
+"marker": "t5"
+}, {
+"do": "stop",
+"marker": "t6"
+}],
+"kind": "teste"
+}])
+dev_archetype = "Assalto: Teste do piloto"
+dev_area_km2 = 0.13
+dev_difficulty = 7
+dev_gap_m = 160.0
+dev_map_type = "Grade"
+dev_minutes_max = 2.5
+dev_minutes_min = 1.5
+dev_slot = "turn"
+dev_story_weight = 3

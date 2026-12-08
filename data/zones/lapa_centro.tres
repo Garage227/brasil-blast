@@ -186,6 +186,8 @@ edges = Array[Dictionary]([{
 }])
 markers = {
 "arcos": Vector3(160, 0, -120),
+"banco": Vector3(200, 0, 0),
+"banco_b": Vector3(80, 0, -240),
 "buyer": Vector3(95, 0, 0),
 "ensaio": Vector3(200, 0, -240),
 "garagem": Vector3(280, 0, -240),
@@ -203,17 +205,29 @@ markers = {
 "m2": Vector3(320, 0, -205),
 "m3": Vector3(200, 0, -240),
 "s_arcos": Vector3(0, 0, -30),
+"s_banco_b": Vector3(200, 0, -240),
 "s_lavradio": Vector3(15, 0, 0),
 "start": Vector3(40, 0, 0),
+"t1": Vector3(120, 0, 0),
+"t2": Vector3(240, 0, -40),
+"t3": Vector3(240, 0, -150),
+"t4": Vector3(240, 0, -215),
+"t5": Vector3(200, 0, -80),
+"t6": Vector3(80, 0, -80),
+"troca": Vector3(160, 0, -268),
+"troca_b": Vector3(-35, 0, -80),
 "x1": Vector3(-50, 0, -80),
 "x2": Vector3(160, 0, -290),
 "x3": Vector3(370, 0, -160)
 }
 marker_dir = {
 "arcos": Vector3(0, 0, -1),
+"banco": Vector3(1, 0, 0),
+"banco_b": Vector3(-1, 0, 0),
 "buyer": Vector3(1, 0, 0),
 "kombi": Vector3(1, 0, 0),
 "s_arcos": Vector3(0, 0, -1),
+"s_banco_b": Vector3(-1, 0, 0),
 "s_lavradio": Vector3(1, 0, 0),
 "start": Vector3(1, 0, 0)
 }

@@ -66,3 +66,11 @@ objectives = Array[Dictionary]([{
 "after": "target_down",
 "b": "y_drop_b"
 }])
+dev_slot = "landmark"
+dev_archetype = "Caca"
+dev_map_type = "Patio"
+dev_area_km2 = 0.08
+dev_minutes_min = 1.5
+dev_minutes_max = 2.5
+dev_difficulty = 7
+dev_story_weight = 1

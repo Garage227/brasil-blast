@@ -88,3 +88,11 @@ outro_scene = Array[Dictionary]([{
 "who": "Chico Ventania"
 }])
 weather = "overcast"
+dev_slot = "set_piece"
+dev_archetype = "Chefao"
+dev_map_type = "Corredor"
+dev_route_km = 4.2
+dev_minutes_min = 3.0
+dev_minutes_max = 4.0
+dev_difficulty = 13
+dev_story_weight = 3

@@ -52,7 +52,7 @@ radio = Array[Dictionary]([{
 "text": "Esquece meu número.",
 "who": "Dona Zezé"
 }])
-chapter = "Capítulo 2 — Lapa e Santa Teresa"
+chapter = "Capítulo 2 — A Queda"
 intro_scene = Array[Dictionary]([{
 "text": "O irmão do Chico. Ele falava de ti. Dizia que tu dirigia melhor que ele, só não tinha coragem.",
 "who": "Dona Zezé"
@@ -77,3 +77,11 @@ outro_scene = Array[Dictionary]([{
 "who": "Dona Zezé"
 }])
 weather = "rain"
+dev_slot = "escalation"
+dev_archetype = "Fuga"
+dev_map_type = "Corredor"
+dev_route_km = 3.6
+dev_minutes_min = 3.0
+dev_minutes_max = 4.0
+dev_difficulty = 9
+dev_story_weight = 2

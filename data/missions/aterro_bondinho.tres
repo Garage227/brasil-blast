@@ -56,3 +56,11 @@ radio = Array[Dictionary]([{
 "who": "Sônia Faísca"
 }])
 landmark = "bondinho"
+dev_slot = "landmark"
+dev_archetype = "Interceptar"
+dev_map_type = "Corredor"
+dev_route_km = 4.5
+dev_minutes_min = 1.5
+dev_minutes_max = 3.0
+dev_difficulty = 10
+dev_story_weight = 1

@@ -7,6 +7,8 @@ extends Node
 ## Defesa and demolição need destructible structures; they come with the chapters that use them.
 ## Sets `goal_point` (HUD map dot, test driver) and the run's objective lines.
 
+const _JOB_MODS := preload("res://mission/job_mods.gd")
+
 var run: Node                       ## RunController
 var zone: Zone
 var def: MissionDef
@@ -43,7 +45,18 @@ func setup() -> void:
 	if _obj.has("area"):
 		_keep = zone.nodes_in(_obj.area.get("rect", Rect2()))
 	kind = def.type
-	_setup_kind()
+	if kind == "lista":
+		kind = "coleta"           # Lista = Coleta of parked cars, usually with the discreet mod
+	if _obj.has("chain"):
+		_stages = _obj.chain.get("stages", [])
+		_enter_stage(0)
+	else:
+		_setup_kind()
+	if not def.mods.is_empty():
+		mods = _JOB_MODS.new()
+		mods.name = "JobMods"
+		add_child(mods)
+		mods.setup(run, def.mods)
 
 
 func _setup_kind() -> void:
@@ -106,14 +119,103 @@ func _setup_kind() -> void:
 			run.heat = maxi(run.heat, 1)
 			for i in run.heat * 2:
 				_police()
+		"chefe":
+			# Boss fight (Mission Builder Manual 2026-12-08): {kind: chefe, boss: <BossDef id>, spawn: marker}.
+			var o: Dictionary = _obj.get("chefe", {})
+			_boss = BossRunner.new()
+			_boss.setup(run, self, zone, BossDef.load_id(String(o.get("boss", ""))), String(o.get("spawn", "h1")))
+		"piloto":
+			_setup_piloto()
+		"teste":
+			_setup_teste()
+		"carroforte":
+			_setup_cf()
+		"isca":
+			_setup_isca()
+		"subida":
+			_setup_subida()
+		"engavetamento":
+			_setup_pile()
 		"postos":
 			for m in _obj.get("checkpoints", {}).get("markers", zone.zdef.markers_with("c")):
 				_left.append(String(m))
 				_beacon(String(m), Color(0.35, 0.7, 1.0))
 
 
+# ---------------------------------------------------------------- chains
+
+## Generic chains (Mission Builder Manual, "Code needed" 1): objectives {kind: chain, stages: [
+## {type, objectives: [...], time, clear, beat: {radio, toast, cam: marker, seconds}}]}. A stage's
+## win hands over to the next one after its beat; only the last stage's win ends the job.
+var mods: Node = null              ## JobMods (mission/job_mods.gd)
+var _stages: Array = []
+var stage_i := -1
+var _beat_t := -1.0
+var _beat_msg := ""
+
+
+func _enter_stage(i: int) -> void:
+	stage_i = i
+	var st: Dictionary = _stages[i]
+	_obj = {"chain": _obj.get("chain", {})}
+	for o in st.get("objectives", []):
+		_obj[o.get("kind", "")] = o
+	if _obj.has("area"):
+		_keep = zone.nodes_in(_obj.area.get("rect", Rect2()))
+	else:
+		_keep = PackedInt32Array()
+	for b in _beacons.keys():
+		_unbeacon(b)
+	_left.clear()
+	_exits_open.clear()
+	_wps.clear()
+	_wp = 0
+	_stage = ""
+	_seen_dead.clear()
+	if st.has("time"):
+		clock = float(st.time)
+	kind = String(st.get("type", def.type))
+	if i > 0 and st.get("clear", false):
+		for e in run.enemies.duplicate():
+			if is_instance_valid(e) and not e.is_wrecked and e != run.ally and e.global_position.distance_to(run.player.global_position) > 60.0:
+				run._remove_enemy(e)
+	if st.has("heat"):
+		run.heat = int(st.heat)
+	_setup_kind()
+	run.radio("stage_%d" % (i + 1))
+
+
+func _win(msg: String) -> void:
+	if stage_i >= 0 and stage_i < _stages.size() - 1:
+		if _beat_t >= 0.0:
+			return
+		var beat: Dictionary = _stages[stage_i + 1].get("beat", {})
+		_beat_t = float(beat.get("seconds", 2.5))
+		_beat_msg = msg
+		goal_point = Vector3.INF
+		run.objective = String(beat.get("title", msg))
+		run.objective_sub = ""
+		if run.hud:
+			run.hud.toast(String(beat.get("toast", msg)))
+		if beat.has("radio"):
+			run.radio(String(beat.radio))
+		if beat.has("cam") and run.cams:
+			var f := Marker3D.new()
+			run.add_child(f)
+			f.global_position = zone.zdef.marker(String(beat.cam)) + Vector3.UP * 2.0
+			run.cams.cinematic(f, minf(_beat_t, 3.0))
+			get_tree().create_timer(_beat_t + 1.0).timeout.connect(f.queue_free)
+		return
+	run._end(true, msg)
+
+
 func tick(delta: float) -> void:
 	var pp: Vector3 = run.player.global_position
+	if _beat_t >= 0.0:
+		_beat_t -= delta
+		if _beat_t < 0.0:
+			_enter_stage(stage_i + 1)
+		return
 	if clock > 0.0 or def.time_limit > 0.0:
 		clock -= delta
 		if clock < 20.0 and clock > 0.0:
@@ -128,6 +230,20 @@ func tick(delta: float) -> void:
 				_major_man(k)
 		return
 	match kind:
+		"chefe":
+			_tick_chefe(pp, delta)
+		"piloto":
+			_tick_piloto(pp, delta)
+		"teste":
+			_tick_teste(pp, delta)
+		"carroforte":
+			_tick_cf(pp, delta)
+		"isca":
+			_tick_isca(pp, delta)
+		"subida":
+			_tick_subida(pp)
+		"engavetamento":
+			_tick_pile(pp, delta)
 		"escort":
 			_tick_escort(pp)
 		"coleta":
@@ -194,15 +310,15 @@ func _tick_coleta(pp: Vector3) -> void:
 		else:
 			goal_point = zone.zdef.marker(_nearest(pp, _left))
 		var total: int = (pk.get("markers", []) as Array).size()
-		run.objective = "Pegue as caixas"
+		run.objective = String(_obj.get("pickup", {}).get("label", "Pegue as caixas"))
 		run.objective_sub = "%d de %d  ·  %s" % [total - _left.size(), total, _clock_text()]
 	if _stage == "deliver":
 		goal_point = zone.zdef.marker(_drop)
-		run.objective = "Entregue a carga"
+		run.objective = String(_obj.get("deliver", {}).get("label", "Entregue a carga"))
 		run.objective_sub = "%d m  ·  %s" % [int(pp.distance_to(goal_point)), _clock_text()]
 		if _near(pp, _drop, DROP_R):
 			_unbeacon(_drop)
-			run._end(true, "Carga entregue com %d s de folga." % int(maxf(clock, 0.0)))
+			_win("Carga entregue com %d s de folga." % int(maxf(clock, 0.0)))
 			return
 	if clock <= 0.0:
 		run._end(false, "Tempo! A carga não chegou.")
@@ -221,7 +337,7 @@ func _tick_caca(pp: Vector3) -> void:
 	if not targets.is_empty():
 		run.objective_sub = "%d restante%s  ·  a mais perto: %d m  ·  %s" % [targets.size(), "" if targets.size() == 1 else "s", int(nearest), _clock_text()]
 	if targets.is_empty():
-		run._end(true, "Todas viraram sucata.")
+		_win("Todas viraram sucata.")
 	elif def.time_limit > 0.0 and clock <= 0.0:
 		run._end(false, "Tempo! %d escaparam." % targets.size())
 
@@ -262,7 +378,7 @@ func _tick_rabo(pp: Vector3, delta: float) -> void:
 	elif arrived and _lead.speed < 2.0 and _obj.has("cordon"):
 		_reveal()
 	elif arrived and _lead.speed < 2.0:
-		run._end(true, "Achou o esconderijo.")
+		_win("Achou o esconderijo.")
 
 
 func _tick_cerco(pp: Vector3, delta: float) -> void:
@@ -279,7 +395,7 @@ func _tick_cerco(pp: Vector3, delta: float) -> void:
 	run.objective_sub = "Saída verde a %d m  ·  %d viatura%s" % [int(pp.distance_to(goal_point)), police.size(), "" if police.size() == 1 else "s"]
 	for m in _exits_open:
 		if _near(pp, m, 16.0):
-			run._end(true, "Furou o cerco.")
+			_win("Furou o cerco.")
 			return
 
 
@@ -305,7 +421,7 @@ func _patrol() -> void:
 	a.can_shoot = false
 	a.avoid_traffic = true
 	e.hit_taken.connect(func(amount, _f, by):
-		if by == run.player and amount > 1.0:
+		if by == run.player and amount > 1.0 and _player_at_fault():
 			_raise_alarm())
 	_patrols.append(e)
 
@@ -315,8 +431,16 @@ func _tick_patrols() -> void:
 		return
 	for e in _patrols:
 		if is_instance_valid(e) and (e.is_wrecked or e.last_attacker == run.player):
+			if not e.is_wrecked and not _player_at_fault():
+				e.last_attacker = null        # it drove into your parked car: not your doing
+				continue
 			_raise_alarm()
 			return
+
+
+## A piloto parked at the bank door isn't to blame when the patrol bumps into him.
+func _player_at_fault() -> bool:
+	return kind != "piloto" or absf(run.player.speed) > 4.0
 
 
 func _raise_alarm() -> void:
@@ -400,7 +524,7 @@ func _tick_brawl(pp: Vector3, delta: float) -> void:
 			goal_point = e.global_position
 	if clock <= 0.0:
 		if n >= marks[0]:
-			run._end(true, "Tempo! %d takedowns: %s." % [n, medal.to_lower()])
+			_win("Tempo! %d takedowns: %s." % [n, medal.to_lower()])
 		else:
 			run._end(false, "Tempo! %d de %d takedowns." % [n, marks[0]])
 
@@ -449,7 +573,7 @@ func _tick_escort(pp: Vector3) -> void:
 	if al.health_fraction() < 0.35:
 		run.radio("ally_hurt")
 	if _wp >= _wps.size():
-		run._end(true, "%s chegou inteiro." % cap)
+		_win("%s chegou inteiro." % cap)
 
 
 ## Rabo -> cerco: the lead parks at the garage. A beat on what's inside, then the block closes.
@@ -487,11 +611,28 @@ func _tick_postos(pp: Vector3) -> void:
 	run.objective = "Passe pelos postos, na ordem que quiser"
 	run.objective_sub = "%d de %d  ·  %s" % [total - _left.size(), total, _clock_text()]
 	if _left.is_empty():
-		run._end(true, "Todos os postos com %d s de folga." % int(maxf(clock, 0.0)))
+		_win("Todos os postos com %d s de folga." % int(maxf(clock, 0.0)))
 		return
 	goal_point = zone.zdef.marker(_nearest(pp, _left))
 	if def.time_limit > 0.0 and clock <= 0.0:
 		run._end(false, "Tempo! Faltaram %d postos." % _left.size())
+
+
+var _boss: BossRunner = null
+
+## Boss fight: the BossRunner drives the boss; the job ends when he's down, you're out of time,
+## or (his last phase) he gets out through an exit.
+func _tick_chefe(pp: Vector3, delta: float) -> void:
+	if _boss == null:
+		return
+	_boss.tick(delta, pp)
+	if _boss.is_down():
+		_boss._end_gimmick()
+		_boss.reward()
+		_win(("%s caíram." if _boss.bdef.gimmick == "twins" else "%s caiu.") % _boss.bdef.name)
+		return
+	if def.time_limit > 0.0 and clock <= 0.0:
+		run._end(false, "Tempo! %s sumiu." % _boss.bdef.name)
 
 
 var _seen_dead := {}
@@ -514,10 +655,514 @@ func _tick_survive(pp: Vector3, delta: float) -> void:
 			var kind: String = ["sedan", "pickup", "sedan"][_rng.randi() % 3]
 			run._spawn_enemy(kind, 0.0, 1.75, "escort", "", null, xf)
 	run.objective = "Aguente firme"
-	run.objective_sub = "%s  ·  cada carro destruído dá +%d s" % [_clock_text(), int(o.get("bonus", 5.0))]
+	run.objective_sub = ("%s  ·  cada carro destruído dá +%d s" % [_clock_text(), int(o.get("bonus", 5.0))]) if float(o.get("bonus", 5.0)) > 0.0 else _clock_text()
 	goal_point = Vector3.INF
 	if clock <= 0.0:
-		run._end(true, "Aguentou. A turma desistiu.")
+		_win("Aguentou. A turma desistiu.")
+
+
+# ---------------------------------------------------------------- piloto de fuga
+
+## Piloto de fuga (Assalto family, Mission Builder Manual 2026-12-08): you're the hired driver.
+## Pull up at the bank and wait with the engine running while the crew is inside; a rádio-patrulha
+## cruises past. The alarm goes, the crew piles in, and the street turns hot: lose the police
+## and reach the car swap clean. Hard hits hurt the crew riding with you; lose them all and it's over.
+## Objective {kind: piloto, bank, wait, board, crew, heat, swap, patrols}.
+var p_stage := ""                    ## approach, wait, board, escape
+var p_wait := 0.0
+var crew_hp := 100.0
+var crew_alive := 0
+var _p_clear := 0.0
+const P_CLEAR_DIST := 70.0
+const P_CLEAR_TIME := 6.0
+
+
+func _setup_piloto() -> void:
+	var o: Dictionary = _obj.get("piloto", {})
+	p_stage = "approach"
+	p_wait = float(o.get("wait", 25.0))
+	crew_alive = int(o.get("crew", 3))
+	crew_hp = 100.0
+	if not run.player.hit_taken.is_connected(_on_crew_hit):
+		run.player.hit_taken.connect(_on_crew_hit)
+	if o.get("hot", false):
+		# A chained stage: the crew is already in the car and the street is already hot.
+		p_stage = "escape"
+		_alarm = true
+		run.heat = maxi(run.heat, int(o.get("heat", 2)))
+		_beacon(String(o.get("swap", "troca")), Color(0.3, 0.95, 0.35))
+		for i in run.heat:
+			_police()
+		return
+	_beacon(String(o.get("bank", "banco")), Color(0.95, 0.75, 0.15))
+	for i in int(o.get("patrols", 1)):
+		_patrol()
+
+
+func _on_crew_hit(amount: float, _f: String, _by: Node) -> void:
+	if p_stage != "escape" or amount < 3.0 or crew_alive <= 0:
+		return
+	var o: Dictionary = _obj.get("piloto", {})
+	var n := int(o.get("crew", 3))
+	crew_hp = maxf(0.0, crew_hp - amount * float(o.get("crew_hurt", 0.25)))
+	var left := ceili(crew_hp / 100.0 * n)
+	if left < crew_alive:
+		crew_alive = left
+		run.radio("crew_hit")
+		run.hud.toast("A turma tá sangrando! Restam %d" % crew_alive if crew_alive > 0 else "Perdeu a turma.")
+
+
+func _p_alarm(early: bool) -> void:
+	var o: Dictionary = _obj.get("piloto", {})
+	p_stage = "board"
+	p_wait = float(o.get("board", 3.0))
+	run.heat = maxi(run.heat, int(o.get("heat", 2)) + (1 if early else 0))
+	_alarm = true
+	for e in _patrols:
+		if is_instance_valid(e) and not e.is_wrecked:
+			run.ai[e].mode = "pursue"
+			e.set_lights(true)
+	run.radio("alarm_early" if early else "alarm")
+	run.hud.toast("Deu ruim antes da hora!" if early else "O alarme! A turma tá saindo!")
+
+
+func _tick_piloto(pp: Vector3, delta: float) -> void:
+	var o: Dictionary = _obj.get("piloto", {})
+	var bank := String(o.get("bank", "banco"))
+	var swap := String(o.get("swap", "troca"))
+	var at_bank := _near(pp, bank, 12.0)
+	var still: bool = absf(run.player.speed) < 3.0
+	match p_stage:
+		"approach":
+			goal_point = zone.zdef.marker(bank)
+			run.objective = "Pare na porta do banco"
+			run.objective_sub = "%d m" % int(pp.distance_to(goal_point))
+			if at_bank and still:
+				p_stage = "wait"
+				run.radio("wait")
+				run.hud.toast("Motor ligado. Espera a turma.")
+		"wait":
+			goal_point = zone.zdef.marker(bank)
+			if _alarm:
+				_p_alarm(true)
+				return
+			if not _near(pp, bank, 40.0):
+				run._end(false, "Largou a turma na porta do banco.")
+				return
+			if at_bank:
+				p_wait -= delta
+			run.objective = "Espere com o motor ligado"
+			run.objective_sub = ("%d s  ·  não chame atenção" % ceili(p_wait)) if at_bank else "Volte pra porta do banco!"
+			if p_wait <= float(o.get("wait", 25.0)) * 0.5:
+				run.radio("wait_half")
+			if p_wait <= 0.0:
+				_p_alarm(false)
+		"board":
+			goal_point = zone.zdef.marker(bank)
+			run.objective = "Segura aí! A turma tá embarcando"
+			var close := _near(pp, bank, 25.0)
+			run.objective_sub = "%d s" % ceili(maxf(p_wait, 0.0)) if close else "Volte pra porta do banco!"
+			if close and absf(run.player.speed) < 6.0:
+				p_wait -= delta
+			if p_wait <= 0.0:
+				p_stage = "escape"
+				_unbeacon(bank)
+				_beacon(swap, Color(0.3, 0.95, 0.35))
+				run.radio("escape")
+				for i in run.heat:
+					_police()
+		"escape":
+			_tick_p_escape(pp, delta, swap)
+
+
+func _tick_p_escape(pp: Vector3, delta: float, swap: String) -> void:
+	if crew_alive <= 0:
+		run._end(false, "A turma não sobreviveu à fuga.")
+		return
+	var nearest := _tick_heat(pp, delta, 3)
+	goal_point = zone.zdef.marker(swap)
+	var n := int(_obj.get("piloto", {}).get("crew", 3))
+	run.objective = "Leve a turma até a troca de carro"
+	if run.heat > 0:
+		run.objective_sub = ("Despistando: %d s" % ceili(P_CLEAR_TIME - _p_clear)) if nearest > P_CLEAR_DIST else "Polícia a %d m  ·  turma %d/%d" % [int(nearest), crew_alive, n]
+	else:
+		run.objective_sub = "Limpo. Troca a %d m  ·  turma %d/%d" % [int(pp.distance_to(goal_point)), crew_alive, n]
+	if _near(pp, swap, 16.0):
+		if run.heat == 0:
+			_win("Trocou de carro, limpo. %d de %d da turma em casa." % [crew_alive, n])
+		else:
+			run.objective_sub = "Não leve a polícia pra troca! Despiste primeiro."
+	if def.time_limit > 0.0 and clock <= 0.0:
+		run._end(false, "Tempo! A cidade inteira tá atrás de vocês.")
+
+
+# ---------------------------------------------------------------- teste do piloto
+
+## Teste do piloto (Assalto): the crew times you on a set route. Gates in order: "pass" (drive
+## through), "stop" (stop on the mark), "turn" (come back the way you came: a handbrake turn).
+## Losing more than `damage` % of the car's health fails. Objective {kind: teste, gates: [{marker, do}], damage: 20}.
+var _gate := 0
+var _gate_dir := Vector3.ZERO
+var _gate_t := 0.0
+var test_damage := 0.0              ## health points lost since the start (%)
+var _test_hp0 := 1.0
+
+
+func _setup_teste() -> void:
+	_gate = 0
+	test_damage = 0.0
+	_test_hp0 = run.player.health_fraction()
+	_beacon_gate()
+
+
+func _gates() -> Array:
+	return _obj.get("teste", {}).get("gates", [])
+
+
+func _beacon_gate() -> void:
+	var g: Array = _gates()
+	if _gate < g.size():
+		var col := {"pass": Color(0.35, 0.7, 1.0), "stop": Color(0.95, 0.75, 0.15), "turn": Color(0.95, 0.35, 0.8)}
+		_beacon(String(g[_gate].marker), col.get(String(g[_gate].get("do", "pass")), Color.WHITE))
+
+
+func _tick_teste(pp: Vector3, delta: float) -> void:
+	var g: Array = _gates()
+	var lim := float(_obj.get("teste", {}).get("damage", 20.0))
+	test_damage = maxf(0.0, (_test_hp0 - run.player.health_fraction()) * 100.0)
+	if test_damage > lim:
+		run._end(false, "Amassou o carro no teste. A turma não confia.")
+		return
+	if _gate >= g.size():
+		_win("Passou no teste com %d s de folga." % int(maxf(clock, 0.0)))
+		return
+	var gd: Dictionary = g[_gate]
+	var m := String(gd.marker)
+	var what := String(gd.get("do", "pass"))
+	goal_point = zone.zdef.marker(m)
+	var p: BBVehicle = run.player
+	var done := false
+	match what:
+		"pass":
+			done = _near(pp, m, 9.0)
+			run.objective = "Passe pela marca"
+		"stop":
+			run.objective = "Pare em cima da marca"
+			done = _near(pp, m, 5.0) and absf(p.speed) < 1.0
+		"turn":
+			run.objective = "Cavalo de pau: volte por onde veio"
+			var fwd := -p.global_transform.basis.z
+			fwd.y = 0.0
+			if _gate_dir == Vector3.ZERO and _near(pp, m, 12.0):
+				_gate_dir = fwd.normalized()
+				_gate_t = 8.0
+			elif _gate_dir != Vector3.ZERO:
+				_gate_t -= delta
+				if fwd.normalized().dot(_gate_dir) < -0.6 and p.kmh() > 5.0:
+					done = true
+				elif _gate_t <= 0.0:
+					_gate_dir = Vector3.ZERO
+	run.objective_sub = "%d de %d  ·  dano %d%%  ·  %s" % [_gate + 1, g.size(), int(test_damage / lim * 100.0), _clock_text()]
+	if done:
+		Sfx.ui("beep", -6.0)
+		_unbeacon(m)
+		_gate += 1
+		_gate_dir = Vector3.ZERO
+		_beacon_gate()
+	if def.time_limit > 0.0 and clock <= 0.0:
+		run._end(false, "Lento demais. A turma achou outro piloto.")
+
+
+# ---------------------------------------------------------------- heat (piloto, isca)
+
+## Police chase in a zone: they spawn up to the heat, shoot from heat `shoot_at`, and the heat drops
+## one level each time you stay P_CLEAR_DIST away for P_CLEAR_TIME. Returns the nearest cop's distance.
+func _tick_heat(pp: Vector3, delta: float, shoot_at := 3, cap := 99) -> float:
+	var police: Array = run._alive("police")
+	var nearest := INF
+	for p in police:
+		nearest = minf(nearest, p.global_position.distance_to(pp))
+		run.ai[p].can_shoot = run.heat >= shoot_at
+	if run.heat > 0:
+		_spawn_t -= delta
+		if police.size() < mini(run.heat, cap) and _spawn_t <= 0.0:
+			_spawn_t = 14.0
+			_police()
+			run.radio("backup")
+		if nearest > P_CLEAR_DIST:
+			_p_clear += delta
+			if _p_clear > P_CLEAR_TIME:
+				_p_clear = 0.0
+				run.heat -= 1
+				run.radio("heat_down")
+				if run.heat == 0:
+					for p in police:
+						if p.global_position.distance_to(pp) > 120.0:
+							run._remove_enemy(p)
+		else:
+			_p_clear = 0.0
+	return nearest
+
+
+# ---------------------------------------------------------------- carro-forte
+
+## Carro-forte (Assalto): the armoured van drives its route; stop it without wrecking it (it's the
+## money), then hold near it while the crew opens the back. Objective {kind: carroforte, route:
+## [markers], laps, kmh, stop_at: 0.45, hold: 25, near: 30, heat: 2}. The van is the job's enemy
+## with role "target" (kind van/blindado at a marker); escorts are role "escort".
+var _cf: BBVehicle = null
+var cf_stage := ""
+var _cf_hold := 0.0
+
+
+func _setup_cf() -> void:
+	var o: Dictionary = _obj.get("carroforte", {})
+	cf_stage = "stop"
+	_cf_hold = float(o.get("hold", 25.0))
+	for e in run.enemies:
+		if run.roles.get(e, "") == "target":
+			_cf = e
+	var route: Array = o.get("route", [])
+	var n := int(round(float(o.get("laps", 2.0)) * route.size()))
+	_wps.clear()
+	for i in n:
+		_wps.append(zone.zdef.marker(String(route[i % route.size()])))
+	_wp = 0
+	if _cf:
+		_cf.set_meta("boss", "Carro-forte")     # a holed tank scorches it instead of blowing the money up
+		var a: AIDriver = run.ai[_cf]
+		a.mode = "cruise"
+		a.cruise_kmh = float(o.get("kmh", 50.0))
+		a.can_shoot = false
+		a.avoid_traffic = true
+		a.nav_dest = _wps[0] if not _wps.is_empty() else Vector3.INF
+
+
+func _tick_cf(pp: Vector3, delta: float) -> void:
+	var o: Dictionary = _obj.get("carroforte", {})
+	if _cf == null or not is_instance_valid(_cf) or _cf.is_wrecked:
+		run._end(false, "Explodiu o carro-forte. O dinheiro virou cinza.")
+		return
+	var cp := _cf.global_position
+	goal_point = cp
+	var a: AIDriver = run.ai[_cf]
+	match cf_stage:
+		"stop":
+			if not _wps.is_empty() and cp.distance_to(_wps[_wp]) < 18.0:
+				_wp += 1
+				if _wp >= _wps.size():
+					run._end(false, "O carro-forte chegou no quartel.")
+					return
+				a.nav_dest = _wps[_wp]
+			var hp := _cf.health_fraction()
+			run.objective = "Pare o carro-forte sem destruir"
+			run.objective_sub = "Blindagem %d%%  ·  pare abaixo de %d%%  ·  %d m" % [int(hp * 100.0), int(float(o.get("stop_at", 0.45)) * 100.0), int(pp.distance_to(cp))]
+			if hp <= float(o.get("stop_at", 0.45)):
+				# Disabled: it rolls to a stop and the crew goes to work on the doors.
+				cf_stage = "hold"
+				a.hold = true
+				_cf.chassis_hp = 1.0e6         # the crew is at the doors: it can't go up now
+				_cf.armour_hp = 1.0e6
+				_cf.set_lights(true)
+				run.heat = maxi(run.heat, int(o.get("heat", 2)))
+				for i in run.heat:
+					_police()
+				run.radio("cf_stopped")
+				run.hud.toast("Parou! Segura a área enquanto a turma abre.")
+		"hold":
+			_cf.condition["chassis"] = maxf(_cf.condition["chassis"], 20.0)
+			var near := float(o.get("near", 30.0))
+			var close := pp.distance_to(cp) < near
+			if close:
+				_cf_hold -= delta
+			elif pp.distance_to(cp) < near * 1.6:
+				_cf_hold -= delta * 0.5         # knocked a little wide: the crew still works, slower
+			_tick_heat(pp, delta, 3)            # the guns come out at heat 3, as on every Assalto job
+			run.objective = "Segure a área: a turma tá abrindo a porta"
+			run.objective_sub = ("%d s" % ceili(maxf(_cf_hold, 0.0))) if close else "Volte pra perto do carro-forte!"
+			if _cf_hold <= float(o.get("hold", 25.0)) * 0.5:
+				run.radio("cf_half")
+			if _cf_hold <= 0.0:
+				_win("Porta aberta. O dinheiro do Major tá no porta-malas.")
+	if def.time_limit > 0.0 and clock <= 0.0:
+		run._end(false, "Tempo! O exército chegou.")
+
+
+# ---------------------------------------------------------------- isca
+
+## Isca (Fuga family): be the bait. Keep the police on you (heat at least `min_heat`, a car within
+## `tail_m`) for `hold` seconds while the crew gets away, then lose them all.
+## Objective {kind: isca, heat: 3, min_heat: 2, hold: 60, tail_m: 150, hideout: marker}.
+var isca_t := 0.0
+var isca_stage := ""
+
+
+func _setup_isca() -> void:
+	var o: Dictionary = _obj.get("isca", {})
+	isca_stage = "bait"
+	isca_t = float(o.get("hold", 60.0))
+	run.heat = maxi(run.heat, int(o.get("heat", 3)))
+	# The bait is for the police: any gang cars left from the stage before break off and leave,
+	# so the bait run isn't a clinch with the last stage's escorts.
+	for e in run.enemies.duplicate():
+		if is_instance_valid(e) and not e.is_wrecked and e.team == 1 and e != run.ally and run.roles.get(e, "") != "target":
+			var a: AIDriver = run.ai[e]
+			a.mode = "cruise"
+			a.can_shoot = false
+			a.cruise_kmh = 70.0
+			var far := ""
+			var fd := -1.0
+			for m in zone.zdef.markers_with("x"):
+				var dd := zone.zdef.marker(m).distance_to(run.player.global_position)
+				if dd > fd:
+					fd = dd
+					far = m
+			a.nav_dest = zone.zdef.marker(far) if far != "" else Vector3.INF
+			e.set_meta("leaving", true)
+	for i in mini(run.heat, 3):
+		_police()
+
+
+func _tick_isca(pp: Vector3, delta: float) -> void:
+	var o: Dictionary = _obj.get("isca", {})
+	for e in run.enemies.duplicate():
+		if is_instance_valid(e) and e.has_meta("leaving") and (e.is_wrecked or e.global_position.distance_to(pp) > 110.0):
+			run._remove_enemy(e)
+	if isca_stage == "bait":
+		# The heat won't drop while you're the bait: they keep coming.
+		_p_clear = 0.0
+		var police: Array = run._alive("police")
+		var nearest := INF
+		for p in police:
+			nearest = minf(nearest, p.global_position.distance_to(pp))
+			run.ai[p].can_shoot = run.heat >= 3
+		_spawn_t -= delta
+		if police.size() < run.heat and _spawn_t <= 0.0:
+			_spawn_t = 8.0
+			_police()
+		var on_you := nearest < float(o.get("tail_m", 150.0))
+		if on_you:
+			isca_t -= delta
+		goal_point = Vector3.INF
+		run.objective = "Seja a isca: segure a polícia na sua cola"
+		run.objective_sub = ("%d s  ·  %d viatura%s atrás" % [ceili(maxf(isca_t, 0.0)), police.size(), "" if police.size() == 1 else "s"]) if on_you else "Eles te perderam! Volte pra perto, faça barulho"
+		if isca_t <= float(o.get("hold", 60.0)) * 0.5:
+			run.radio("isca_half")
+		if isca_t <= 0.0:
+			isca_stage = "lose"
+			run.heat = mini(run.heat, 2)
+			run.radio("isca_done")
+			run.hud.toast("A turma escapou. Agora some!")
+			if o.has("hideout"):
+				_beacon(String(o.hideout), Color(0.3, 0.95, 0.35))
+	else:
+		var nearest := _tick_heat(pp, delta, 3, 3)
+		var hide := String(o.get("hideout", ""))
+		goal_point = zone.zdef.marker(hide) if hide != "" else Vector3.INF
+		run.objective = "Despiste todo mundo" + (" e vá pro esconderijo" if hide != "" else "")
+		run.objective_sub = ("Polícia a %d m" % int(nearest)) if run.heat > 0 and nearest < INF else ("Limpo" if run.heat == 0 else "Despistando: %d s" % ceili(P_CLEAR_TIME - _p_clear))
+		if run.heat == 0 and (hide == "" or _near(pp, hide, 16.0)):
+			_win("A turma escapou e ninguém te seguiu.")
+	if def.time_limit > 0.0 and clock <= 0.0:
+		run._end(false, "Tempo! O cerco fechou.")
+
+
+# ---------------------------------------------------------------- subida
+
+## Subida (Combate): fight your way up the morro road, marks in order, gunmen firing from the slabs
+## (parked, armed cars on the corners: wreck them or drive through). Usually chained into a
+## Sobrevivência at the baile. Objective {kind: subida, route: [markers], shooters: [markers], kind: "pickup"}.
+func _setup_subida() -> void:
+	var o: Dictionary = _obj.get("subida", {})
+	_left.clear()
+	for m in o.get("route", []):
+		_left.append(String(m))
+	if not _left.is_empty():
+		_beacon(_left[0], Color(0.35, 0.7, 1.0))
+	for m in o.get("shooters", []):
+		var xf := zone.marker_frame(String(m))
+		var e: BBVehicle = run._spawn_enemy(String(o.get("shooter_kind", "pickup")), 0.0, 1.75, "escort", "", null, xf)
+		var a: AIDriver = run.ai[e]
+		a.hold = true                 # dug in on the corner: it turns its gun, it doesn't chase
+		a.can_shoot = true
+
+
+func _tick_subida(pp: Vector3) -> void:
+	var total: int = (_obj.get("subida", {}).get("route", []) as Array).size()
+	if _left.is_empty():
+		_win("Chegou no alto do morro.")
+		return
+	var m := _left[0]
+	goal_point = zone.zdef.marker(m)
+	if _near(pp, m, 12.0):
+		_unbeacon(m)
+		_left.remove_at(0)
+		Sfx.ui("beep", -6.0)
+		if not _left.is_empty():
+			_beacon(_left[0], Color(0.35, 0.7, 1.0))
+	var guns: int = run.enemies.filter(func(e): return is_instance_valid(e) and not e.is_wrecked and run.ai.has(e) and run.ai[e].hold).size()
+	run.objective = "Suba o morro"
+	run.objective_sub = "%d de %d  ·  %d atirador%s  ·  %s" % [total - _left.size(), total, guns, "" if guns == 1 else "es", _clock_text()]
+	if def.time_limit > 0.0 and clock <= 0.0:
+		run._end(false, "Tempo! O morro fechou.")
+
+
+# ---------------------------------------------------------------- engavetamento
+
+## Engavetamento (bico): pile cars up in the box at a junction before the convoy comes through.
+## Wrecked or stopped cars inside the box count; the rest of the street keeps driving through.
+## Objective {kind: engavetamento, box: marker, r: 20, goal: 5, feeders: [markers], every: 6}.
+var _feed_t := 0.0
+
+
+func _setup_pile() -> void:
+	var o: Dictionary = _obj.get("engavetamento", {})
+	_beacon(String(o.get("box", "box")), Color(0.95, 0.35, 0.15))
+	_feed_t = 1.0
+
+
+func _pile_count() -> int:
+	var o: Dictionary = _obj.get("engavetamento", {})
+	var c := zone.zdef.marker(String(o.get("box", "box")))
+	var r := float(o.get("r", 20.0))
+	var n := 0
+	var cars: Array = run.enemies.duplicate()
+	if run.traffic and "cars" in run.traffic:
+		cars.append_array(run.traffic.cars)
+	for e in cars:
+		if not is_instance_valid(e) or e == run.player:
+			continue
+		var p: Vector3 = e.global_position
+		if Vector2(p.x - c.x, p.z - c.z).length() < r and (e.is_wrecked or absf(e.speed) < 1.5):
+			n += 1
+	return n
+
+
+func _tick_pile(pp: Vector3, delta: float) -> void:
+	var o: Dictionary = _obj.get("engavetamento", {})
+	var box := String(o.get("box", "box"))
+	goal_point = zone.zdef.marker(box)
+	# Feeders: cars that come down the side streets and through the junction.
+	_feed_t -= delta
+	var feeders: Array = o.get("feeders", [])
+	if _feed_t <= 0.0 and not feeders.is_empty() and run._alive("escort").size() < 6:
+		_feed_t = float(o.get("every", 6.0))
+		var xf := zone.marker_frame(String(feeders[_rng.randi() % feeders.size()]))
+		var e: BBVehicle = run._spawn_enemy(["wagon", "sedan", "van"][_rng.randi() % 3], 0.0, 1.75, "escort", "", null, xf)
+		var a: AIDriver = run.ai[e]
+		a.mode = "cruise"
+		a.cruise_kmh = 45.0
+		a.can_shoot = false
+		a.nav_dest = goal_point
+	var n := _pile_count()
+	var want := int(o.get("goal", 5))
+	run.objective = "Faça um engavetamento no cruzamento"
+	run.objective_sub = "%d de %d carros no bolo  ·  comboio em %s" % [n, want, _clock_text()]
+	if n >= want:
+		_win("Cruzamento fechado: %d carros no bolo." % n)
+		return
+	if clock <= 0.0:
+		run._end(false, "O comboio passou. Só tinha %d no bolo." % n)
 
 
 # ---------------------------------------------------------------- beacons

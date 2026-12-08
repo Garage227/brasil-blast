@@ -37,3 +37,11 @@ radio = Array[Dictionary]([{
 }])
 time_limit = 120.0
 takedown_goal = 3
+dev_slot = "bico"
+dev_archetype = "Pancadaria"
+dev_map_type = "Corredor"
+dev_route_km = 4.5
+dev_minutes_min = 2.0
+dev_minutes_max = 2.0
+dev_difficulty = 6
+dev_story_weight = 1

@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mb"]
+
+[resource]
+script = ExtResource("1_mb")
+id = "madureira_engavetamento"
+title = "Engavetamento na Estrada do Portela"
+type = "engavetamento"
+tier = 3
+requires = PackedStringArray("porto_galpao_sete")
+district = "porto"
+time_of_day = "noon"
+pay = 2800
+reputation = 6
+phone_text = "Tião Cromado: \"Um comboio do Exército passa no cruzamento em um minuto e pouco. Fecha a rua pra mim.\""
+brief = "Feche o cruzamento antes do comboio. Carros parados ou destruídos dentro do círculo contam. Empurre, bata, atravesse: cinco carros no bolo e o comboio dá a volta."
+time_limit = 75.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Cinco carros no bolo. Relógio correndo.",
+"who": "Tião Cromado"
+}, {
+"event": "win",
+"text": "Cruzamento fechado! O comboio deu ré.",
+"who": "Tião Cromado"
+}, {
+"event": "lose",
+"text": "Passou. Fica pra próxima.",
+"who": "Tião Cromado"
+}])
+weather = "clear"
+layout = "madureira"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "s_pile"
+}, {
+"box": "box",
+"every": 5.0,
+"feeders": ["f1", "f2", "f3", "f4"],
+"goal": 5,
+"kind": "engavetamento",
+"r": 22.0
+}])
+dev_archetype = "Engavetamento"
+dev_area_km2 = 0.11
+dev_difficulty = 5
+dev_gap_m = 0.0
+dev_map_type = "Grade"
+dev_minutes_max = 1.5
+dev_minutes_min = 1.0
+dev_slot = "bico"
+dev_story_weight = 0

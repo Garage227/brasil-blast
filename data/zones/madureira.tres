@@ -1,0 +1,263 @@
+[gd_resource type="Resource" script_class="ZoneDef" format=3]
+
+[ext_resource type="Script" path="res://world/zone_def.gd" id="1_hljea"]
+
+[resource]
+script = ExtResource("1_hljea")
+id = "madureira"
+title = "Madureira"
+nodes = PackedVector3Array(0, 0, 0, 70, 0, 0, 140, 0, 0, 210, 0, 0, 280, 0, 0, 350, 0, 0, 0, 0, -70, 70, 0, -70, 140, 0, -70, 210, 0, -70, 280, 0, -70, 350, 0, -70, 0, 0, -140, 70, 0, -140, 140, 0, -140, 210, 0, -140, 280, 0, -140, 350, 0, -140, 0, 0, -210, 70, 0, -210, 140, 0, -210, 210, 0, -210, 280, 0, -210, 350, 0, -210, -60, 0, -70, 410, 0, -140, 210, 0, -270)
+edges = Array[Dictionary]([{
+"a": 0,
+"b": 1,
+"dress": "colonial",
+"profile": "avenue"
+}, {
+"a": 1,
+"b": 2,
+"dress": "colonial",
+"profile": "avenue"
+}, {
+"a": 2,
+"b": 3,
+"dress": "colonial",
+"profile": "avenue"
+}, {
+"a": 3,
+"b": 4,
+"dress": "colonial",
+"profile": "avenue"
+}, {
+"a": 4,
+"b": 5,
+"dress": "colonial",
+"profile": "avenue"
+}, {
+"a": 6,
+"b": 7,
+"dress": "colonial",
+"profile": "street"
+}, {
+"a": 7,
+"b": 8,
+"dress": "colonial",
+"profile": "street"
+}, {
+"a": 8,
+"b": 9,
+"dress": "colonial",
+"profile": "street"
+}, {
+"a": 9,
+"b": 10,
+"dress": "colonial",
+"profile": "street"
+}, {
+"a": 10,
+"b": 11,
+"dress": "colonial",
+"profile": "street"
+}, {
+"a": 12,
+"b": 13,
+"dress": "colonial",
+"profile": "street"
+}, {
+"a": 13,
+"b": 14,
+"dress": "colonial",
+"profile": "street"
+}, {
+"a": 14,
+"b": 15,
+"dress": "colonial",
+"profile": "street"
+}, {
+"a": 15,
+"b": 16,
+"dress": "colonial",
+"profile": "street"
+}, {
+"a": 16,
+"b": 17,
+"dress": "colonial",
+"profile": "street"
+}, {
+"a": 18,
+"b": 19,
+"dress": "colonial",
+"profile": "street"
+}, {
+"a": 19,
+"b": 20,
+"dress": "colonial",
+"profile": "street"
+}, {
+"a": 20,
+"b": 21,
+"dress": "colonial",
+"profile": "alley"
+}, {
+"a": 21,
+"b": 22,
+"dress": "colonial",
+"profile": "street"
+}, {
+"a": 22,
+"b": 23,
+"dress": "colonial",
+"profile": "street"
+}, {
+"a": 0,
+"b": 6,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 6,
+"b": 12,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 12,
+"b": 18,
+"dress": "mixed",
+"profile": "alley"
+}, {
+"a": 1,
+"b": 7,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 7,
+"b": 13,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 13,
+"b": 19,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 2,
+"b": 8,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 8,
+"b": 14,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 14,
+"b": 20,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 3,
+"b": 9,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 9,
+"b": 15,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 15,
+"b": 21,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 4,
+"b": 10,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 10,
+"b": 16,
+"dress": "mixed",
+"profile": "alley"
+}, {
+"a": 16,
+"b": 22,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 5,
+"b": 11,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 11,
+"b": 17,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 17,
+"b": 23,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 6,
+"b": 24,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 17,
+"b": 25,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 21,
+"b": 26,
+"dress": "mixed",
+"profile": "street"
+}])
+markers = {
+"baile": Vector3(175, 0, -210),
+"bb1": Vector3(70, 0, -210),
+"bb2": Vector3(280, 0, -210),
+"bb3": Vector3(350, 0, -140),
+"bb4": Vector3(0, 0, -140),
+"box": Vector3(210, 0, -140),
+"desmanche": Vector3(350, 0, -35),
+"f1": Vector3(210, 0, -20),
+"f2": Vector3(350, 0, -140),
+"f3": Vector3(70, 0, -140),
+"f4": Vector3(210, 0, -210),
+"g1": Vector3(250, 0, -70),
+"g2": Vector3(140, 0, -80),
+"g3": Vector3(100, 0, -140),
+"g4": Vector3(70, 0, -180),
+"g5": Vector3(240, 0, -210),
+"l1": Vector3(105, 0, -70),
+"l2": Vector3(315, 0, -140),
+"l3": Vector3(245, 0, -210),
+"l4": Vector3(35, 0, -140),
+"s_lista": Vector3(0, 0, -30),
+"s_pile": Vector3(140, 0, -30),
+"s_subida": Vector3(320, 0, 0),
+"start": Vector3(30, 0, 0),
+"u1": Vector3(280, 0, -40),
+"u2": Vector3(210, 0, -70),
+"u3": Vector3(140, 0, -110),
+"u4": Vector3(70, 0, -140),
+"u5": Vector3(140, 0, -180),
+"x1": Vector3(-50, 0, -70),
+"x2": Vector3(400, 0, -140),
+"x3": Vector3(210, 0, -260)
+}
+marker_dir = {
+"f1": Vector3(0, 0, -1),
+"f2": Vector3(-1, 0, 0),
+"f3": Vector3(1, 0, 0),
+"f4": Vector3(0, 0, 1),
+"s_lista": Vector3(0, 0, -1),
+"s_pile": Vector3(1, 0, 0),
+"s_subida": Vector3(-1, 0, 0),
+"start": Vector3(1, 0, 0)
+}
+ring = Array[Rect2]([Rect2(-60, -270, 38, 270), Rect2(372, -270, 38, 270), Rect2(-60, -270, 470, 38), Rect2(-60, 26, 470, 36)])
+fillers = Array[Rect2]([Rect2(22, -48, 26, 26), Rect2(92, -48, 26, 26), Rect2(162, -48, 26, 26), Rect2(232, -48, 26, 26), Rect2(302, -48, 26, 26), Rect2(22, -118, 26, 26), Rect2(92, -118, 26, 26), Rect2(162, -118, 26, 26), Rect2(232, -118, 26, 26), Rect2(302, -118, 26, 26), Rect2(22, -188, 26, 26), Rect2(92, -188, 26, 26), Rect2(162, -188, 26, 26), Rect2(232, -188, 26, 26), Rect2(302, -188, 26, 26)])
+spine = PackedInt32Array(0, 5, 23, 18, 0)
+exits = PackedInt32Array(24, 25, 26)

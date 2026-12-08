@@ -1,23 +1,178 @@
 {
-  "_doc": "Cast for the roteiro (core/story.gd). Speakers in .story files use the name or any aka. colour tints subtitles and placeholder portraits. portrait: art/portraits/<id>[_<mood>].png when it exists. model: art/characters/<id>.tscn when it exists (placeholders until then). style radio = lines shown as a radio voice. side left = Juca's side in talking heads. build = placeholder body width.",
-  "cast": {
-    "narrador": {"name": "Narrador", "colour": "#bfb8a8", "style": "narration"},
-    "juca": {"name": "Juca", "aka": ["Juca Ventania", "laranjinha"], "colour": "#e07a2a", "side": "left", "build": 1.2, "role": "Chico's twin, not identical: heavier, different hair. The quiet one who never raced."},
-    "chico": {"name": "Chico Ventania", "aka": ["Chico"], "colour": "#f0a040", "side": "left", "build": 1.0, "role": "The legend. Hid the notebook. Dies at sunrise on the bridge."},
-    "seu_dito": {"name": "Seu Dito", "aka": ["Dito"], "colour": "#c9a46a", "side": "left", "build": 1.3, "role": "Oficina and ferro-velho in Madureira. Grumbling mentor."},
-    "lia": {"name": "Lia Chave-de-Boca", "aka": ["Lia"], "colour": "#6ab0c8", "side": "left", "build": 0.9, "role": "Young welder at the ferro-velho, fits the guns."},
-    "ademar": {"name": "Ademar do Caju", "aka": ["Ademar"], "colour": "#9fc06a", "build": 1.2, "role": "Bar owner at the Caju, smuggler, fences the salvage."},
-    "zeze": {"name": "Dona Zezé", "aka": ["Zezé"], "colour": "#e8c8e0", "build": 1.0, "role": "Ex-cabaret star of Lapa, fixer, line to the press. White Galaxie."},
-    "sonia": {"name": "Sônia Faísca", "aka": ["Sônia"], "colour": "#7ad070", "build": 0.9, "role": "Chapter 2 rival, Besouro Envenenado. Chico's old flame, then the crew's planner."},
-    "tiao": {"name": "Tião Cromado", "aka": ["Tião"], "colour": "#f0e060", "build": 1.3, "role": "Chapter 1 rival, Cometa GT. Chrome and a loud mouth."},
-    "marcao": {"name": "Marcão Turbo", "aka": ["Marcão"], "colour": "#a070c8", "build": 1.5, "role": "Chapter 3 rival, Furacão V8. Muscle and ego."},
-    "coronel": {"name": "Major Sousa", "aka": ["Coronel", "O Coronel"], "colour": "#9098a0", "build": 1.1, "role": "LEGACY id for old beats (same person as major_sousa). Use major_sousa in new beats."},
-    "major_sousa": {"name": "Major Sousa", "aka": ["Major", "O Major", "Sousa"], "colour": "#9098a0", "build": 1.1, "role": "Antagonist. Major, E2 (2a Seção, inteligência) do Comando Militar do Leste. Resells Delegacia do Porto seizures. Never raises his voice. Viúva Negra; the helicopter is O Gavião do Major; faction Os Homens do Major. Army passeio uniform."},
-    "bigode": {"name": "Bigode", "colour": "#d0a030", "build": 1.2, "role": "The bicho banker's man. Pays by the head."},
-    "ze_agulha": {"name": "Zé Agulha", "aka": ["DJ Zé Agulha"], "colour": "#ff9a50", "style": "radio", "role": "Suingue 94,1 DJ who follows Juca on the scanner. The chorus."},
-    "mestre_surdo": {"name": "Mestre Surdo", "colour": "#c05050", "build": 1.4, "role": "Leader of the Trovão Black sound crew."},
-    "radio_px": {"name": "Rádio PX", "aka": ["Rádio da polícia"], "colour": "#80a0c0", "style": "radio", "role": "The police band."},
-    "jornaleiro": {"name": "Jornaleiro", "colour": "#d8d0b0", "build": 0.8, "role": "Newspaper boy."},
-    "tonhao": {"name": "Tonhão", "colour": "#806050", "build": 1.6, "role": "Seu Dito's collector."}
+ "_doc": "Cast for the roteiro (core/story.gd). Speakers in .story files use the name or any aka. colour tints subtitles and placeholder portraits. portrait: art/portraits/<id>[_<mood>].png when it exists. model: art/characters/<id>.tscn when it exists (placeholders until then). style radio = lines shown as a radio voice. side left = Juca's side in talking heads. build = placeholder body width.",
+ "cast": {
+  "narrador": {
+   "name": "Narrador",
+   "colour": "#bfb8a8",
+   "style": "narration"
+  },
+  "juca": {
+   "name": "Juca",
+   "aka": [
+    "Juca Ventania",
+    "laranjinha"
+   ],
+   "colour": "#e07a2a",
+   "side": "left",
+   "build": 1.2,
+   "role": "Chico's twin, not identical: heavier, different hair. The quiet one who never raced."
+  },
+  "chico": {
+   "name": "Chico Ventania",
+   "aka": [
+    "Chico"
+   ],
+   "colour": "#f0a040",
+   "side": "left",
+   "build": 1.0,
+   "role": "The legend. Hid the notebook. Dies at sunrise on the bridge."
+  },
+  "seu_dito": {
+   "name": "Seu Dito",
+   "aka": [
+    "Dito"
+   ],
+   "colour": "#c9a46a",
+   "side": "left",
+   "build": 1.3,
+   "role": "Oficina and ferro-velho in Madureira. Grumbling mentor."
+  },
+  "lia": {
+   "name": "Lia Chave-de-Boca",
+   "aka": [
+    "Lia"
+   ],
+   "colour": "#6ab0c8",
+   "side": "left",
+   "build": 0.9,
+   "role": "Young welder at the ferro-velho, fits the guns."
+  },
+  "ademar": {
+   "name": "Ademar do Caju",
+   "aka": [
+    "Ademar"
+   ],
+   "colour": "#9fc06a",
+   "build": 1.2,
+   "role": "Bar owner at the Caju, smuggler, fences the salvage."
+  },
+  "zeze": {
+   "name": "Dona Zezé",
+   "aka": [
+    "Zezé"
+   ],
+   "colour": "#e8c8e0",
+   "build": 1.0,
+   "role": "Ex-cabaret star of Lapa, fixer, line to the press. White Galaxie."
+  },
+  "sonia": {
+   "name": "Sônia Faísca",
+   "aka": [
+    "Sônia"
+   ],
+   "colour": "#7ad070",
+   "build": 0.9,
+   "role": "Chapter 2 rival, Besouro Envenenado. Chico's old flame, then the crew's planner."
+  },
+  "tiao": {
+   "name": "Tião Cromado",
+   "aka": [
+    "Tião"
+   ],
+   "colour": "#f0e060",
+   "build": 1.3,
+   "role": "Chapter 1 rival, Cometa GT. Chrome and a loud mouth."
+  },
+  "marcao": {
+   "name": "Marcão Turbo",
+   "aka": [
+    "Marcão"
+   ],
+   "colour": "#a070c8",
+   "build": 1.5,
+   "role": "Chapter 3 rival, Furacão V8. Muscle and ego."
+  },
+  "coronel": {
+   "name": "Major Sousa",
+   "aka": [
+    "Coronel",
+    "O Coronel"
+   ],
+   "colour": "#9098a0",
+   "build": 1.1,
+   "role": "LEGACY id for old beats (same person as major_sousa). Use major_sousa in new beats."
+  },
+  "major_sousa": {
+   "name": "Major Sousa",
+   "aka": [
+    "Major",
+    "O Major",
+    "Sousa"
+   ],
+   "colour": "#9098a0",
+   "build": 1.1,
+   "role": "Antagonist. Major, E2 (2a Seção, inteligência) do Comando Militar do Leste. Resells Delegacia do Porto seizures. Never raises his voice. Viúva Negra; the helicopter is O Gavião do Major; faction Os Homens do Major. Army passeio uniform."
+  },
+  "bigode": {
+   "name": "Bigode",
+   "colour": "#d0a030",
+   "build": 1.2,
+   "role": "The bicho banker's man. Pays by the head."
+  },
+  "ze_agulha": {
+   "name": "Zé Agulha",
+   "aka": [
+    "DJ Zé Agulha"
+   ],
+   "colour": "#ff9a50",
+   "style": "radio",
+   "role": "Suingue 94,1 DJ who follows Juca on the scanner. The chorus."
+  },
+  "mestre_surdo": {
+   "name": "Mestre Surdo",
+   "colour": "#c05050",
+   "build": 1.4,
+   "role": "Leader of the Trovão Black sound crew."
+  },
+  "radio_px": {
+   "name": "Rádio PX",
+   "aka": [
+    "Rádio da polícia"
+   ],
+   "colour": "#80a0c0",
+   "style": "radio",
+   "role": "The police band."
+  },
+  "jornaleiro": {
+   "name": "Jornaleiro",
+   "colour": "#d8d0b0",
+   "build": 0.8,
+   "role": "Newspaper boy."
+  },
+  "tonhao": {
+   "name": "Tonhão",
+   "colour": "#806050",
+   "build": 1.6,
+   "role": "Seu Dito's collector."
+  },
+  "estela": {
+   "name": "Estela",
+   "aka": [
+    "A companheira"
+   ],
+   "colour": "#c0a060",
+   "build": 0.9,
+   "role": "PLACEHOLDER (2026-12-08): leader of the crew Juca drives for in the Assalto jobs. Name and story wait for Daniel's script."
+  },
+  "sargento_brasa": {
+   "name": "Sargento Brasa",
+   "aka": [
+    "Brasa",
+    "o Rabecão"
+   ],
+   "colour": "#a04030",
+   "build": 1.4,
+   "role": "Leads the Major's unmarked squad (Rabecão Preto). Leads the raid that ends chapter 2; recurring boss."
   }
+ }
 }

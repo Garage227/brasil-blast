@@ -444,3 +444,246 @@ on: job_event porto_pancadaria lose
 kind: radio
 note: perdeu
 Bigode: Os contêineres ganharam de ti, hein.
+
+# ---------------------------------------------------------------- O furgão do Ademar (porto_furgao)
+# PLACEHOLDER radio (Mission Builder Manual 2026-12-08). Daniel writes the script.
+
+=== porto_furgao_r_start
+on: job_start porto_furgao
+kind: radio
+note: start
+Ademar: Sobe devagar comigo. Qualquer carro preto saindo de travessa, tu chega nele antes.
+
+=== porto_furgao_r_half
+on: job_event porto_furgao half
+kind: radio
+note: half
+Ademar: Metade do caminho. Ninguém vira a esquina sem tu ver.
+
+=== porto_furgao_r_ally_hurt
+on: job_event porto_furgao ally_hurt
+kind: radio
+note: ally_hurt
+Ademar: Tão furando a lataria! Tira eles de cima de mim!
+
+=== porto_furgao_r_win
+on: job_event porto_furgao win
+kind: radio
+note: win
+Ademar: Chegou. Os caixotes tão no morro, e o Major não sabe onde.
+
+=== porto_furgao_r_lose
+on: job_event porto_furgao lose
+kind: radio
+note: lose
+Ademar: Pegaram o furgão. Lá se foi a prova.
+
+
+# ---------------------------------------------------------------- Cerco no Cais (porto_cais)
+# PLACEHOLDER radio (Mission Builder Manual 2026-12-08). Daniel writes the script.
+
+=== porto_cais_r_start
+on: job_start porto_cais
+kind: radio
+note: start
+Ademar: Tão entrando pelos dois portões. Aguenta!
+
+=== porto_cais_r_crane
+on: job_event porto_cais crane
+kind: radio
+note: crane
+Ademar: Cuidado com o guindaste! O pátio fechou no meio!
+
+=== porto_cais_r_hurry
+on: job_event porto_cais hurry
+kind: radio
+note: hurry
+Ademar: Tô vendo o portão. Mais um pouco!
+
+=== porto_cais_r_win
+on: job_event porto_cais win
+kind: radio
+note: win
+Ademar: Chegamos. Eles fugiram. E garoto... eles perguntaram pelo fastback laranja. Pelo nome.
+
+=== porto_cais_r_lose
+on: job_event porto_cais lose
+kind: radio
+note: lose
+Ademar: Levaram os caixotes. E o carro do teu irmão quase foi junto.
+
+
+# ---------------------------------------------------------------- Roda na Pedra do Sal (porto_pedra_sal)
+# PLACEHOLDER radio (Mission Builder Manual 2026-12-08). Daniel writes the script.
+
+=== porto_pedra_sal_r_start
+on: job_start porto_pedra_sal
+kind: radio
+note: start
+Zé Agulha: O disco tá rodando! Quatro esquinas, ordem tua.
+
+=== porto_pedra_sal_r_hurry
+on: job_event porto_pedra_sal hurry
+kind: radio
+note: hurry
+Zé Agulha: Último refrão, ouvinte! Corre!
+
+=== porto_pedra_sal_r_win
+on: job_event porto_pedra_sal win
+kind: radio
+note: win
+Zé Agulha: Fechou antes do disco! A Pedra do Sal te saúda!
+
+=== porto_pedra_sal_r_lose
+on: job_event porto_pedra_sal lose
+kind: radio
+note: lose
+Zé Agulha: O disco acabou primeiro. Fica pra próxima, ouvinte.
+
+# ---------------------------------------------------------------- Caça ao Rabecão (lapa_brasa)
+# Boss: Sargento Brasa, o Rabecão (sub-chefe, Mission Builder Manual 2026-12-08). PLACEHOLDER lines.
+
+=== lapa_brasa_intro
+on: job_accept lapa_brasa
+kind: scene
+title: Sargento Brasa, o Rabecão
+note: Cartão do chefe (padrão freeze-frame dos rivais). O braço armado do Major: não tem sirene, não tem placa, não tem pressa.
+Narrador: Sargento Brasa. Vinte anos de polícia, nenhuma foto. Dirige o Rabecão Preto, um camburão sem placa que anda de farol apagado.
+Narrador: Na Lapa dizem que, quando o Rabecão para na tua porta, ninguém te vê sair.
+Ademar: Ele tá rodando a Lapa atrás do teu carro. Hoje tu escolhe: ou caça, ou é caçado.
+
+=== lapa_brasa_r_start
+on: job_start lapa_brasa
+kind: radio
+note: start
+Ademar: Ele tá nessas ruas, de farol apagado. Escuta o motor, olha as travessas.
+
+=== lapa_brasa_r_boss_strike
+on: job_event lapa_brasa boss_strike
+kind: radio
+note: boss_strike
+Ademar: Rabecão na tua cola! Ele saiu da travessa!
+
+=== lapa_brasa_r_boss_hidden
+on: job_event lapa_brasa boss_hidden
+kind: radio
+note: boss_hidden
+Ademar: Sumiu de novo. Ele conhece essas ruas melhor que tu.
+
+=== lapa_brasa_r_boss_weak
+on: job_event lapa_brasa boss_weak
+kind: radio
+note: boss_weak
+Seu Dito: Na traseira! O estepe e o tanque ficam ali atrás. Bate ali!
+
+=== lapa_brasa_r_boss_phase2
+on: job_event lapa_brasa boss_phase2
+kind: radio
+note: boss_phase2
+Ademar: Brasa chamou os amigos. Carro preto chegando!
+
+=== lapa_brasa_r_boss_phase3
+on: job_event lapa_brasa boss_phase3
+kind: radio
+note: boss_phase3
+Ademar: Ele tá fugindo pra barreira! Não deixa sair!
+
+=== lapa_brasa_r_boss_escape
+on: job_event lapa_brasa boss_escape
+kind: radio
+note: boss_escape
+Ademar: Passou a barreira. Amanhã ele volta, e mais bravo.
+
+=== lapa_brasa_r_hurry
+on: job_event lapa_brasa hurry
+kind: radio
+note: hurry
+Ademar: O dia tá clareando. Acaba logo com isso.
+
+=== lapa_brasa_r_win
+on: job_event lapa_brasa win
+kind: radio
+note: win
+Ademar: O Rabecão virou sucata. O Brasa vai ter que explicar isso pro Major.
+
+=== lapa_brasa_r_lose
+on: job_event lapa_brasa lose
+kind: radio
+note: lose
+Ademar: O Brasa ganhou essa. Vai pra casa e conserta esse carro.
+
+
+# ---------------------------------------------------------------- Motor Ligado (lapa_piloto)
+# Assalto family: Piloto de fuga (Mission Builder Manual 2026-12-08). Feel refs Bullitt, Vanishing
+# Point, Drive, Baby Driver (mechanics and mood only). The crew (Estela) is a PLACEHOLDER: who they
+# are and why Juca drives for them waits for Daniel's script.
+
+=== lapa_piloto_intro
+on: job_accept lapa_piloto
+kind: scene
+title: Motor Ligado
+note: PLACEHOLDER. Primeiro serviço de piloto de fuga. Juca não sabe pra quem está dirigindo; o jogador também não.
+Ademar: Uma turma da pesada precisa de piloto. Não é contrabando, Juca. É banco.
+Ademar: Tu para, espera, eles entram, eles saem. Tu não pergunta nada e não olha pra cara de ninguém.
+Juca: E se a polícia aparecer?
+Ademar: Aí tu faz o que tu sabe fazer.
+
+=== lapa_piloto_r_start
+on: job_start lapa_piloto
+kind: radio
+note: start
+Ademar: Para na porta do banco e espera. Não buzina, não desliga, não olha pra dentro.
+
+=== lapa_piloto_r_wait
+on: job_event lapa_piloto wait
+kind: radio
+note: wait
+Estela: Fica frio, motorista. Três minutos.
+
+=== lapa_piloto_r_wait_half
+on: job_event lapa_piloto wait_half
+kind: radio
+note: wait_half
+Estela: Metade. Se a patrulha passar, tu tá esperando a namorada.
+
+=== lapa_piloto_r_alarm
+on: job_event lapa_piloto alarm
+kind: radio
+note: alarm
+Estela: Abre a porta! Abre a porta! Vai, vai!
+
+=== lapa_piloto_r_alarm_early
+on: job_event lapa_piloto alarm_early
+kind: radio
+note: alarm_early
+Estela: A patrulha! Tu chamou a patrulha! Sai daqui, a gente pula no movimento!
+
+=== lapa_piloto_r_escape
+on: job_event lapa_piloto escape
+kind: radio
+note: escape
+Estela: Todo mundo dentro. Pisa!
+
+=== lapa_piloto_r_crew_hit
+on: job_event lapa_piloto crew_hit
+kind: radio
+note: crew_hit
+Estela: Pegaram um! Dirige direito, porra!
+
+=== lapa_piloto_r_backup
+on: job_event lapa_piloto backup
+kind: radio
+note: backup
+Rádio PX: Atenção todas as viaturas: assalto a banco na Mem de Sá, fastback laranja em fuga.
+
+=== lapa_piloto_r_heat_down
+on: job_event lapa_piloto heat_down
+kind: radio
+note: heat_down
+Estela: Perderam a gente. Calma agora, devagar até a troca.
+
+=== lapa_piloto_r_hurry
+on: job_event lapa_piloto hurry
+kind: radio
+note: hurry
+Ademar: A cidade inteira tá na rua atrás de vocês. Acaba logo.
