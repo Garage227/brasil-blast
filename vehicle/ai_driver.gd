@@ -156,6 +156,10 @@ func _physics_process(delta: float) -> void:
 				# the player threads cars: past ~150 m it eases harder (0.75 at 250 m), or one crash
 				# decides the pega (loop_test final_coronel 2026-12-08: lost by 600-850 m).
 				_band = clampf(1.0 - lead * 0.002, 0.85, 1.06) if lead < 150.0 else clampf(0.85 - (lead - 150.0) * 0.001, 0.75, 0.85)
+				if lead < -80.0:
+					# Far behind: push to 1.12 so a pega isn't decided by one early mistake
+					# (ch1 review 2026-12-08: aterro_pega margins were either 0-5 m or 200-340 m).
+					_band = 1.06 + minf((-lead - 80.0) * 0.0012, 0.06)
 				want_v *= _band
 			want_lat = lerpf(lane, 0.0, 0.5)
 

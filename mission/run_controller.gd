@@ -454,6 +454,10 @@ func _spawn_enemy(kind: String, offset: float, lane: float, role: String, model 
 	var hp_k := (1.0 + 0.10 * (def.tier - 1)) * (0.85 if def.tier <= 1 else 1.0)
 	v.armour_hp = spec.armour * hp_k
 	v.chassis_hp = spec.chassis * hp_k
+	if kind == "van" and def.tier <= 1:
+		# The stock MG against the cargo van ran 12-13 s of trigger (bot and Daniel alike).
+		v.armour_hp = 100.0
+		v.chassis_hp = 180.0
 	v.name = "%s_%d" % [kind, enemies.size()]
 	add_child(v)
 	if xf is Transform3D:
@@ -646,6 +650,9 @@ var _ambush_sprung := false
 
 func _tick_ambush(delta: float) -> void:
 	var ps := district.offset_of(player.global_position)
+	# The cold open is a story beat: Chico's car is lost at the tunnel block, never on the way
+	# (ch1 review 2026-12-08: Daniel died at 35 s once and the prologue fell apart).
+	player.chassis_floor = 8.0 if not _ambush_sprung else 0.0
 	for e in _alive("chaser"):
 		if ai[e].hold and absf(district.offset_of(e.global_position) - ps) < 150.0:
 			ai[e].hold = false

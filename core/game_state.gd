@@ -1163,6 +1163,17 @@ func settle_run(result: Dictionary) -> void:
 		for k in condition:
 			condition[k] = 0.0
 	gambiarra()
+	if result.get("totalled", false) and def and not def.final:
+		# A wreck never costs more to put right than the job would have paid (ch1 review
+		# 2026-12-08: losing lapa_comprador put Cr$4,950 on Seu Dito's tab and ended a career).
+		var full := 0
+		for k in condition:
+			full += repair_cost(k)
+		var cap := maxi(job_pay(def), 800)
+		if full > cap:
+			var keep := 1.0 - float(cap) / float(full)      # repair cost is linear in missing points
+			for k in condition:
+				condition[k] = 100.0 - (100.0 - condition[k]) * (1.0 - keep)
 	day += 1
 	_debt_day()
 	current_job = ""

@@ -32,6 +32,7 @@ const WHEEL_IDS := ["fl", "fr", "rl", "rr"]
 ## Tyre set on all four wheels: "radial", "runflat" or "blindado" (see Tyres).
 ## No damage at all while set (the player during a full crash cam, RunController._crash_hold).
 var shielded := false
+var chassis_floor := 0.0      ## % the chassis can't be shot below (the cold open's Chico lives to the tunnel)
 var tyre_kind := "radial"
 
 var is_wrecked := false
@@ -1001,6 +1002,8 @@ func apply_hit(amount: float, world_point: Vector3, attacker: Node = null, impac
 			Feel.knock(_away_from(global_transform, world_point), amount / (35.0 if blast else 60.0))
 			if attacker is BBVehicle and attacker != self:
 				Feel.look_at_node(attacker, 0.7)
+	if chassis_floor > 0.0 and condition["chassis"] < chassis_floor:
+		condition["chassis"] = chassis_floor
 	if condition["chassis"] <= 0.0:
 		wreck()
 
