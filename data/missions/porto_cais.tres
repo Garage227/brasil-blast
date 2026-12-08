@@ -11,10 +11,10 @@ requires = PackedStringArray("porto_furgao")
 district = "porto"
 time_of_day = "night"
 phone_text = "Ademar: \"Eles vieram buscar os caixotes no cais, garoto. Meus homens tão a caminho. Segura o pátio até a gente chegar.\""
-brief = "Segure o pátio do cais até a turma do Ademar chegar. A Lia veio junto na caçamba da oficina: se ela cair, não deixa os homens do Major chegarem no carro. Os homens do Major entram pelos dois portões e rodam os contêineres; cada carro destruído dá mais 8 s. No meio da briga, o guindaste derruba uma pilha e corta o pátio."
+brief = "Segure o pátio do cais até a turma do Ademar chegar. A Lia veio junto na caçamba da oficina: se ela cair, não deixa os homens do Major chegarem no carro. Os homens do Major entram pelos dois portões e rodam os contêineres; eles vêm em três ondas, e cada carro destruído tira 10 s do relógio. No meio da briga, o guindaste derruba uma pilha e corta o pátio."
 pay = 4000
 reputation = 9
-time_limit = 75.0
+time_limit = 150.0
 radio = Array[Dictionary]([{
 "event": "start",
 "text": "Tão entrando pelos dois portões. Aguenta!",
@@ -45,9 +45,11 @@ objectives = Array[Dictionary]([{
 "kind": "area",
 "rect": Rect2(-6, 13, 372, 213)
 }, {
-"bonus": 8.0,
+"bonus": 0.0,
+"cut": 10.0,
 "kind": "survive",
-"max_alive": 4,
+"max_alive": 3,
+"waves": [2, 3, 4],
 "spawn_markers": ["y_b1", "y_b2", "y_b3", "y_b4"]
 }, {
 "a": "y_drop_a",

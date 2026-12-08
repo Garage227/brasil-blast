@@ -6,6 +6,7 @@
 script = ExtResource("1_lny0u")
 id = "porto_pancadaria"
 title = "Pancadaria no Pátio"
+tier = 3
 type = "pancadaria"
 requires = PackedStringArray()
 time_of_day = "dusk"
