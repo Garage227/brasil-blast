@@ -146,6 +146,9 @@ func ambience(names: Array, volumes_db: Array = []) -> void:
 		var a := AudioStreamPlayer.new()
 		a.bus = "SFX"
 		a.stream = stream(names[i])
+		if a.stream == null:
+			a.free()                 # a bed with no file yet: skip it instead of erroring
+			continue
 		a.volume_db = -50.0
 		add_child(a)
 		a.play(randf() * maxf(a.stream.get_length() - 1.0, 0.0))

@@ -1726,11 +1726,17 @@ func _autoplay_gunner() -> void:
 		if autoplay_ram:
 			# A player hunting takedowns: shove the nearest attacker that is close and roughly alongside.
 			var rb: BBVehicle = null
-			var rd := 45.0 if zone == null else 160.0      # a yard brawl: go and find one
+			var rd := 120.0 if zone == null else 160.0     # go and find one (racers run ahead)
 			for e in enemies:
 				if e.is_wrecked or e.team == 3 or roles.get(e, "") == "target":
 					continue
 				var d := e.global_position.distance_to(player.global_position)
+				if zone == null and d > 15.0:
+					# On a corridor a player goes after what's ahead; pacing a straggler behind
+					# held the test driver at 70 km/h for 10 s at a time (aterro_pancadaria).
+					var de := district.offset_of(e.global_position) - district.offset_of(player.global_position)
+					if de < 0.0:
+						continue
 				if d < rd:
 					rd = d
 					rb = e

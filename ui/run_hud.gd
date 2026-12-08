@@ -268,6 +268,12 @@ func _callout_y(vs: Vector2, k: float, size: int) -> float:
 	for f in slots:
 		if _slot_free(_band(vs.y * f, size * 0.85, 34 * k, vs)):
 			return vs.y * f
+	# All three preferred rows taken (aim point + lane + a radio line at once): walk the screen
+	# for any clear row before giving up and covering something (target_test cover 2026-12-08).
+	for i in range(2, 18):
+		var f := 0.06 + i * 0.05
+		if _slot_free(_band(vs.y * f, size * 0.85, 34 * k, vs)):
+			return vs.y * f
 	return vs.y * slots[0]
 
 
@@ -300,6 +306,10 @@ func _flair_y(vs: Vector2, k: float) -> float:
 	var slots: Array = [0.78, 0.86, 0.24] if cockpit else [0.33, 0.20, 0.80]
 	var h := 26 * k * maxf(1, _flair.size())
 	for f in slots:
+		if _slot_free(_band(vs.y * f, 22 * k, h, vs)):
+			return vs.y * f
+	for i in range(2, 18):
+		var f := 0.06 + i * 0.05
 		if _slot_free(_band(vs.y * f, 22 * k, h, vs)):
 			return vs.y * f
 	return vs.y * slots[0]

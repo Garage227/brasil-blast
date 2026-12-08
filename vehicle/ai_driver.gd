@@ -147,8 +147,9 @@ func _physics_process(delta: float) -> void:
 				_attack(dist, delta)
 		"race":
 			want_v = top_kmh / 3.6
-			if tgt_alive:
-				# Gentle rubber band so a pega stays a fight.
+			if tgt_alive and not Feel.is_player(vehicle):
+				# Gentle rubber band so a pega stays a fight (rivals only: the test driver in the
+				# player's car used to lift too, to 70 km/h in a Pancadaria with a brawler behind).
 				var ts := district.offset_of(target.global_position)
 				var lead := s - ts
 				# Traffic only lives around the player, so a rival far ahead has an empty road while
