@@ -89,6 +89,12 @@ const POINTS := {
 		Vector3(30, 38, -1900), Vector3(-60, 36, -2120), Vector3(-90, 34, -2380), Vector3(-40, 32, -2620),
 		Vector3(40, 30, -2860), Vector3(80, 30, -3120), Vector3(60, 30, -3380), Vector3(10, 30, -3640),
 		Vector3(0, 30, -3900), Vector3(20, 30, -4120)],
+	# Niterói (cityscape build 2026-12-08): the Icaraí seafront facing Rio across the bay, the
+	# Itapuca rock in the water, then a climb onto the headland where the saucer museum stands.
+	"niteroi": [Vector3(0, 0, 0), Vector3(0, 0, -300), Vector3(-20, 0, -650), Vector3(-30, 0, -1000),
+		Vector3(-10, 0, -1350), Vector3(30, 0, -1700), Vector3(60, 0, -2050), Vector3(70, 1, -2350),
+		Vector3(40, 6, -2600), Vector3(-20, 13, -2820), Vector3(-80, 18, -3040), Vector3(-90, 18, -3260),
+		Vector3(-40, 16, -3480), Vector3(20, 12, -3700), Vector3(40, 10, -3920)],
 	"lapa": [Vector2(0, 0), Vector2(0, -190), Vector2(-70, -380), Vector2(-90, -600), Vector2(20, -790),
 		Vector2(50, -1000), Vector2(-40, -1210), Vector2(-60, -1480), Vector2(20, -1700), Vector2(60, -1950),
 		Vector2(0, -2160), Vector2(-80, -2300), Vector2(-110, -2450), Vector2(-20, -2530), Vector2(130, -2560),
@@ -122,6 +128,8 @@ func _ready() -> void:
 			_ponte_scenery()
 		"niemeyer":
 			_niemeyer_scenery()
+		"niteroi":
+			_niteroi_scenery()
 		_:
 			_aterro_scenery()
 	_features()
@@ -493,10 +501,10 @@ func _static_box(xf: Transform3D, size: Vector3, surface := "concrete") -> void:
 
 const HILLY := ["porto", "santa_teresa", "ponte"]
 ## Raised over flat ground: the road body is the collision, the ground stays at 0 (the beach).
-const RAISED := ["copacabana", "niemeyer"]
+const RAISED := ["copacabana", "niemeyer", "niteroi"]
 const ROAD_SURFACE := {"santa_teresa": "cobble"}
 const DISPLAY_NAMES := {"aterro": "Aterro", "lapa": "Lapa", "copacabana": "Copacabana", "porto": "Porto e Av. Brasil",
-	"santa_teresa": "Santa Teresa", "ponte": "Ponte Rio–Niterói", "niemeyer": "Av. Niemeyer e Joá"}
+	"santa_teresa": "Santa Teresa", "ponte": "Ponte Rio–Niterói", "niemeyer": "Av. Niemeyer e Joá", "niteroi": "Niterói"}
 
 
 func _ground() -> void:
@@ -513,7 +521,7 @@ func _ground() -> void:
 	sb.set_meta("surface_grip", TrackKit.SURFACES.get(ROAD_SURFACE.get(district_id, "asphalt"), 1.0))
 	add_child(sb)
 	var grass: Color = {"aterro": Color(0.30, 0.42, 0.20), "copacabana": Color(0.78, 0.72, 0.56), "porto": Color(0.36, 0.34, 0.30),
-		"niemeyer": Color(0.34, 0.32, 0.30),
+		"niemeyer": Color(0.34, 0.32, 0.30), "niteroi": Color(0.76, 0.68, 0.50),
 		"santa_teresa": Color(0.24, 0.36, 0.18)}.get(district_id, Color(0.32, 0.30, 0.27))
 	if hilly:
 		_road_body()
@@ -1511,6 +1519,129 @@ func _mirante(s: float) -> void:
 	mirantes.append(c)
 
 
+## Where the Icaraí seafront ends and the headland climb begins.
+func headland_s() -> float:
+	return route_length * 0.62
+
+
+func _niteroi_scenery() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 1573
+	var hs := headland_s()
+	# Icaraí: a wall of white and pastel 60s/70s slabs on the city side, shops at the foot.
+	var s := 10.0
+	while s < hs:
+		var w := r.randf_range(16.0, 26.0)
+		if int(s / 300.0) != int((s + w) / 300.0):
+			_side_street(s + w * 0.5, -1.0)
+			s += 22.0
+			continue
+		var col: Color = [Color(0.94, 0.93, 0.88), Color(0.90, 0.86, 0.76), Color(0.86, 0.90, 0.88), Color(0.95, 0.85, 0.70),
+			Color(0.82, 0.84, 0.86)][r.randi() % 5]
+		_building(s + w * 0.5, -1.0, 4.0 + r.randf() * 3.0, w, r.randf_range(16, 22), r.randf_range(30, 64), col)
+		s += w + r.randf_range(1.5, 4.0)
+	_street_furniture(-1.0, 0.0, hs)
+	# Narrow beach, then the bay with Rio on the far side.
+	_tstrip_ground("sand", ROAD_HALF + WALK + 0.8, ROAD_HALF + WALK + 34.0, 0.02, 0.0, hs + 40.0)
+	_add_ocean(ROAD_HALF + WALK + 34.0, Ocean.BAY)
+	s = 30.0
+	while s < hs:
+		_palm(_ground_at(s, ROAD_HALF + WALK + r.randf_range(2.5, 6.0)))
+		s += r.randf_range(26.0, 44.0)
+	s = 60.0
+	while s < hs - 40.0:
+		_tree(point_at(s, -(ROAD_HALF + 1.4)), r.randf_range(6.0, 7.5), r)
+		s += r.randf_range(60.0, 110.0)
+	_itapuca(route_length * 0.38)
+	# The headland: granite and scrub on the city side, the museum out on the point.
+	_cliff_face(hs, length, r)
+	s = hs
+	while s < length - 40.0:
+		var p := _ground_at(s, ROAD_HALF + WALK + r.randf_range(4.0, 30.0))
+		var rad := Vector3(r.randf_range(3.0, 7.0), r.randf_range(2.0, 4.5), r.randf_range(3.0, 7.0))
+		_clump(p + Vector3.UP * rad.y * 0.3, rad, Basis(Vector3.UP, r.randf() * TAU), [Color(0.50, 0.46, 0.42), Color(0.44, 0.41, 0.38)][r.randi() % 2], r)
+		s += r.randf_range(10.0, 20.0)
+	_saucer_museum(route_length * 0.84)
+	_mirante(route_length * 0.80)
+	# Boats moored off the beach.
+	for i in 8:
+		var p := _ground_at(r.randf_range(100.0, hs), ROAD_HALF + WALK + r.randf_range(70.0, 300.0))
+		var b := Basis(Vector3.UP, r.randf() * TAU)
+		_obox(Transform3D(b, p + Vector3.UP * 0.3), Vector3(2.6, 0.9, 7.5), Color(0.92, 0.90, 0.86))
+		_obox(Transform3D(b, p + Vector3.UP * 1.0), Vector3(1.8, 0.7, 2.6), [Color(0.20, 0.40, 0.70), Color(0.80, 0.25, 0.15)][i % 2])
+	_lamps_every(40.0)
+
+
+## Itapuca: the rock standing in the water off the beach, a hole worn through it.
+func _itapuca(s: float) -> void:
+	var c := _ground_at(s, ROAD_HALF + WALK + 70.0)
+	var r := RandomNumberGenerator.new()
+	r.seed = 77
+	var granite := [Color(0.50, 0.46, 0.42), Color(0.56, 0.52, 0.47), Color(0.44, 0.41, 0.38)]
+	var f := forward_at(s)
+	for part in [[-9.0, 9.0, 11.0], [9.0, 8.0, 9.0], [0.0, 17.0, 5.0]]:
+		var p: Vector3 = c + f * float(part[0]) + Vector3.UP * float(part[1])
+		var rad := Vector3(7.0, float(part[2]), 7.5)
+		_clump(p, rad, Basis(Vector3.UP, r.randf() * TAU), granite[r.randi() % 3], r)
+	_foliage(c + Vector3.UP * 21.0, Vector3(8.0, 3.0, 6.0), r, 3, [Color(0.24, 0.38, 0.18), Color(0.30, 0.44, 0.20)])
+
+
+## The museum on the point (invented for the game, not a copy of any building): two white
+## discs stacked on three raked legs over a round pool, a band of dark glass between them, a
+## straight white ramp climbing to the upper door. Floodlit at night.
+func _saucer_museum(s: float) -> void:
+	var c := point_at(s, ROAD_HALF + WALK + 48.0)
+	var white := Color(0.96, 0.96, 0.93)
+	var glass := Color(0.12, 0.18, 0.22)
+	var f := forward_at(s)
+	var rt := right_at(s)
+	# Pool.
+	_disc_d(c + Vector3.UP * 0.05, 34.0, 0.3, Color(0.30, 0.55, 0.62))
+	_disc_d(c + Vector3.UP * 0.02, 37.0, 0.25, Color(0.80, 0.78, 0.72))
+	# Three raked legs.
+	for k in 3:
+		var a := TAU * k / 3.0 + 0.4
+		var foot := c + Vector3(cos(a), 0, sin(a)) * 9.0
+		var head := c + Vector3(cos(a), 0, sin(a)) * 3.5 + Vector3.UP * 9.0
+		var d := head - foot
+		_obox(Transform3D(Basis.looking_at(d.normalized(), Vector3.FORWARD), (foot + head) * 0.5), Vector3(1.6, 1.6, d.length()), white.darkened(0.05))
+	_trunk(c, c + Vector3.UP * 9.5, 4.0, white.darkened(0.08))
+	# Lower disc flaring out, the glass band, the upper disc.
+	for j in 4:
+		var y := 9.0 + j * 1.0
+		var rad := 12.0 + j * 4.5
+		_disc_d(c + Vector3.UP * y, rad, 1.0, white)
+	_disc_d(c + Vector3.UP * 13.0, 25.0, 2.4, glass)
+	for j in 3:
+		_disc_d(c + Vector3.UP * (15.4 + j * 0.9), 27.0 - j * 3.5, 0.9, white)
+	# The ramp from the road side up to the glass band.
+	var a0 := point_at(s - 30.0, ROAD_HALF + WALK + 6.0) + Vector3.UP * 0.2
+	var a1 := c - rt * 22.0 + Vector3.UP * 13.0
+	var d := a1 - a0
+	var b := Basis.looking_at(d.normalized(), Vector3.UP)
+	_obox(Transform3D(b, (a0 + a1) * 0.5), Vector3(4.0, 0.5, d.length()), white)
+	for side in [-1.0, 1.0]:
+		_obox(Transform3D(b, (a0 + a1) * 0.5 + b.x * side * 1.9 + Vector3.UP * 0.6), Vector3(0.12, 0.8, d.length()), white.darkened(0.1))
+	for k in 5:
+		var t := (k + 0.5) / 5.0
+		var top := a0.lerp(a1, t)
+		_obox(Transform3D(Basis(), (top + Vector3(top.x, 0.0, top.z)) * 0.5), Vector3(0.7, top.y, 0.7), white.darkened(0.06))
+	lamp_spots.append(c + Vector3.UP * 4.0 - rt * 20.0)
+	lamp_spots.append(c + Vector3.UP * 4.0 + f * 20.0)
+
+
+func _disc_d(c: Vector3, r: float, h: float, col: Color) -> void:
+	var seg := 32
+	for i in seg:
+		var a0 := TAU * i / seg
+		var a1 := TAU * (i + 1) / seg
+		var p0 := c + Vector3(cos(a0) * r, 0, sin(a0) * r)
+		var p1 := c + Vector3(cos(a1) * r, 0, sin(a1) * r)
+		_quad(p0, p1, p1 + Vector3.UP * h, p0 + Vector3.UP * h, col)
+		_quad(c + Vector3.UP * h, p0 + Vector3.UP * h, p1 + Vector3.UP * h, c + Vector3.UP * h, col.lightened(0.04))
+		_quad(c, p1, p0, c, col.darkened(0.15))
+
+
 ## Where the Niemeyer ledge becomes the Joá double-deck viaduct.
 func joa_s() -> float:
 	return route_length * 0.64
@@ -1885,6 +2016,8 @@ func _features() -> void:
 	var spots: Array = {"aterro": [0.18, 0.47, 0.78], "porto": [0.12, 0.72], "copacabana": [0.55], "santa_teresa": [0.33, 0.83]}.get(district_id, [0.24, 0.64, 0.88])
 	if district_id in ["ponte", "niemeyer"]:
 		spots = []
+	elif district_id == "niteroi":
+		spots = [0.30]
 	for f in spots:
 		var xf := frame_at(route_length * f)
 		if district_id in ["aterro", "porto"]:
@@ -2073,6 +2206,8 @@ const TREE_MIX := {
 	"lapa": ["amendoeira", "generic", "ipe_roxo", "generic"],
 	"santa_teresa": ["flamboyant", "generic", "ipe_amarelo", "ipe_roxo", "generic"],
 	"porto": ["amendoeira", "generic", "generic"],
+	"niteroi": ["amendoeira", "flamboyant", "ipe_amarelo", "amendoeira"],
+	"niemeyer": ["amendoeira", "ipe_amarelo", "generic"],
 	"ponte": ["generic"],
 }
 

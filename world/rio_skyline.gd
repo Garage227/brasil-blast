@@ -41,6 +41,8 @@ func _ready() -> void:
 	else:
 		_legacy_landmarks()
 	_far_city(c)
+	if district.district_id == "niteroi":
+		_far_shore(c, 2300.0, 3600.0, 260)
 	_st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.mesh = _st.commit()
@@ -73,7 +75,7 @@ func _inland(dir: Vector3) -> float:
 	var r := district.right_at(district.route_length * 0.5)
 	if district.district_id == "ponte":
 		return 0.6                     # the bay is ringed by hills on every side
-	var sea_side: bool = district.district_id in ["aterro", "copacabana", "porto", "niemeyer"]
+	var sea_side: bool = district.district_id in ["aterro", "copacabana", "porto", "niemeyer", "niteroi"]
 	var d := -dir.dot(r) if sea_side else 1.0
 	return clampf(0.35 + 0.65 * d, 0.0, 1.0) if sea_side else 0.85
 
@@ -306,12 +308,31 @@ func _far_city(c: Vector3) -> void:
 		_quad(v[3], v[2], v[6], v[7], roof)
 
 
+## The city across the water (Rio seen from Niterói): low towers along the far shore, window
+## faces lit at night, so the bay reads as a ring of lights after dark.
+func _far_shore(c: Vector3, d0: float, d1: float, n: int) -> void:
+	var sm := district.route_length * 0.5
+	var r := district.right_at(sm)
+	var f := district.forward_at(sm)
+	for i in n:
+		var a := _rng.randf_range(-1.1, 1.1)
+		var dir := (r * cos(a) + f * sin(a)).normalized()
+		var p := c + dir * _rng.randf_range(d0, d1)
+		p.y = 0.0
+		var w := _rng.randf_range(20.0, 40.0)
+		var h := _rng.randf_range(15.0, 60.0)
+		var col: Color = CITY[_rng.randi() % CITY.size()]
+		col.a = 0.5
+		_box(p + Vector3.UP * h * 0.5, Vector3(w, h, _rng.randf_range(14.0, 26.0)), col)
+
+
 ## Aterro and Copacabana have real water on the right of the route (world/ocean.gd): no towers in it.
 func _over_sea(p: Vector3) -> bool:
-	if not district.district_id in ["aterro", "copacabana", "niemeyer"]:
+	if not district.district_id in ["aterro", "copacabana", "niemeyer", "niteroi"]:
 		return false
 	var s := district.offset_of(p)
-	return district.lateral_of(p, s) > 40.0
+	var lat := district.lateral_of(p, s)
+	return lat > 40.0 and lat < 1800.0        # past that it is the far shore (Rio from Niterói, Niterói from the Aterro)
 
 
 func _near_path(p: Vector3, dist: float) -> bool:
@@ -380,9 +401,10 @@ const ANCHORS := {
 	# left driving west, so the map is flipped across the road. Dois Irmãos and the Gávea are built
 	# by the district itself (overhead / over the tunnel), so the map skips them.
 	"niemeyer": [Vector2(-9.9, -11.0), 250.0, true],
+	"niteroi": [Vector2(5.9, -1.3), 160.0],
 }
 
-const LOCAL := {"niemeyer": ["irmaos", "gavea"]}   ## landmarks a district builds itself
+const LOCAL := {"niemeyer": ["irmaos", "gavea"], "niteroi": ["icarai"]}   ## landmarks a district builds itself
 const COMPRESS := 0.5          ## game distance = real distance x this (landmarks come in)
 const MAX_DIST := 4300.0       ## and never further than this (inside the hill ring)
 ## Silhouette scale: keep each landmark at least this many degrees tall from the route

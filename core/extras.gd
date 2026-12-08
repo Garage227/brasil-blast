@@ -8,7 +8,7 @@ extends RefCounted
 const DATA := "res://data/extras.json"
 const KIND_NAMES := {"photo": "Fotos", "fact": "Fatos", "news": "Jornal", "radio": "Rádio", "ad": "Anúncios", "video": "Filmes"}
 ## Joy-ride districts in menu order.
-const RIDES := ["porto", "aterro", "lapa", "santa_teresa", "copacabana", "ponte", "niemeyer"]
+const RIDES := ["porto", "aterro", "lapa", "santa_teresa", "copacabana", "ponte", "niemeyer", "niteroi"]
 
 static var _items: Array = []
 

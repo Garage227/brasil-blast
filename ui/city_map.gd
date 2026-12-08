@@ -17,6 +17,7 @@ const ROUTES := {
 	"santa_teresa": [Vector2(0.50, 0.40), Vector2(0.46, 0.46), Vector2(0.48, 0.52)],
 	"ponte": [Vector2(0.58, 0.20), Vector2(0.72, 0.22), Vector2(0.86, 0.28)],
 	"niemeyer": [Vector2(0.48, 0.90), Vector2(0.40, 0.93), Vector2(0.31, 0.91)],
+	"niteroi": [Vector2(0.90, 0.36), Vector2(0.92, 0.46), Vector2(0.90, 0.56)],
 }
 const OFICINA := Vector2(0.36, 0.36)
 
