@@ -40,6 +40,9 @@ var _fade_len := 0.0
 var _seated := false
 var _held := false
 var _handset: Node3D = null
+var _cord: MeshInstance3D = null
+var _cord_from := Vector3.INF          ## world point the handset's cord hangs from (the phone)
+var reach_at := Vector3.INF            ## "dial": world point the right hand dials (the phone's dial)
 var _rng := RandomNumberGenerator.new()
 
 
@@ -138,6 +141,49 @@ func _cur_drop() -> float:
 	return 0.0
 
 
+## A coiled cord from a world point (the orelhão's phone) to the handset in the hand, slack and
+## redrawn as the hand moves. Vector3.INF removes it.
+func tether(world_from: Vector3) -> void:
+	_cord_from = world_from
+	if world_from == Vector3.INF:
+		if _cord:
+			_cord.queue_free()
+			_cord = null
+		return
+	if _cord == null:
+		_cord = MeshInstance3D.new()
+		_cord.name = "Cord"
+		_cord.top_level = true
+		_cord.mesh = ImmediateMesh.new()
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.04, 0.04, 0.04)
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_cord.material_override = m
+		_cord.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_cord)
+
+
+func _draw_cord() -> void:
+	if _cord == null or _handset == null or not _handset.is_visible_in_tree():
+		if _cord:
+			_cord.visible = false
+		return
+	_cord.visible = true
+	_cord.global_transform = Transform3D.IDENTITY
+	var a := _cord_from
+	var b := _handset.global_transform * Vector3(0.0, -float(_handset.get_meta("length", 0.2)) + 0.01, 0.0)
+	var im := _cord.mesh as ImmediateMesh
+	im.clear_surfaces()
+	# Two strands a centimetre apart read as a thick coiled cord at cutscene distance.
+	for off: Vector3 in [Vector3.ZERO, Vector3(0.008, 0.006, 0.0)]:
+		im.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
+		for k in 17:
+			var t := float(k) / 16.0
+			var coil := Vector3(sin(t * 60.0), cos(t * 60.0), 0.0) * 0.008
+			im.surface_add_vertex(a.lerp(b, t) + Vector3.DOWN * sin(t * PI) * 0.20 + coil + off)
+		im.surface_end()
+
+
 func _process(delta: float) -> void:
 	if _j.is_empty():
 		return
@@ -152,6 +198,8 @@ func _process(delta: float) -> void:
 		else:
 			_clip_t = _MOVES.length(clip)
 	_apply()
+	if _cord:
+		_draw_cord()
 
 
 func _apply() -> void:
@@ -165,6 +213,8 @@ func _apply() -> void:
 			name = "talk"
 		var tt := _clip_t if not _MOVES.is_loop(clip) else _t
 		_MOVES.sample(name, tt, _p, o, {"steer": steer, "fire": fire})
+		if name == "dial" and reach_at != Vector3.INF:
+			_aim_dial(o)
 	drop = float(o.get("drop", 0.0))
 	var w := 1.0 - (_fade / _fade_len if _fade_len > 0.0 and _fade > 0.0 else 0.0)
 	for k in _j:
@@ -187,6 +237,30 @@ func _apply() -> void:
 	if _j.has("hips") and is_instance_valid(_j["hips"]):
 		var base := 0.0 if _seated else _leg
 		(_j["hips"] as Node3D).position.y = base - drop * _k
+
+
+## Swing the dialling arm to the dial: sh_R yaw (+ = toward the figure's left) by the bearing of
+## the dial from the chest, and lift / straighten it for height and distance.
+func _aim_dial(o: Dictionary) -> void:
+	var chest := _j.get("chest") as Node3D
+	var sh := _j.get("sh_R") as Node3D
+	if chest == null or sh == null or not sh.is_inside_tree():
+		return
+	var fig := get_parent() as Node3D
+	var fwd := -fig.global_basis.z
+	fwd.y = 0.0
+	var from := sh.global_position
+	var d := reach_at - from
+	var flat := Vector3(d.x, 0.0, d.z)
+	if flat.length() < 0.05 or fwd.length() < 0.01:
+		return
+	var yaw := rad_to_deg(fwd.normalized().signed_angle_to(flat.normalized(), Vector3.UP))
+	var lift := rad_to_deg(atan2(d.y, flat.length()))
+	var r: Vector3 = o.get("sh_R", Vector3.ZERO)
+	o["sh_R"] = Vector3(clampf(90.0 + lift - 20.0, 40.0, 110.0), clampf(yaw, -20.0, 70.0), 0.0) + Vector3(0, 0, r.z * 0.3)
+	var ext := clampf((flat.length() - 0.30) / 0.30, 0.0, 1.0)
+	var el: Vector3 = o.get("el_R", Vector3.ZERO)
+	o["el_R"] = Vector3(lerpf(70.0, 18.0, ext) + (el.x - 38.0), 0.0, 0.0)
 
 
 static func _ease(x: float) -> float:
@@ -226,33 +300,52 @@ func _held_life(o: Dictionary) -> void:
 		_MOVES._mix(o, arm, 0.75)
 
 
-## The handset rides in the left hand for phone calls.
+## The handset for phone calls: held to the left ear by the left hand, earpiece on the ear and
+## mouthpiece at the chin. It hangs from the head joint, sized from the head's own mesh, so it sits
+## outside the hair on every head (in the hand it sank into the skull, 2026-12-08 orelhão check).
 func _prop_for(name: String) -> void:
 	var want := name in ["phone", "dial"]
-	if want and _handset == null and _j.has("wr_L"):
+	if want and _handset == null and _j.has("head"):
+		var head := _j["head"] as Node3D
+		var box := AABB()
+		var first := true
+		for c in head.get_children():
+			if c is MeshInstance3D and (c as MeshInstance3D).mesh:
+				var bb := (c as MeshInstance3D).transform * (c as MeshInstance3D).mesh.get_aabb()
+				box = bb if first else box.merge(bb)
+				first = false
+		if first:
+			box = AABB(Vector3(-0.09, 0.0, -0.10), Vector3(0.18, 0.24, 0.20))
+		var cy := box.position.y + box.size.y * 0.45
+		var ear := Vector3(box.position.x - 0.022, cy, box.get_center().z + 0.01)
+		var mouth := Vector3(box.position.x + box.size.x * 0.22, box.position.y + 0.015, box.position.z + 0.005)
+		var yv := (ear - mouth).normalized()
+		var xv := (Vector3.LEFT - yv * Vector3.LEFT.dot(yv)).normalized()   # away from the cheek
+		var zv := xv.cross(yv)
+		var length := ear.distance_to(mouth) + 0.05
 		_handset = Node3D.new()
-		_handset.name = "Handset"
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.05, 0.21, 0.055)
-		mi.mesh = bm
+		_handset.name = "PhoneHandset"
+		_handset.transform = Transform3D(Basis(xv, yv, zv), ear + yv * 0.025)
+		_handset.set_meta("length", length)
 		var m := StandardMaterial3D.new()
 		m.albedo_color = Color(0.05, 0.05, 0.055)
 		m.roughness = 0.35
-		mi.material_override = m
-		mi.position = Vector3(0.0, -0.09, -0.02)
-		_handset.add_child(mi)
-		for e in [-1.0, 1.0]:
+		var body := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.035, length, 0.045)
+		body.mesh = bm
+		body.material_override = m
+		body.position = Vector3(0.012, -length * 0.5, 0.0)
+		_handset.add_child(body)
+		for e in [0.0, 1.0]:
+			# Ear and mouth cups, turned in to the face.
 			var cup := MeshInstance3D.new()
 			var cb := BoxMesh.new()
-			cb.size = Vector3(0.06, 0.05, 0.07)
+			cb.size = Vector3(0.04, 0.065, 0.06)
 			cup.mesh = cb
 			cup.material_override = m
-			cup.position = Vector3(0.012, -0.09 + e * 0.1, -0.03)
+			cup.position = Vector3(-0.004, -0.03 - e * (length - 0.06), 0.0)
 			_handset.add_child(cup)
-		(_j["wr_L"] as Node3D).add_child(_handset)
-		# Across the palm: earpiece up by the ear, mouthpiece down toward the chin.
-		_handset.position = Vector3(0.0, -0.07, -0.02)
-		_handset.rotation_degrees = Vector3(-62, 0, 0)
+		head.add_child(_handset)
 	if _handset:
 		_handset.visible = want

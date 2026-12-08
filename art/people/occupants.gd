@@ -146,11 +146,11 @@ static func fill(v: BBVehicle, model: MeshInstance3D) -> void:
 	var spec := driver_spec(v)
 	if spec.is_empty():
 		return
-	var mi := MeshInstance3D.new()
+	var dmesh := _mesh(spec, "drive")
+	var mi := _GPU.single(dmesh, _GPU.strip_data(dmesh, "drive_steer", 4.0))
 	mi.name = "Driver"
-	mi.mesh = _mesh(spec, "drive")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var dims := _person_dims(mi.mesh as ArrayMesh)
+	var dims := _person_dims(dmesh)
 	var fit := _fit(v, model, dims)
 	mi.position = fit.pos
 	mi.scale = Vector3.ONE * float(fit.scale)

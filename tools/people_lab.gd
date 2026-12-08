@@ -39,6 +39,8 @@ func _ready() -> void:
 		await _plates()
 	if _want("anim"):
 		await _anim()
+	if _want("orelhao"):
+		await _orelhao_shots()
 	if _want("gpu"):
 		await _gpu()
 	if _want("stage"):
@@ -283,15 +285,31 @@ func _gpu() -> void:
 	# A driver with the steering strip on a single MeshInstance (instance uniform).
 	var dspec: Dictionary = PeopleCast.by_id("juca").duplicate()
 	var dm := _GPU.mesh(dspec, "drive", true, _GPU.DRIVER)
-	var dmi := MeshInstance3D.new()
-	dmi.mesh = dm
+	var dmi := _GPU.single(dm)
 	world.add_child(dmi)
 	dmi.position = Vector3(0.6, 0.5, -3.5)
 	dmi.rotation_degrees.y = 180.0
 	_key_at(Vector3(0, 1.0, 0), Vector3(-2.5, 5.0, -5.0))
 	_look(Vector3(0.6, 2.2, -8.5), Vector3(0.6, 0.8, 0), 40.0)
 	for f in 6:
-		dmi.set_instance_shader_parameter("anim_clip", _GPU.strip_data(dm, "drive_steer", float(f) / 5.0 * 8.0))
+		_GPU.set_clip(dmi, _GPU.strip_data(dm, "drive_steer", float(f) / 5.0 * 8.0))
 		for w in 9:
 			await get_tree().process_frame
 		await _snap("gpu_%02d" % f)
+
+
+# ---- the orelhão call (props thread's booth + the phone/dial clips) ------------------------------
+func _orelhao_shots() -> void:
+	if box:
+		box.queue_free()
+	var st := StoryStage.new()
+	var cl := CanvasLayer.new()
+	add_child(cl)
+	cl.add_child(st)
+	await get_tree().process_frame
+	for sh in [["orelhao", "orelhao", "juca", "day"], ["orelhao_wide", "orelhao", "lia", "dusk"],
+			["orelhao", "orelhao_dial", "tiao", "night"], ["orelhao", "orelhao", "major_sousa", "night"]]:
+		st.setup({"district": "lapa", "tod": sh[3], "cam": sh[0], "spot": sh[1], "at": 600, "cars": "hero_coupe", "people": sh[2]})
+		for i in 70:
+			await get_tree().process_frame
+		await _snap("orelhao_%s_%s" % [sh[1], sh[2]])

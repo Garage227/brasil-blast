@@ -447,6 +447,12 @@ func _place_orelhao(kv: Dictionary, s: float) -> void:
 		var m: Node = _IDLE.attach(p)
 		if m and m.has_method("play"):
 			m.call("play", clip)
+			if m.has_method("tether"):
+				# The cord from the phone to the receiver in the hand (idle_motion draws it).
+				m.call("tether", booth.global_transform * (_STREET.PHONE_C + Vector3(-0.07, -0.14, 0.12)))
+			if dialling:
+				# The right hand goes to the dial face (idle_motion aims the arm at it).
+				m.set("reach_at", booth.global_transform * (_STREET.PHONE_C + Vector3(-0.135, -0.03, -0.02)))
 		elif clip == "phone":
 			var hs := _STREET.handset_mesh()
 			p.add_child(hs)

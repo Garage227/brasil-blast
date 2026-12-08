@@ -4,8 +4,9 @@ extends RefCounted
 ## its joint index in UV2.x, and a small float texture holds every joint's matrix for every frame of
 ## the clips it needs, baked from the same procedural clips the cast uses (people_moves.gd).
 ## person.gdshader skins the vertex from that texture. The clip plays from:
-##   MultiMesh crowds: INSTANCE_CUSTOM = (first row, frames, start time, rate)
-##   single meshes:    instance uniform anim_clip, same layout (set_instance_shader_parameter)
+##   INSTANCE_CUSTOM = (first row, frames, start time, rate). A single figure (a driver, a gunner)
+##   is a one-instance MultiMesh (single() / set_clip()): an instance uniform would give every
+##   person part in the game a slot, and the global buffer runs out at 4096.
 ## rate > 0 loops at rate x FPS, rate < 0 plays once and holds the last frame, rate = 0 shows the
 ## frame in .z (a pose strip, e.g. steering from full left to full right).
 ## No class_name: preload("res://art/people/people_gpu.gd").
@@ -75,6 +76,27 @@ static func strip_data(m: ArrayMesh, clip: String, f: float) -> Color:
 		return Color(0, 0, 0, 0)
 	var c: Vector3 = info[clip]
 	return Color(c.x, c.y, clampf(f, 0.0, c.y - 1.0), 0.0)
+
+
+## One animated figure as a one-instance MultiMesh (instance at the node's origin).
+static func single(m: ArrayMesh, clip := Color(0, 0, 0, 0)) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.use_colors = true
+	mm.mesh = m
+	mm.instance_count = 1
+	mm.set_instance_transform(0, Transform3D.IDENTITY)
+	mm.set_instance_color(0, Color.WHITE)
+	mm.set_instance_custom_data(0, clip)
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	return mi
+
+
+static func set_clip(mi: MultiMeshInstance3D, clip: Color) -> void:
+	if mi and mi.multimesh:
+		mi.multimesh.set_instance_custom_data(0, clip)
 
 
 ## The shader's TIME (seconds since the engine started, wrapping at an hour).

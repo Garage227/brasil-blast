@@ -26,11 +26,11 @@ varying vec3 vcol;
 varying float vtex;
 
 // GPU animation (2026-12-08, art/people/people_gpu.gd): joint index in UV2.x, a joint's matrix
-// rows as three RGBA float texels per frame row. The clip comes from the MultiMesh custom data
-// or, for single meshes, the anim_clip instance uniform: (first row, frames, start time, rate).
+// rows as three RGBA float texels per frame row. The clip comes from the MultiMesh custom data:
+// (first row, frames, start time, rate). Single figures (drivers, gunners) are one-instance
+// MultiMeshes too: an instance uniform here gave every person part a slot and ran out at 4096.
 uniform sampler2D bones : filter_nearest;
 uniform float bone_fps = 15.0;
-instance uniform vec4 anim_clip = vec4(0.0);
 
 mat4 bone(int j, int row) {
 	vec4 r0 = texelFetch(bones, ivec2(j * 3, row), 0);
@@ -51,7 +51,7 @@ vec3 srgb_to_linear(vec3 c) {
 }
 
 void vertex() {
-	vec4 ac = INSTANCE_CUSTOM.y > 0.5 ? INSTANCE_CUSTOM : anim_clip;
+	vec4 ac = INSTANCE_CUSTOM;
 	if (ac.y > 0.5) {
 		float frames = ac.y;
 		float f0;

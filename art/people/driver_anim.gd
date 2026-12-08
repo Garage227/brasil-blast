@@ -7,7 +7,7 @@ extends Node
 const _GPU := preload("res://art/people/people_gpu.gd")
 
 var car: Node                       ## BBVehicle
-var driver: MeshInstance3D
+var driver: MultiMeshInstance3D
 var _st := 0.0
 var _last := -99.0
 
@@ -15,7 +15,7 @@ var _last := -99.0
 func _ready() -> void:
 	name = "DriverAnim"
 	if driver:
-		driver.set_instance_shader_parameter("anim_clip", _GPU.strip_data(driver.mesh as ArrayMesh, "drive_steer", 4.0))
+		_GPU.set_clip(driver, _GPU.strip_data(driver.multimesh.mesh as ArrayMesh, "drive_steer", 4.0))
 
 
 func _process(delta: float) -> void:
@@ -29,4 +29,4 @@ func _process(delta: float) -> void:
 	var f := (_st + 1.0) * 0.5 * float(_GPU.STEER_FRAMES - 1)
 	if absf(f - _last) > 0.08:
 		_last = f
-		driver.set_instance_shader_parameter("anim_clip", _GPU.strip_data(driver.mesh as ArrayMesh, "drive_steer", f))
+		_GPU.set_clip(driver, _GPU.strip_data(driver.multimesh.mesh as ArrayMesh, "drive_steer", f))
