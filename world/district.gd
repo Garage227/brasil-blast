@@ -224,7 +224,7 @@ func steer_clear(s: float, lat: float) -> float:
 		var half: float = m[2] if m.size() > 2 else 1.8
 		if s > m[0] and s < m[1] and absf(lat) < half:
 			var sd := signf(lat) if lat != 0.0 else -1.0
-			lat = sd * (LANES[3] if half > 2.0 else half)
+			lat = sd * (LANES[3] if half >= 3.0 else half)      # islands go to the outer lanes
 	for b in blocks:
 		if s > b[0] and s < b[1]:
 			lat = b[2]
@@ -268,10 +268,16 @@ func avoid_traffic(me: Node, s: float, lat: float, v: float) -> Vector2:
 	var best := lat
 	var best_d := gap
 	var best_b := []
-	for off in [3.5, -3.5, 7.0, -7.0]:
-		var cand := clampf(lat + off, LANES[0], LANES[LANES.size() - 1])
+	# Candidates are lane centres, nearest first. (They were lat +-3.5/7: a race line between two
+	# lanes, 0.875, then only ever tried off-lane spots, which a narrow closes, so a rival sat
+	# behind a 50 km/h car through the whole Lapa narrow; loop_test lapa_pega 2026-12-08.)
+	var cands: Array = LANES.duplicate()
+	cands.sort_custom(func(x, y): return absf(x - lat) < absf(y - lat))
+	for cand in cands:
 		if absf(cand - lat) < 1.5 or steer_clear(s + 20.0, cand) != cand:
 			continue
+		if cand * lat < 0.0 and absf(lat) > 1.0 and _island_near(s - 5.0, s + 45.0):
+			continue      # never across an island (a rival cut over a branch nose at 120 km/h); low medians are fair game
 		var b := _blocker(me, s - 10.0, cand, reach + 10.0)
 		var d: float = reach + 10.0 if b.is_empty() else b[1] - s
 		if d > best_d + 12.0 and (b.is_empty() or b[1] - s > 6.0):
@@ -291,6 +297,15 @@ func avoid_traffic(me: Node, s: float, lat: float, v: float) -> Vector2:
 			var bv: float = maxf(0.0, best_b[3])
 			cap = sqrt(bv * bv + 2.0 * 6.0 * maxf(0.0, float(best_b[1]) - s - 12.0))
 	return Vector2(best, cap)
+
+
+## A branch island or the Arcos pier island between s0 and s1 (medians with their own width);
+## the low planted medians (no width given) can be driven over.
+func _island_near(s0: float, s1: float) -> bool:
+	for m in medians:
+		if m.size() > 2 and s1 > m[0] and s0 < m[1]:
+			return true
+	return false
 
 
 ## Speed cap for the car straight ahead in this lane only (no lane change considered).
@@ -1332,7 +1347,11 @@ func _arcos_da_lapa(sa: float) -> void:
 		_obox(Transform3D(b, at.call(0.0, deck1 + 0.35, z * (T * 0.5 + 0.1))), Vector3(2.0 * L + PW2, 0.7, 0.25), white)
 	# The centre pier stands on a short island; kerb and AI avoidance like the Aterro medians.
 	_median(sa - 9.0, sa + 9.0)
-	medians.append([sa - 22.0, sa + 12.0])
+	# Cars keep 2.4 m off the centre pier (1.9 m wide: an inner-lane car at 1.75 only just clears
+	# it, a pickup or bus doesn't),
+	# starting 150 m out (like the branches) so a car at 150 km/h is across in time (2026-12-08: rivals and traffic
+	# hit the pier at 156 km/h and sat 12 s, the real reason lapa_pega margins ran 700+ m).
+	medians.append([sa - 150.0, sa + 12.0, 2.4])
 	# Floodlit at night from the pavements, as the real arches are.
 	for x: float in [-12.0, 12.0, -36.0, 36.0, -60.0, 60.0]:
 		for z: float in [-1.0, 1.0]:
@@ -2466,40 +2485,49 @@ func _branch(s_mid: float, len: float) -> void:
 		var hx := frame_at(hs_s, 0.0, 0.55)
 		_foliage(hx.origin, Vector3(2.2, 0.7, 10.0), r, 8, [Color(0.16, 0.36, 0.14), Color(0.22, 0.42, 0.16)])
 	# The block in the middle hides the other side: a long two-storey sobrado row.
-	var c := frame_at(s_mid, 0.0, 0.0)
+	# Built in short pieces that each follow the road: one straight 70 m block (and trees/shelters
+	# placed along its straight axis) drifted up to 2.8 m off the island on a curved branch, into
+	# the outer lanes; rivals hit the tree posts at 150 km/h (loop_test aterro_pega 2026-12-08).
 	var blen := len - 60.0
 	var pal: Array = FACADES if district_id in ["aterro", "copacabana"] else FACADES_INNER
 	var col: Color = pal[_deco.randi() % pal.size()]
 	var wall_i := CityKit.wall_index(col)
-	_obox(c.translated_local(Vector3(0, 3.0, 0)), Vector3(4.2, 5.8, blen), col)
-	_obox(c.translated_local(Vector3(0, 6.05, 0)), Vector3(4.6, 0.3, blen + 0.4), col.darkened(0.35))
-	_obox(c.translated_local(Vector3(0, 6.35, 0)), Vector3(3.6, 0.3, blen - 0.6), Color(0.62, 0.32, 0.22))   # tiled roof ridge
-	_static_box(c.translated_local(Vector3(0, 2.0, 0)), Vector3(4.2, 3.8, blen))
 	var aws: Array = AWNINGS
+	var awn: Array = [aws[r.randi() % aws.size()], aws[r.randi() % aws.size()]]
+	var pieces := maxi(1, int(ceil(blen / 14.0)))
+	var plen := blen / pieces
+	for p in pieces:
+		var c := frame_at(s_mid - blen * 0.5 + (p + 0.5) * plen, 0.0, 0.0)
+		_obox(c.translated_local(Vector3(0, 3.0, 0)), Vector3(4.2, 5.8, plen + 0.05), col)
+		_obox(c.translated_local(Vector3(0, 6.05, 0)), Vector3(4.6, 0.3, plen + 0.1), col.darkened(0.35))
+		_obox(c.translated_local(Vector3(0, 6.35, 0)), Vector3(3.6, 0.3, plen + 0.05), Color(0.62, 0.32, 0.22))   # tiled roof ridge
+		_static_box(c.translated_local(Vector3(0, 2.0, 0)), Vector3(4.2, 3.8, plen))
+		for si in 2:
+			var side: float = -1.0 if si == 0 else 1.0
+			var face: Vector3 = c.basis.x * side
+			var front := c.origin + face * 2.13
+			var across: Vector3 = Vector3.UP.cross(face).normalized() * -1.0
+			var bays := maxi(1, roundi(plen / 3.2))
+			kit.panel(kit.shops_key(), front, across, plen, 2.8, Vector2(r.randf(), 0), Vector2(r.randf() + bays / 8.0, 1))
+			kit.panel(kit.colonial_key(wall_i), front + Vector3.UP * 2.9, across, plen, 2.9, Vector2(0, 0), Vector2(bays / 2.0, 0.5))
+			var aw: Color = awn[si]
+			var slats := int(plen / 0.9)
+			var tilt := Basis(c.basis.z, -0.32 * side)
+			for i in slats:
+				var z := (i - (slats - 1) * 0.5) * 0.9
+				_obox(Transform3D(tilt * c.basis, c.origin + face * 2.75 + c.basis.z * z + Vector3.UP * 2.55), Vector3(1.4, 0.06, 0.9),
+					aw if i % 2 == 0 else Color(0.95, 0.93, 0.86))
+			_obox(Transform3D(c.basis, front + face * 0.05 + Vector3.UP * 5.6), Vector3(0.25, 0.35, plen + 0.05), Color(0.96, 0.95, 0.90))
 	for side in [-1.0, 1.0]:
-		var face: Vector3 = c.basis.x * side
-		var front := c.origin + face * 2.13
-		var across: Vector3 = Vector3.UP.cross(face).normalized() * -1.0
-		var bays := maxi(1, roundi(blen / 3.2))
-		kit.panel(kit.shops_key(), front, across, blen - 1.0, 2.8, Vector2(r.randf(), 0), Vector2(r.randf() + bays / 8.0, 1))
-		kit.panel(kit.colonial_key(wall_i), front + Vector3.UP * 2.9, across, blen - 1.0, 2.9, Vector2(0, 0), Vector2(bays / 2.0, 0.5))
-		var aw: Color = aws[r.randi() % aws.size()]
-		var slats := int((blen - 4.0) / 0.9)
-		var tilt := Basis(c.basis.z, -0.32 * side)
-		for i in slats:
-			var z := (i - (slats - 1) * 0.5) * 0.9
-			_obox(Transform3D(tilt * c.basis, c.origin + face * 2.75 + c.basis.z * z + Vector3.UP * 2.55), Vector3(1.4, 0.06, 0.9),
-				aw if i % 2 == 0 else Color(0.95, 0.93, 0.86))
-		_obox(Transform3D(c.basis, front + face * 0.05 + Vector3.UP * 5.6), Vector3(0.25, 0.35, blen), Color(0.96, 0.95, 0.90))
 		for k in 2:
 			var tz := (k - 0.5) * (blen + 16.0)
-			var tp: Vector3 = c.origin + c.basis.x * (side * 1.2) + c.basis.z * tz
+			var tp: Vector3 = point_at(s_mid + tz, side * 1.2)
 			_tree(tp, r.randf_range(6.5, 8.0), r)
 			_static_box(Transform3D(Basis(), tp + Vector3.UP * 1.6), Vector3(0.4, 3.2, 0.4))
 	# Tram shelters at both ends of the block, on the left side of the island.
 	for k in 2:
 		var tz2 := (k - 0.5) * (blen + 4.0)
-		_shelter(Transform3D(c.basis, c.origin + c.basis.z * tz2 + c.basis.x * -1.4), r)
+		_shelter(frame_at(s_mid + tz2, -1.4, 0.0), r)
 
 
 ## A tram stop: two posts, a green roof with a yellow fascia, a bench and the stop plate.

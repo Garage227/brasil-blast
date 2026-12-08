@@ -150,16 +150,19 @@ func _physics_process(delta: float) -> void:
 			if tgt_alive and not Feel.is_player(vehicle):
 				# Gentle rubber band so a pega stays a fight (rivals only: the test driver in the
 				# player's car used to lift too, to 70 km/h in a Pancadaria with a brawler behind).
+				# Balanced 2026-12-08 (Daniel: "rubber banding can be balanced"; canon: gentle).
+				# It was 0.75..1.12, which let a rival 370 m back reel the player in at 171 km/h and
+				# a leader visibly park. Now a lead you build stays mostly yours and the rival never
+				# looks like it waits:
+				#   rival ahead   1.00 -> 0.88 over 0..200 m (traffic only lives around the player,
+				#                 so a far leader has an empty road; this pays that back, no more)
+				#   rival behind  1.00 -> 1.06 over 40..140 m
 				var ts := district.offset_of(target.global_position)
 				var lead := s - ts
-				# Traffic only lives around the player, so a rival far ahead has an empty road while
-				# the player threads cars: past ~150 m it eases harder (0.75 at 250 m), or one crash
-				# decides the pega (loop_test final_coronel 2026-12-08: lost by 600-850 m).
-				_band = clampf(1.0 - lead * 0.002, 0.85, 1.06) if lead < 150.0 else clampf(0.85 - (lead - 150.0) * 0.001, 0.75, 0.85)
-				if lead < -80.0:
-					# Far behind: push to 1.12 so a pega isn't decided by one early mistake
-					# (ch1 review 2026-12-08: aterro_pega margins were either 0-5 m or 200-340 m).
-					_band = 1.06 + minf((-lead - 80.0) * 0.0012, 0.06)
+				if lead >= 0.0:
+					_band = lerpf(1.0, 0.88, clampf(lead / 200.0, 0.0, 1.0))
+				else:
+					_band = lerpf(1.0, 1.06, clampf((-lead - 40.0) / 100.0, 0.0, 1.0))
 				want_v *= _band
 			want_lat = lerpf(lane, 0.0, 0.5)
 

@@ -168,10 +168,16 @@ func _lead(me: Array, lane: float, info: Array, reach: float) -> Array:
 
 
 func _free_lane(me: Array, lane: float, info: Array) -> float:
-	for cand in [lane - 3.5, lane + 3.5]:
-		if absf(cand) > 5.3:
+	# Neighbouring lane centres (a car nudged to 2.4 m round the Arcos pier used to try 2.4 - 3.5,
+	# an off-lane spot checked only 30 m ahead, and swung into the pier: loop_test lapa_pega 2026-12-08).
+	for cand in District.LANES:
+		if absf(cand - lane) < 1.5 or absf(cand - lane) > 4.5:
 			continue
-		if district.steer_clear(me[1] + 30.0, cand) != cand:
+		var clear := true
+		for ahead in [0.0, 15.0, 30.0]:
+			if district.steer_clear(me[1] + ahead, cand) != cand:
+				clear = false
+		if not clear:
 			continue
 		var free := true
 		for i in info:

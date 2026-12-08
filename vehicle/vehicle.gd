@@ -946,7 +946,7 @@ func facing_of(world_point: Vector3) -> String:
 ## Damage from bullets, mines or impacts. Armour plates on that facing absorb first; once
 ## they are gone the chassis takes it and a nearby component may be hit.
 func apply_hit(amount: float, world_point: Vector3, attacker: Node = null, impact := false, blast := false) -> void:
-	last_hit_crash = _crash_pending        # the job score tells a ram from a shot (mission/civilians.gd)
+	last_hit_crash = _crash_pending        # the civilian tally tells a ram from a shot (mission/civilians.gd)
 	if is_wrecked or amount <= 0.0 or shielded:
 		return
 	_hit_at = world_point
