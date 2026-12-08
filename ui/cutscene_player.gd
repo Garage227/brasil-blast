@@ -179,6 +179,8 @@ func _segment(bars: float) -> void:
 
 ## Runs one step; returns true when it blocks (waits for time or input).
 func _exec(st: Dictionary) -> bool:
+	if st.op in ["shot", "logo", "card", "freeze"] and not (_cine and _clock0 >= 0 and not _skipping and _now() < _seg_end):
+		_kill_credit()                     # a credit belongs to its shot: the cut takes it away
 	match st.op:
 		"cine":
 			_cine = true
@@ -196,6 +198,9 @@ func _exec(st: Dictionary) -> bool:
 		"logo":
 			if not _skipping:
 				_logo(st)
+		"credit":
+			if not _skipping:
+				_credit(st)
 		"line":
 			if _skipping:
 				return false
@@ -993,6 +998,61 @@ class FileCard extends Control:
 
 
 # ---------------------------------------------------------------- cine mode looks
+
+## An opening credit over the shot ([credit: ESTRELANDO | O gêmeo bonito | bars=2 pos=tl]): a small
+## role over a big deadpan name, in a corner clear of faces and the car, gone before the next cut.
+var _credit_box: Control
+
+
+func _kill_credit() -> void:
+	if _credit_box and is_instance_valid(_credit_box):
+		_credit_box.queue_free()
+	_credit_box = null
+
+
+func _credit(st: Dictionary) -> void:
+	if _credit_box and is_instance_valid(_credit_box):
+		_credit_box.queue_free()
+	var hold := maxf(float(st.kv.get("bars", 2.0)) * (_bar if _cine else 2.0) - 0.35, 1.2)
+	var pos := str(st.kv.get("pos", "tl"))
+	var hb := _cine_bar() if (_cine or _mode == "stage") else 0.0
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.z_index = 5
+	box.add_theme_constant_override("separation", 0)
+	var right := pos.ends_with("r")
+	var top := pos.begins_with("t")
+	box.anchor_left = 0.55 if right else 0.045
+	box.anchor_right = 0.955 if right else 0.45
+	box.anchor_top = hb + 0.045 if top else 1.0 - hb - 0.20
+	box.anchor_bottom = box.anchor_top + 0.155
+	box.alignment = BoxContainer.ALIGNMENT_BEGIN if top else BoxContainer.ALIGNMENT_END
+	add_child(box)
+	var align := HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
+	var role := UIStyle.label(str(st.get("title", "")).to_upper(), 22, Color(0.97, 0.94, 0.86))
+	role.add_theme_font_override("font", UIStyle.font("type"))
+	role.add_theme_color_override("font_outline_color", Color.BLACK)
+	role.add_theme_constant_override("outline_size", 7)
+	role.horizontal_alignment = align
+	box.add_child(role)
+	var name := UIStyle.wrap(str(st.get("sub", "")), 40, UIStyle.YELLOW, 0)
+	name.add_theme_font_override("font", UIStyle.font("display"))
+	name.add_theme_color_override("font_outline_color", Color(0.10, 0.03, 0.02))
+	name.add_theme_constant_override("outline_size", 12)
+	name.add_theme_color_override("font_shadow_color", Color(0.78, 0.16, 0.10, 1.0))
+	name.add_theme_constant_override("shadow_offset_x", 4)
+	name.add_theme_constant_override("shadow_offset_y", 3)
+	name.horizontal_alignment = align
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(name)
+	box.modulate.a = 0.0
+	_credit_box = box
+	var tw := box.create_tween()
+	tw.tween_property(box, "modulate:a", 1.0, 0.12)
+	tw.tween_interval(hold)
+	tw.tween_property(box, "modulate:a", 0.0, 0.2)
+	tw.tween_callback(box.queue_free)
+
 
 ## The Cidade de Deus freeze: a two-frame flash and the shutter. Out of cine mode the music drops
 ## out under the card too (the stop-sound), and comes back when the card goes.
