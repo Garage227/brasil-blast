@@ -100,6 +100,8 @@ const TAKEDOWN_KMH := 34.0       ## and the victim must hit the wall / traffic a
 ## The run can lower that for slow arenas: a container-yard brawl (pancadaria in a zone) runs
 ## at 40-60 km/h through tight aisles, where 34 km/h impacts were rare (polish 2026-12-08).
 static var takedown_kmh := TAKEDOWN_KMH
+var last_hit_crash := false      ## the latest apply_hit came from a collision, not a weapon
+var _crash_pending := false
 ## Ram pass (2026-12-06): car-on-car crash damage is worked out from the closing speed the two
 ## cars had just before they met, shared by mass, and scaled by the facing that took it. Hitting
 ## with your nose is the strong way to ram (bumper, rails, engine block), a flank is the weak spot.
@@ -899,7 +901,9 @@ func _collision_damage(state: PhysicsDirectBodyState3D, xf: Transform3D) -> void
 	elif by != null and Feel.is_player(by) and dmg > 6.0 and is_in_group("vehicles"):
 		# You rammed someone: the driver's eyes follow the car you hit.
 		Feel.look_at_node(self, 1.0)
+	_crash_pending = true
 	apply_hit(dmg, where, by if (by and by.is_in_group("vehicles")) else null, true)
+	_crash_pending = false
 
 
 var _settle := 0.0
@@ -941,6 +945,7 @@ func facing_of(world_point: Vector3) -> String:
 ## Damage from bullets, mines or impacts. Armour plates on that facing absorb first; once
 ## they are gone the chassis takes it and a nearby component may be hit.
 func apply_hit(amount: float, world_point: Vector3, attacker: Node = null, impact := false, blast := false) -> void:
+	last_hit_crash = _crash_pending        # the job score tells a ram from a shot (mission/civilians.gd)
 	if is_wrecked or amount <= 0.0 or shielded:
 		return
 	_hit_at = world_point

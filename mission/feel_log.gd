@@ -29,7 +29,7 @@ const SLIDE_KMH := 80.0
 const COLS := ["date", "job", "type", "tier", "car", "camera", "input", "assists", "difficulty", "success", "time",
 	"first_contact", "kills", "kills_gun", "takedowns", "wreck_gap", "ttk_mean", "trigger_per_kill", "accuracy",
 	"dmg_taken", "cinema_s", "cuts", "cuts_hot", "slowmo_s", "slide_s", "slide_max", "hot_s", "callouts", "crits",
-	"nitro_uses", "near_misses", "cover_s", "trigger_s", "beat_gap", "reason",
+	"nitro_uses", "near_misses", "cover_s", "trigger_s", "beat_gap", "reason", "civ_hits", "civ_intent", "peds_dived",
 	"fps_avg", "fps_low", "frame_max_ms", "draws_avg", "prims_avg_k", "load_s", "res"]
 const BEAT_S := 8.0           ## wrecks this close together are one fight (a chain), not two
 
@@ -230,6 +230,10 @@ func finish(result: Dictionary) -> Dictionary:
 		"beat_gap": snappedf(beat_gap, 0.1), "reason": str(result.get("reason", "")),   # why it ended (abandon, timeout, wreck...)
 		"wrecks": _wreck_t.map(func(x): return snappedf(x, 0.1)),
 	}
+	var cv: Node = run.get("civilians")
+	row["civ_hits"] = cv.incidents() if cv else 0           # civilian cars rammed/shot + people run down
+	row["civ_intent"] = cv.intent_n if cv else 0             # shots on purpose (blue reticle held)
+	row["peds_dived"] = cv.dived if cv else 0
 	row.merge(_perf_row())
 	_append(row)
 	return row
