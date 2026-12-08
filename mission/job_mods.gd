@@ -9,6 +9,13 @@ extends Node
 ##                                     Carga quente: nitro crates; under min_kmh for seconds and they blow.
 ##   tape {seconds: 150}               Na fita: the job's clock is one tape-deck track; the cue
 ##                                     events tape_half and tape_last fire on its sections.
+##   kombi {kmh: 60, every_s: 4, gain: 25}
+##                                     Kombi de apoio: a crew van that rides the route; drive beside
+##                                     it for every_s and it patches gain % of your armour.
+##   mirante {at: 0.40 | marker, chasers: 3, seconds: 3}
+##                                     Mirante: a look-out beat; the camera takes in the view, then
+##                                     the ambush comes from behind (corridor: route fraction or the
+##                                     district's first Mirante; zone: a marker).
 
 var run: Node
 var mods: Dictionary = {}
@@ -24,6 +31,8 @@ func setup(r: Node, m: Dictionary) -> void:
 	mods = m
 	if mods.has("fragile"):
 		run.player.hit_taken.connect(_on_hit)
+	if mods.has("kombi"):
+		_spawn_kombi()
 	if mods.has("tape"):
 		_tape_t = float(mods.tape.get("seconds", 150.0))
 		if run.zone_job and run.zone_job.clock <= 0.0:
@@ -50,6 +59,10 @@ func _physics_process(delta: float) -> void:
 		_tick_hot(delta)
 	if mods.has("tape"):
 		_tick_tape(delta)
+	if mods.has("kombi"):
+		_tick_kombi(delta)
+	if mods.has("mirante"):
+		_tick_mirante()
 
 
 ## Discreto: the police cruise past while you drive like a citizen.
@@ -119,3 +132,91 @@ func _tick_tape(delta: float) -> void:
 		run.radio("tape_half")
 	if _tape_t < 20.0:
 		run.radio("tape_last")
+
+
+## Kombi de apoio: Lia's van rides along; pull up beside it and she patches the plates.
+var kombi: BBVehicle = null
+var _kombi_t := 0.0
+
+
+func _spawn_kombi() -> void:
+	var o: Dictionary = mods.kombi
+	var xf: Variant = null
+	if run.zone and o.has("marker"):
+		xf = run.zone.marker_frame(String(o.marker))
+	var off: float = run.def.start_offset + float(o.get("offset", 40.0))
+	kombi = run._spawn_enemy("van", off, 5.25, "support", "van", Color(0.86, 0.80, 0.62), xf)
+	kombi.team = 4                    # nobody's target
+	var a: AIDriver = run.ai[kombi]
+	a.can_shoot = false
+	a.mode = "cruise"
+	a.cruise_kmh = float(o.get("kmh", 60.0))
+	a.avoid_traffic = true
+
+
+func _tick_kombi(delta: float) -> void:
+	if kombi == null or not is_instance_valid(kombi) or kombi.is_wrecked:
+		return
+	var o: Dictionary = mods.kombi
+	var p: BBVehicle = run.player
+	if run.zone == null:
+		# On a corridor the Kombi holds a little ahead of you until you come for it.
+		run.ai[kombi].cruise_kmh = clampf(p.kmh() * 0.85, 30.0, float(o.get("kmh", 60.0)) + 40.0)
+	if p.global_position.distance_to(kombi.global_position) < 9.0 and absf(p.kmh() - kombi.kmh()) < 25.0:
+		_kombi_t += delta
+		if run.hud and int((_kombi_t - delta) * 2.0) != int(_kombi_t * 2.0):
+			Sfx.ui("beep", -10.0)
+		if _kombi_t >= float(o.get("every_s", 4.0)):
+			_kombi_t = 0.0
+			var gain := float(o.get("gain", 25.0))
+			for k in ["armour_front", "armour_rear", "armour_left", "armour_right"]:
+				if p.condition.has(k):
+					p.condition[k] = minf(100.0, p.condition[k] + gain)
+			p.apply_tuning()
+			run.radio("kombi_fix")
+			if run.hud:
+				run.hud.toast("Kombi de apoio: blindagem +%d%%" % int(gain))
+	else:
+		_kombi_t = maxf(0.0, _kombi_t - delta)
+
+
+## Mirante: once, near the look-out, the camera takes the view; then the ambush.
+var _mirante_done := false
+
+
+func _tick_mirante() -> void:
+	if _mirante_done:
+		return
+	var o: Dictionary = mods.mirante
+	var p: BBVehicle = run.player
+	var at := Vector3.INF
+	if run.zone and o.has("marker"):
+		at = run.zone.zdef.marker(String(o.marker))
+	elif run.zone == null:
+		if o.has("at"):
+			at = run.district.frame_at(run.district.route_length * float(o.at), 0.0, 0.0).origin
+		elif "mirantes" in run.district and not run.district.mirantes.is_empty():
+			at = run.district.mirantes[0]
+	if at == Vector3.INF or p.global_position.distance_to(at) > 45.0:
+		return
+	_mirante_done = true
+	run.radio("mirante")
+	if run.cams:
+		var f := Marker3D.new()
+		run.add_child(f)
+		f.global_position = at + Vector3.UP * 3.0
+		run.cams.cinematic(f, float(o.get("seconds", 3.0)), true)
+		get_tree().create_timer(6.0).timeout.connect(f.queue_free)
+	var n := int(o.get("chasers", 3))
+	await get_tree().create_timer(float(o.get("seconds", 3.0))).timeout
+	if run == null or run.state != "live":
+		return
+	for i in n:
+		if run.zone == null:
+			var ps: float = run.district.offset_of(p.global_position)
+			var e: BBVehicle = run._spawn_enemy("sedan", maxf(5.0, ps - 120.0 - i * 30.0), [-5.25, 5.25][i % 2], "chaser")
+			e.set_lights(true)
+		elif run.zone_job:
+			run.zone_job._police()
+	if run.hud:
+		run.hud.toast("Emboscada!")

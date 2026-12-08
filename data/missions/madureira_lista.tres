@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mb"]
+
+[resource]
+script = ExtResource("1_mb")
+id = "madureira_lista"
+title = "A Lista do Desmanche"
+type = "lista"
+tier = 3
+requires = PackedStringArray("porto_galpao_sete")
+district = "porto"
+time_of_day = "dusk"
+pay = 3200
+reputation = 6
+phone_text = "Bigode: \"O desmanche de Madureira quer quatro carros da lista. Sem barulho, sem polícia. Paga bem.\""
+brief = "Quatro carros da lista estão estacionados pelo bairro. Pare do lado de cada um até a turma do Bigode ligar ele, depois leve tudo pro desmanche. Discreto: até 60 km/h e sem bater em ninguém, senão a polícia acorda."
+time_limit = 200.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Quatro na lista. Devagarzinho, como quem vai à missa.",
+"who": "Bigode"
+}, {
+"event": "pickup",
+"text": "Esse já tá ligado. Próximo.",
+"who": "Bigode"
+}, {
+"event": "noticed",
+"text": "Atenção viaturas: elemento suspeito em Madureira.",
+"who": "Rádio PX"
+}, {
+"event": "win",
+"text": "Quatro carros, nenhuma sirene. Artista.",
+"who": "Bigode"
+}, {
+"event": "lose",
+"text": "Larga tudo e some.",
+"who": "Bigode"
+}])
+weather = "clear"
+layout = "madureira"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "s_lista"
+}, {
+"kind": "pickup",
+"label": "Roube os carros da lista",
+"markers": ["l1", "l2", "l3", "l4"],
+"seconds_each": 3.0
+}, {
+"kind": "deliver",
+"label": "Leve pro desmanche",
+"marker": "desmanche"
+}, {
+"count": 1,
+"kind": "patrol"
+}])
+mods = {
+"discreet": {
+"max_kmh": 60.0
+}
+}
+dev_archetype = "Lista (Coleta + Discreto)"
+dev_area_km2 = 0.11
+dev_difficulty = 6
+dev_gap_m = 0.0
+dev_map_type = "Grade"
+dev_minutes_max = 3.5
+dev_minutes_min = 2.5
+dev_slot = "bico"
+dev_story_weight = 0

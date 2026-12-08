@@ -45,6 +45,8 @@ func setup() -> void:
 	if _obj.has("area"):
 		_keep = zone.nodes_in(_obj.area.get("rect", Rect2()))
 	kind = def.type
+	if kind == "lista":
+		kind = "coleta"           # Lista = Coleta of parked cars, usually with the discreet mod
 	if _obj.has("chain"):
 		_stages = _obj.chain.get("stages", [])
 		_enter_stage(0)
@@ -130,6 +132,10 @@ func _setup_kind() -> void:
 			_setup_cf()
 		"isca":
 			_setup_isca()
+		"subida":
+			_setup_subida()
+		"engavetamento":
+			_setup_pile()
 		"postos":
 			for m in _obj.get("checkpoints", {}).get("markers", zone.zdef.markers_with("c")):
 				_left.append(String(m))
@@ -234,6 +240,10 @@ func tick(delta: float) -> void:
 			_tick_cf(pp, delta)
 		"isca":
 			_tick_isca(pp, delta)
+		"subida":
+			_tick_subida(pp)
+		"engavetamento":
+			_tick_pile(pp, delta)
 		"escort":
 			_tick_escort(pp)
 		"coleta":
@@ -1032,6 +1042,104 @@ func _tick_isca(pp: Vector3, delta: float) -> void:
 			_win("A turma escapou e ninguém te seguiu.")
 	if def.time_limit > 0.0 and clock <= 0.0:
 		run._end(false, "Tempo! O cerco fechou.")
+
+
+# ---------------------------------------------------------------- subida
+
+## Subida (Combate): fight your way up the morro road, marks in order, gunmen firing from the slabs
+## (parked, armed cars on the corners: wreck them or drive through). Usually chained into a
+## Sobrevivência at the baile. Objective {kind: subida, route: [markers], shooters: [markers], kind: "pickup"}.
+func _setup_subida() -> void:
+	var o: Dictionary = _obj.get("subida", {})
+	_left.clear()
+	for m in o.get("route", []):
+		_left.append(String(m))
+	if not _left.is_empty():
+		_beacon(_left[0], Color(0.35, 0.7, 1.0))
+	for m in o.get("shooters", []):
+		var xf := zone.marker_frame(String(m))
+		var e: BBVehicle = run._spawn_enemy(String(o.get("shooter_kind", "pickup")), 0.0, 1.75, "escort", "", null, xf)
+		var a: AIDriver = run.ai[e]
+		a.hold = true                 # dug in on the corner: it turns its gun, it doesn't chase
+		a.can_shoot = true
+
+
+func _tick_subida(pp: Vector3) -> void:
+	var total: int = (_obj.get("subida", {}).get("route", []) as Array).size()
+	if _left.is_empty():
+		_win("Chegou no alto do morro.")
+		return
+	var m := _left[0]
+	goal_point = zone.zdef.marker(m)
+	if _near(pp, m, 12.0):
+		_unbeacon(m)
+		_left.remove_at(0)
+		Sfx.ui("beep", -6.0)
+		if not _left.is_empty():
+			_beacon(_left[0], Color(0.35, 0.7, 1.0))
+	var guns: int = run.enemies.filter(func(e): return is_instance_valid(e) and not e.is_wrecked and run.ai.has(e) and run.ai[e].hold).size()
+	run.objective = "Suba o morro"
+	run.objective_sub = "%d de %d  ·  %d atirador%s  ·  %s" % [total - _left.size(), total, guns, "" if guns == 1 else "es", _clock_text()]
+	if def.time_limit > 0.0 and clock <= 0.0:
+		run._end(false, "Tempo! O morro fechou.")
+
+
+# ---------------------------------------------------------------- engavetamento
+
+## Engavetamento (bico): pile cars up in the box at a junction before the convoy comes through.
+## Wrecked or stopped cars inside the box count; the rest of the street keeps driving through.
+## Objective {kind: engavetamento, box: marker, r: 20, goal: 5, feeders: [markers], every: 6}.
+var _feed_t := 0.0
+
+
+func _setup_pile() -> void:
+	var o: Dictionary = _obj.get("engavetamento", {})
+	_beacon(String(o.get("box", "box")), Color(0.95, 0.35, 0.15))
+	_feed_t = 1.0
+
+
+func _pile_count() -> int:
+	var o: Dictionary = _obj.get("engavetamento", {})
+	var c := zone.zdef.marker(String(o.get("box", "box")))
+	var r := float(o.get("r", 20.0))
+	var n := 0
+	var cars: Array = run.enemies.duplicate()
+	if run.traffic and "cars" in run.traffic:
+		cars.append_array(run.traffic.cars)
+	for e in cars:
+		if not is_instance_valid(e) or e == run.player:
+			continue
+		var p: Vector3 = e.global_position
+		if Vector2(p.x - c.x, p.z - c.z).length() < r and (e.is_wrecked or absf(e.speed) < 1.5):
+			n += 1
+	return n
+
+
+func _tick_pile(pp: Vector3, delta: float) -> void:
+	var o: Dictionary = _obj.get("engavetamento", {})
+	var box := String(o.get("box", "box"))
+	goal_point = zone.zdef.marker(box)
+	# Feeders: cars that come down the side streets and through the junction.
+	_feed_t -= delta
+	var feeders: Array = o.get("feeders", [])
+	if _feed_t <= 0.0 and not feeders.is_empty() and run._alive("escort").size() < 6:
+		_feed_t = float(o.get("every", 6.0))
+		var xf := zone.marker_frame(String(feeders[_rng.randi() % feeders.size()]))
+		var e: BBVehicle = run._spawn_enemy(["wagon", "sedan", "van"][_rng.randi() % 3], 0.0, 1.75, "escort", "", null, xf)
+		var a: AIDriver = run.ai[e]
+		a.mode = "cruise"
+		a.cruise_kmh = 45.0
+		a.can_shoot = false
+		a.nav_dest = goal_point
+	var n := _pile_count()
+	var want := int(o.get("goal", 5))
+	run.objective = "Faça um engavetamento no cruzamento"
+	run.objective_sub = "%d de %d carros no bolo  ·  comboio em %s" % [n, want, _clock_text()]
+	if n >= want:
+		_win("Cruzamento fechado: %d carros no bolo." % n)
+		return
+	if clock <= 0.0:
+		run._end(false, "O comboio passou. Só tinha %d no bolo." % n)
 
 
 # ---------------------------------------------------------------- beacons

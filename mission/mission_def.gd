@@ -67,7 +67,7 @@ const DIR := "res://data/missions/"
 ## one new idea per job, characters and the Major's story told over the radio and in scenes.
 const IDS := ["prologo_entrega", "aterro_intercept", "lapa_comprador", "porto_furgao", "porto_cais", "aterro_pega",
 	"lapa_getaway", "lapa_comboio", "lapa_teste", "santa_escolta", "lapa_banco", "lapa_pega",
-	"porto_galpao_sete", "porto_brasa", "aterro_pega_marcao", "porto_carroforte", "aterro_noturno",
+	"porto_galpao_sete", "porto_brasa", "aterro_pega_marcao", "porto_carroforte", "madureira_subida", "aterro_noturno",
 	"aterro_ultima_fuga", "ponte_gaviao", "final_coronel"]
 ## The cold open, played once when a new career starts: Chico's last night, in his built car.
 const PROLOGUE := "prologo_chico"
@@ -101,9 +101,9 @@ const DEBT_CLEARED := [
 const LANDMARK_IDS := ["porto_maua", "lapa_arcos", "porto_pedra_sal", "santa_corcovado", "aterro_bondinho", "porto_maracana",
 	"ponte_comboio", "copa_reveillon"]
 ## Side jobs: outside the story, playable from Trampo avulso.
-const EXTRA_IDS := ["lapa_brasa", "lapa_piloto", "aterro_fuga", "lapa_cerco", "lapa_blindados", "aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria"]
+const EXTRA_IDS := ["lapa_brasa", "lapa_piloto", "aterro_fuga", "lapa_cerco", "lapa_blindados", "aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria", "madureira_lista", "madureira_engavetamento"]
 ## Bicos: repeatable side jobs on the hub phone from their tier on (pay, takedown cash; no story).
-const SIDE_IDS := ["aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria", "lapa_piloto"]
+const SIDE_IDS := ["aterro_pancadaria", "lapa_pancadaria", "porto_pancadaria", "lapa_piloto", "madureira_lista", "madureira_engavetamento"]
 ## The scene that opens a new career (before the first phone call).
 const OPENING := [
 	{"who": "Narrador", "text": "A ponte para Niterói acabou de abrir, o Aterro fervilha à noite e o porto não dorme."},

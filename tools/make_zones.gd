@@ -11,6 +11,8 @@ func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(ZoneDef.DIR))
 	_porto_saude()
 	_lapa_centro()
+	_madureira()
+	_copa_grade()
 	_test_jobs()
 	print("zones written")
 	quit()
@@ -227,6 +229,111 @@ func _lapa_centro() -> void:
 
 
 ## Grey-box jobs for the Phase A gate (not on the hub phone): one of each new type in the Porto zone.
+## A plain grid zone (Mission Builder Manual batch 4-5, 2026-12-08): junctions at xs x zs, row 0 an
+## avenue, every other street a street (or an alley where `alleys` lists [i, j, "h"|"v"]), stub
+## exits that run out of the zone, fillers in every block, a ring of blocks round the outside.
+func _grid(z: ZoneDef, xs: Array, zs: Array, alleys: Array, exits: Array, dress_h: String, dress_v: String) -> Dictionary:
+	var nodes := PackedVector3Array()
+	var idx := {}
+	for j in zs.size():
+		for i in xs.size():
+			idx[Vector2i(i, j)] = nodes.size()
+			nodes.append(Vector3(xs[i], 0, zs[j]))
+	var edges: Array[Dictionary] = []
+	for j in zs.size():
+		for i in xs.size() - 1:
+			var e := {"a": idx[Vector2i(i, j)], "b": idx[Vector2i(i + 1, j)], "profile": "avenue" if j == 0 else "street", "dress": dress_h}
+			if [i, j, "h"] in alleys:
+				e.profile = "alley"
+			edges.append(e)
+	for i in xs.size():
+		for j in zs.size() - 1:
+			var e := {"a": idx[Vector2i(i, j)], "b": idx[Vector2i(i, j + 1)], "profile": "street", "dress": dress_v}
+			if [i, j, "v"] in alleys:
+				e.profile = "alley"
+			edges.append(e)
+	for st in exits:
+		var n := nodes.size()
+		nodes.append(st[1])
+		edges.append({"a": idx[st[0]], "b": n, "profile": "street", "dress": dress_v})
+		z.exits.append(n)
+	var fl: Array[Rect2] = []
+	for j in zs.size() - 1:
+		for i in xs.size() - 1:
+			var x0: float = xs[i] + 22.0
+			var zt: float = zs[j] - 22.0
+			var zb: float = zs[j + 1] + 22.0
+			fl.append(Rect2(x0, zb, xs[i + 1] - xs[i] - 44.0, zt - zb))
+	z.fillers = fl
+	var x_min: float = xs[0]
+	var x_max: float = xs[xs.size() - 1]
+	var z_top: float = zs[zs.size() - 1]
+	var z_bot: float = zs[0]
+	z.ring = [Rect2(x_min - 60.0, z_top - 60.0, 38.0, z_bot - z_top + 60.0), Rect2(x_max + 22.0, z_top - 60.0, 38.0, z_bot - z_top + 60.0),
+		Rect2(x_min - 60.0, z_top - 60.0, x_max - x_min + 120.0, 38.0), Rect2(x_min - 60.0, z_bot + 26.0, x_max - x_min + 120.0, 36.0)]
+	z.nodes = nodes
+	z.edges = edges
+	z.spine = PackedInt32Array([idx[Vector2i(0, 0)], idx[Vector2i(xs.size() - 1, 0)], idx[Vector2i(xs.size() - 1, zs.size() - 1)], idx[Vector2i(0, zs.size() - 1)], idx[Vector2i(0, 0)]])
+	return idx
+
+
+## Madureira (ch3 O Resgate, 2026-12-08): the subúrbio under the morro. Low houses on narrow
+## streets, the avenue along the rail line at the bottom, alleys climbing to the baile at the top.
+## Palette from the Porto until the subúrbio dress lands (zone.gd belongs to the art threads).
+func _madureira() -> void:
+	var z := ZoneDef.new()
+	z.id = "madureira"
+	z.district = "porto"
+	z.title = "Madureira"
+	var xs := [0.0, 70.0, 140.0, 210.0, 280.0, 350.0]
+	var zs := [0.0, -70.0, -140.0, -210.0]
+	_grid(z, xs, zs, [[0, 2, "v"], [4, 1, "v"], [2, 3, "h"]], [[Vector2i(0, 1), Vector3(-60, 0, -70)], [Vector2i(5, 2), Vector3(410, 0, -140)], [Vector2i(3, 3), Vector3(210, 0, -270)]],
+		"colonial", "mixed")
+	z.markers = {
+		"start": Vector3(30, 0, 0),
+		# Subida: up the morro from the rail avenue, the gunmen on the slab corners, the baile on top.
+		"s_subida": Vector3(320, 0, 0), "u1": Vector3(280, 0, -40), "u2": Vector3(210, 0, -70), "u3": Vector3(140, 0, -110),
+		"u4": Vector3(70, 0, -140), "u5": Vector3(140, 0, -180), "baile": Vector3(175, 0, -210),
+		"g1": Vector3(250, 0, -70), "g2": Vector3(140, 0, -80), "g3": Vector3(100, 0, -140), "g4": Vector3(70, 0, -180), "g5": Vector3(240, 0, -210),
+		"bb1": Vector3(70, 0, -210), "bb2": Vector3(280, 0, -210), "bb3": Vector3(350, 0, -140), "bb4": Vector3(0, 0, -140),
+		# Lista: four cars to lift round the blocks, the chop shop by the rail line.
+		"s_lista": Vector3(0, 0, -30), "l1": Vector3(105, 0, -70), "l2": Vector3(315, 0, -140), "l3": Vector3(245, 0, -210), "l4": Vector3(35, 0, -140),
+		"desmanche": Vector3(350, 0, -35),
+		# Engavetamento: the junction in the middle, the feeder streets.
+		"s_pile": Vector3(140, 0, -30), "box": Vector3(210, 0, -140), "f1": Vector3(210, 0, -20), "f2": Vector3(350, 0, -140),
+		"f3": Vector3(70, 0, -140), "f4": Vector3(210, 0, -210),
+		"x1": Vector3(-50, 0, -70), "x2": Vector3(400, 0, -140), "x3": Vector3(210, 0, -260),
+	}
+	z.marker_dir = {"start": Vector3(1, 0, 0), "s_subida": Vector3(-1, 0, 0), "s_lista": Vector3(0, 0, -1), "s_pile": Vector3(1, 0, 0),
+		"f1": Vector3(0, 0, -1), "f2": Vector3(-1, 0, 0), "f3": Vector3(1, 0, 0), "f4": Vector3(0, 0, 1)}
+	ResourceSaver.save(z, ZoneDef.DIR + z.id + ".tres")
+
+
+## Copacabana, the blocks behind the beach (ch4 O Major, 2026-12-08): Avenida Atlântica at the
+## bottom, Nossa Senhora de Copacabana through the middle, the bank on the corner, Posto Seis east.
+func _copa_grade() -> void:
+	var z := ZoneDef.new()
+	z.id = "copa_grade"
+	z.district = "copacabana"
+	z.title = "Copacabana"
+	var xs := [0.0, 90.0, 180.0, 270.0, 360.0, 450.0]
+	var zs := [0.0, -80.0, -160.0, -240.0]
+	_grid(z, xs, zs, [[1, 2, "v"]], [[Vector2i(0, 1), Vector3(-60, 0, -80)], [Vector2i(5, 1), Vector3(510, 0, -80)], [Vector2i(2, 3), Vector3(180, 0, -300)]],
+		"mixed", "mixed")
+	z.markers = {
+		"start": Vector3(30, 0, 0),
+		# Expropriação stage 1: the bank on Nossa Senhora, the swap car up the hill street.
+		"s_banco": Vector3(40, 0, -160), "banco": Vector3(225, 0, -160), "troca": Vector3(180, 0, -270),
+		"c1": Vector3(90, 0, -40), "c2": Vector3(360, 0, -200), "c3": Vector3(450, 0, -120), "c4": Vector3(225, 0, -80),
+		"h1": Vector3(90, 0, -200), "h2": Vector3(360, 0, -80), "h3": Vector3(270, 0, -240), "h4": Vector3(0, 0, -200),
+		"m1": Vector3(270, 0, -120), "m2": Vector3(405, 0, -160), "m3": Vector3(135, 0, -240),
+		"posto6": Vector3(450, 0, 0),
+		"x1": Vector3(-50, 0, -80), "x2": Vector3(500, 0, -80), "x3": Vector3(180, 0, -290),
+	}
+	z.marker_dir = {"start": Vector3(1, 0, 0), "s_banco": Vector3(1, 0, 0), "banco": Vector3(1, 0, 0)}
+	ResourceSaver.save(z, ZoneDef.DIR + z.id + ".tres")
+
+
 func _test_jobs() -> void:
 	var c := _base("zona_teste_coleta", "Teste: coleta no Porto", "coleta")
 	c.brief = "Pegue as três caixas (p1, p2, p3) em qualquer ordem e entregue no cais. Cada caixa dá mais 40 s."
