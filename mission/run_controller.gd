@@ -458,6 +458,11 @@ func _spawn_enemy(kind: String, offset: float, lane: float, role: String, model 
 		# The stock MG against the cargo van ran 12-13 s of trigger (bot and Daniel alike).
 		v.armour_hp = 100.0
 		v.chassis_hp = 180.0
+	elif kind == "van" and role == "target" and def.tier == 2:
+		# Tier-2 cargo van in a convoy (lapa_comboio 2026-12-08): 400 HP behind two escorts and the
+		# blindado ran 13-56 s of trigger per kill against the 4-8 s target; the bot won 1 in 6.
+		v.armour_hp = 115.0
+		v.chassis_hp = 200.0
 	v.name = "%s_%d" % [kind, enemies.size()]
 	add_child(v)
 	if xf is Transform3D:

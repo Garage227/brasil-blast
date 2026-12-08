@@ -200,6 +200,11 @@ func _physics_process(delta: float) -> void:
 		var here := district.lateral_of(vehicle.global_position, s)
 		if absf(here - want_lat) > 1.2:
 			want_v = minf(want_v, district.blocker_cap(vehicle, s, here, v))
+		_squeeze(delta, s, here, v)
+		if _squeeze_t > 0.0:
+			want_lat = _squeeze_lat
+			want_v = 5.0
+			use_point = false
 	if _lat_cmd == INF:
 		_lat_cmd = district.lateral_of(vehicle.global_position, s)
 	var rate := clampf(90.0 / maxf(v, 1.0), 2.5, 8.0) * delta     # m/s sideways: slower at speed
@@ -325,6 +330,43 @@ func _nav_goal() -> Vector3:
 	return _wander
 
 
+## Held behind something that isn't moving (a wreck, a dead-stopped car) with no lane to go to:
+## after 2 s, creep past it at walking pace on whichever side has room, backing off first if the
+## nose is already against it. Without this a wreck in a two-lane narrow stopped drivers for good.
+var _held := 0.0
+var _squeeze_t := 0.0
+var _squeeze_lat := 0.0
+
+func _squeeze(delta: float, s: float, here: float, v: float) -> void:
+	if _squeeze_t > 0.0:
+		_squeeze_t -= delta
+		return
+	var block: Array = district._blocker(vehicle, s, here, 22.0)
+	if v < 1.5 and not block.is_empty() and absf(float(block[3])) < 1.0 and not hold:
+		_held += delta
+	else:
+		_held = maxf(0.0, _held - delta * 2.0)
+		return
+	if _held < 2.0:
+		return
+	_held = 0.0
+	var bl: float = block[2]
+	var edge := 2.4 if district.narrow_at(s, 10.0) else District.ROAD_HALF - 1.3
+	var best := INF
+	for side in [signf(here - bl) if absf(here - bl) > 0.2 else 1.0, -signf(here - bl) if absf(here - bl) > 0.2 else -1.0]:
+		var cand := clampf(bl + side * 2.4, -edge, edge)
+		if absf(cand - bl) >= 2.0:
+			best = cand
+			break
+	if best == INF:
+		return
+	_squeeze_lat = best
+	_squeeze_t = 3.0
+	_lat_cmd = here
+	if float(block[1]) - s < 5.0:
+		_reverse = 0.7       # nose on it: back off a little first
+
+
 func _tactic_plan(delta: float) -> Dictionary:
 	if tactic == "ram" and vehicle.health_fraction() > 0.3:
 		return {}
@@ -341,7 +383,10 @@ func _tactic_plan(delta: float) -> Dictionary:
 		"flank":
 			# Passenger gun is on the right: sit on the target's left, unless it hugs that wall.
 			var side := -1.0 if tl > -3.5 else 1.0
-			var plan := {"lat": tl + side * 3.6, "v": clampf(tv + gap_s * 0.6, 0.0, top_kmh / 3.6)}
+			# Never parks to wait: a flanker dropping back for a slow player stopped dead at the mouth
+			# of the Lapa narrow, traffic piled up behind it into a wall and the convoy left
+			# untouched (loop_test lapa_comboio 2026-12-08). It drops back at 40 km/h instead.
+			var plan := {"lat": tl + side * 3.6, "v": clampf(tv + gap_s * 0.6, 11.0, top_kmh / 3.6)}
 			if _tac_phase == "swipe":
 				plan.lat = tl + side * 1.2
 				plan.v = tv + 2.0

@@ -85,7 +85,8 @@ func _physics_process(delta: float) -> void:
 		var en := []
 		for e in run.enemies:
 			en.append("%s:%s%d@%d%s" % [run.roles.get(e, "?"), "X" if e.is_wrecked else "", int(e.health_fraction() * 100), int(run.district.offset_of(e.global_position)),
-				("/%dkm/%s/up%.1f" % [int(e.kmh()), run.ai[e].mode if run.ai.has(e) else "-", e.global_transform.basis.y.y]) if log_from < 1.0e5 else ""])
+				("/%dkm/%s/up%.1f/lat%.1f%s" % [int(e.kmh()), run.ai[e].mode if run.ai.has(e) else "-", e.global_transform.basis.y.y,
+					run.district.lateral_of(e.global_position, run.district.offset_of(e.global_position)), ("/" + String(run.ai[e].tactic)) if run.ai.has(e) else ""]) if log_from < 1.0e5 else ""])
 		print("t=%5.1f s=%6.1f/%d lat=%5.1f up=%.2f v=%5.1f hp=%3d heat=%d | %s | %s" % [run.t, ps, int(run.district.length),
 			run.district.lateral_of(run.player.global_position, ps), run.player.global_transform.basis.y.y, run.player.kmh(), int(run.player.health_fraction() * 100), run.heat, run.objective_sub, " ".join(en)])
 		if run.traffic:

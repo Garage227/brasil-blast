@@ -83,10 +83,13 @@ func _physics_process(delta: float) -> void:
 	var info := []
 	for v in get_tree().get_nodes_in_group("vehicles"):
 		var car := v as BBVehicle
-		if car == null or car.is_wrecked or not car.is_inside_tree():
+		if car == null or not car.is_inside_tree():
 			continue
 		var cs := district.offset_of(car.global_position)
-		info.append([car, cs, district.lateral_of(car.global_position, cs), car.speed, car.team])
+		# Wrecks are published as parked civilians (speed 0, team 4) so drivers brake for them and
+		# go round, squeezing past if they must (AIDriver._squeeze): a wreck in the Lapa narrow held
+		# the player's test driver 20-40 s (loop_test lapa_comboio 2026-12-08).
+		info.append([car, cs, district.lateral_of(car.global_position, cs), 0.0 if car.is_wrecked else car.speed, 4 if car.is_wrecked else car.team])
 	district.traffic_info = info
 	# Recycle: far behind, far ahead, or wrecked for a while.
 	for car in cars.duplicate():
