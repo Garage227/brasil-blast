@@ -66,3 +66,11 @@ radio = Array[Dictionary]([{
 "text": "Chegaram em Niterói. O Major agora tem arma pra uma guerra.",
 "who": "Sônia Faísca"
 }])
+dev_slot = "landmark"
+dev_archetype = "Interceptar"
+dev_map_type = "Corredor"
+dev_route_km = 4.2
+dev_minutes_min = 1.5
+dev_minutes_max = 3.0
+dev_difficulty = 12
+dev_story_weight = 1

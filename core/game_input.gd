@@ -20,9 +20,7 @@ const KEYS := {
 	"look_back": [KEY_B],
 	"look_left": [KEY_1],          ## cockpit glance (feel pass): hold to look out of the side window
 	"look_right": [KEY_3],
-	"pixel_scale_cycle": [KEY_F8],
 	"time_of_day": [KEY_F9],
-	"ps1_dial": [KEY_F10],
 	"pause": [KEY_ESCAPE, KEY_P],
 	"fire_secondary": [KEY_X],
 	"fire_heavy": [KEY_F],
@@ -33,6 +31,7 @@ const KEYS := {
 	"boost": [KEY_SHIFT],
 	"radio_next": [KEY_N],         ## car radio: next on the dial (core/car_radio.gd)
 	"radio_skip": [KEY_K],         ## tape deck: next song
+	"bug_report": [KEY_F2],        ## anywhere: screenshot + log + game state to user://relatorios/ (F8 would stop the editor's run)
 }
 
 ## How each weapon is fired on keyboard+mouse, for the HUD and the garage. The pad text is built
@@ -364,8 +363,12 @@ func button_name(b: int) -> String:
 	return str(BUTTON_NAMES.get(b, "?" if b < 0 else "Botão %d" % b))
 
 
-## F11 anywhere: windowed ⇄ borderless fullscreen (the choice is saved).
+## F11 anywhere: windowed ⇄ borderless fullscreen (the choice is saved). F2 anywhere: bug report.
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("bug_report"):
+		var path := save_bug_report()
+		_report_toast("Relatório salvo: " + path.get_file() if path != "" else "Não deu pra salvar o relatório")
+		return
 	if event.is_action_pressed("fullscreen"):
 		Game.settings.window_mode = "windowed" if Game.settings.get("window_mode", "borderless") != "windowed" else "borderless"
 		Game.apply_display()
@@ -375,3 +378,51 @@ func _unhandled_input(event: InputEvent) -> void:
 func _ensure(action: String) -> void:
 	if not InputMap.has_action(action):
 		InputMap.add_action(action, 0.2)
+
+
+# ---------------------------------------------------------------- bug report (F2)
+
+## One keypress for testers: a screenshot, the tail of the engine log and the game state in
+## user://relatorios/<stamp>.{png,txt}. Returns the .txt path ("" on failure). 2026-12-08.
+func save_bug_report(note := "") -> String:
+	var dir := "user://relatorios"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var stamp := Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
+	var base := "%s/%s" % [dir, stamp]
+	var img: Image = null
+	if DisplayServer.get_name() != "headless" and get_viewport() and get_viewport().get_texture():
+		img = get_viewport().get_texture().get_image()
+	if img:
+		img.save_png(base + ".png")
+	var lines: Array[String] = []
+	lines.append("Brasil Blast bug report %s" % Time.get_datetime_string_from_system())
+	if note != "":
+		lines.append("Note: " + note)
+	lines.append("Godot %s · %s · %s" % [Engine.get_version_info().string, OS.get_name(), RenderingServer.get_video_adapter_name()])
+	lines.append("Window %s mode %s · fps %d" % [DisplayServer.window_get_size(), Game.settings.get("window_mode", "?"), Engine.get_frames_per_second()])
+	lines.append("Scene: %s" % (get_tree().current_scene.scene_file_path if get_tree().current_scene else "?"))
+	lines.append("Job: %s · tier %d · car %s · cash %d · day %d" % [Game.current_job, Game.tier, Game.current_car, Game.cash, Game.day])
+	lines.append("Condition: %s" % JSON.stringify(Game.condition))
+	lines.append("Settings: %s" % JSON.stringify(Game.settings))
+	lines.append("Campaign: %s" % JSON.stringify(Game.campaign))
+	lines.append("")
+	lines.append("---- log tail ----")
+	var logp := str(ProjectSettings.get_setting("debug/file_logging/log_path", "user://logs/godot.log"))
+	var f := FileAccess.open(logp, FileAccess.READ)
+	if f:
+		var txt := f.get_as_text()
+		lines.append(txt.substr(maxi(0, txt.length() - 12000)))
+	var out := FileAccess.open(base + ".txt", FileAccess.WRITE)
+	if out == null:
+		return ""
+	out.store_string("\n".join(lines))
+	out.close()
+	return base + ".txt"
+
+
+func _report_toast(text: String) -> void:
+	for n in get_tree().get_nodes_in_group("run_hud"):
+		if n.has_method("toast"):
+			n.toast(text)
+			return
+	print(text)

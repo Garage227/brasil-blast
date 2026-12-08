@@ -27,7 +27,8 @@ static func fill(uv: VBoxContainer) -> void:
 		uv.add_child(UIStyle.label("Reforço de chassi: completo (%d/%d)" % [lv, Arsenal.REINFORCE.size()], 12, UIStyle.DIM))
 	elif Game.playtest or Game.tier >= int(st[0]):
 		var line := "+%d kg de carga%s, +%d kg no carro" % [int(st[2]), ", +1 vaga atrás" if int(st[3]) > 0 and Arsenal.capacity(car, "rear") > 0 else "", int(st[4])]
-		var b := UIStyle.button("Reforço de chassi %d: %s" % [lv + 1, Game.money(int(st[1]))], func(): Game.buy_reinforce(), int(st[1]) <= Game.cash)
+		var rp := Game.reinforce_price()
+		var b := UIStyle.button("Reforço de chassi %d: %s" % [lv + 1, Game.money(rp)], func(): Game.buy_reinforce(), rp <= Game.cash)
 		b.tooltip_text = line
 		uv.add_child(b)
 		uv.add_child(UIStyle.label(line, 11, UIStyle.DIM))
@@ -45,7 +46,7 @@ static func fill(uv: VBoxContainer) -> void:
 	# Stripped guns of kinds you already own.
 	if not Game.weapon_salvage.is_empty():
 		uv.add_child(UIStyle.label("Armas de destroço no pátio", 15, UIStyle.ORANGE))
-		uv.add_child(UIStyle.wrap("Arma igual à sua tirada de um destroço: 60% de desconto no próximo Mk, ou venda.", 12, UIStyle.DIM, 300))
+		uv.add_child(UIStyle.wrap("Arma igual à sua tirada de um destroço: %d%% de desconto no próximo Mk, ou venda." % roundi(Game.SALVAGE_DISCOUNT * 100.0), 12, UIStyle.DIM, 300))
 		for id in Game.weapon_salvage:
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 10)
@@ -57,7 +58,7 @@ static func fill(uv: VBoxContainer) -> void:
 
 
 static func _name(id: String) -> String:
-	return str(Game.WEAPONS.get(id, {}).get("name", WeaponSystem.SPECS.get(id, {}).get("name", id)))
+	return str(Arsenal.NAMES.get(id, WeaponSystem.SPECS.get(id, {}).get("name", id)))
 
 
 static func _row(uv: VBoxContainer, id: String, cap: int) -> void:
@@ -101,4 +102,4 @@ static func _row(uv: VBoxContainer, id: String, cap: int) -> void:
 	elif not Game.weapon_available(id):
 		btns.add_child(UIStyle.label("libera na faixa %d" % int(info.tier), 13, UIStyle.DIM))
 	else:
-		btns.add_child(UIStyle.button("Comprar %s" % Game.money(int(info.price)), func(): Game.buy_weapon(id), int(info.price) <= Game.cash))
+		btns.add_child(UIStyle.button("Comprar %s" % Game.money(Game.weapon_price(id)), func(): Game.buy_weapon(id), Game.weapon_price(id) <= Game.cash))

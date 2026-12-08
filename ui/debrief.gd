@@ -84,10 +84,11 @@ func _ready() -> void:
 	# Money, line by line; costs in red. TOTAL is what the cash actually moved.
 	var lines := []
 	if r.success:
-		lines.append(["Pagamento", Game.money(def.pay), true])
+		lines.append(["Pagamento", Game.money(Game.job_pay(def)), true])
 		var wb := int(r.get("weather_bonus", 0))
-		if r.bonus - wb > 0:
-			lines.append(["Bônus (escoltas, tempo)", Game.money(r.bonus - wb), true])
+		var other := int(r.bonus) - wb
+		if other > 0:
+			lines.append(["Bônus (escoltas, tempo)", Game.money(other), true])
 		if wb > 0:
 			lines.append(["Adicional de %s" % Weather.label(r.get("weather", "rain")).to_lower(), Game.money(wb), true])
 	if r.scrap_cash > 0:
@@ -159,8 +160,8 @@ func _ready() -> void:
 	if int(r.get("best_chain", 0)) > 1:
 		_stat(stats, "SEQUÊNCIA", "×%d" % int(r.best_chain))
 	_stat(stats, "CARRO", "%d%%" % int(_avg()))
-	vb.add_child(UIStyle.label("A gambiarra grátis deixou tudo em pelo menos 60%.", 14, UIStyle.DIM))
-	if cond_before < 60.0 and r.totalled:
+	vb.add_child(UIStyle.label("A gambiarra grátis deixou tudo em pelo menos %d%%." % int(Game.GAMBIARRA_FLOOR), 14, UIStyle.DIM))
+	if cond_before < Game.GAMBIARRA_FLOOR and r.totalled:
 		vb.add_child(UIStyle.label("O carro voltou no guincho.", 15, UIStyle.BAD))
 	if Game.tier > tier0:
 		vb.add_child(_note("SUBIU DE FAIXA: agora é a faixa %d. O ferro-velho tem peças melhores." % Game.tier))

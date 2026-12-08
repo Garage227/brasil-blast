@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mb"]
+
+[resource]
+script = ExtResource("1_mb")
+id = "lapa_turibio"
+title = "O Banqueiro do Bicho"
+type = "chefe"
+tier = 2
+requires = PackedStringArray()
+district = "lapa"
+time_of_day = "night"
+pay = 5000
+reputation = 12
+chapter = ""
+phone_text = "Bigode: \"O Seu Turíbio mandou cobrar uma dívida que não é tua. Ele roda a Lapa no carro dourado e chama a turma pelo número.\""
+brief = "O Seu Turíbio, banqueiro do bicho, roda a Lapa no Barão Dourado e chama capangas pelo número: o Burro bate, o Leão atira, a Cobra derrama óleo, o Macaco faz fumaça. O porta-malas dele tá cheio de dinheiro: cada tiro na traseira espalha nota, e a nota é tua."
+time_limit = 240.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Olha o carro dourado. Ele não dirige, ele desfila.",
+"who": "Bigode"
+}, {
+"event": "boss_call",
+"text": "Chamou mais um pelo número! Olha o bicho!",
+"who": "Bigode"
+}, {
+"event": "boss_weak",
+"text": "O porta-malas! Tá chovendo dinheiro!",
+"who": "Bigode"
+}, {
+"event": "boss_phase2",
+"text": "Ele tá ficando nervoso. Liga pra todo mundo.",
+"who": "Bigode"
+}, {
+"event": "boss_phase3",
+"text": "Ele vai fugir com o dinheiro! Não deixa!",
+"who": "Bigode"
+}, {
+"event": "boss_escape",
+"text": "Fugiu. Banqueiro sempre foge.",
+"who": "Bigode"
+}, {
+"event": "win",
+"text": "O banqueiro quebrou. Hoje deu Juca na cabeça.",
+"who": "Bigode"
+}, {
+"event": "lose",
+"text": "Perdeu, Juca. Hoje deu zebra.",
+"who": "Bigode"
+}])
+weather = "clear"
+layout = "lapa_centro"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "start"
+}, {
+"boss": "seu_turibio",
+"kind": "chefe",
+"spawn": "m1"
+}])
+dev_archetype = "Chefao: chama pelo numero (Seu Turibio)"
+dev_area_km2 = 0.12
+dev_difficulty = 9
+dev_gap_m = 0.0
+dev_map_type = "Grade"
+dev_minutes_max = 5.0
+dev_minutes_min = 3.0
+dev_slot = "landmark"
+dev_story_weight = 1

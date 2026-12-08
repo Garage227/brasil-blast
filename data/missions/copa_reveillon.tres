@@ -54,3 +54,11 @@ radio = Array[Dictionary]([{
 "who": "Rádio PX"
 }])
 landmark = "reveillon"
+dev_slot = "landmark"
+dev_archetype = "Fuga"
+dev_map_type = "Corredor"
+dev_route_km = 3.9
+dev_minutes_min = 3.0
+dev_minutes_max = 4.0
+dev_difficulty = 12
+dev_story_weight = 1

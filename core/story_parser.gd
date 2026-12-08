@@ -17,7 +17,7 @@ extends RefCounted
 const KINDS := ["scene", "phone", "news", "card", "radio", "dj"]
 const HEADER_KEYS := ["on", "if", "kind", "title", "once", "priority", "station", "note", "speaker", "number", "chapter", "replaces"]
 const DIRECTIVES := ["shot", "music", "sfx", "wait", "set", "clear", "cash", "news", "card", "label", "goto", "if", "end",
-	"letterbox", "fade", "tape", "radio", "ring", "hangup", "camera", "freeze"]
+	"letterbox", "fade", "tape", "radio", "ring", "hangup", "camera", "freeze", "cine", "logo"]
 const TRIGGERS := ["prologue", "new_career", "hub", "chapter", "job_accept", "job_start", "job_event", "job_won", "job_lost",
 	"tier", "debt_missed", "debt_paid", "career_end", "manual"]
 const DEFAULT_ONCE := {"scene": true, "phone": true, "news": true, "card": true, "radio": false, "dj": true}
@@ -287,14 +287,20 @@ static func _directive(name: String, rest: String, file: String, ln: int, errors
 				errors.append("%s:%d: [sfx: nome]" % [file, ln])
 				return {}
 			st["name"] = a.args[0]
-		"card":
+		"card", "logo":
 			# [card: Este é o Tião Cromado. | Cometa GT 1971. Chora quando perde. | who=tiao]
 			var parts := rest.split("|")
 			st["title"] = parts[0].strip_edges() if parts.size() > 0 else ""
-			st["sub"] = parts[1].strip_edges() if parts.size() > 1 else ""
-			for i in range(2, parts.size()):
-				var kv2 := split_args(parts[i].strip_edges())
-				st.kv.merge(kv2.kv, true)
+			st["sub"] = ""
+			st.kv = {}
+			for i in range(1, parts.size()):
+				var part := parts[i].strip_edges()
+				# A part made only of key=value pairs is settings (who=, bars=), not the dry line.
+				var kv2 := split_args(part)
+				if i >= 2 or (kv2.args.is_empty() and not kv2.kv.is_empty()):
+					st.kv.merge(kv2.kv, true)
+				else:
+					st.sub = part
 		"news":
 			st["fields"] = {}
 			if rest != "":

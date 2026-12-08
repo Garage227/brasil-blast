@@ -6,14 +6,20 @@ extends Node
 ## Warnings: unknown speakers, flags read but never set, long subtitles, real-song slots without
 ## a file. Also prints VO coverage. The preview scene shows the same list (tools/story_preview.tscn).
 
-const EVENTS := ["half", "hurry", "win", "lose", "backup", "heat_down", "block", "target_down", "ally_hurt", "ambush",
+const EVENTS := ["wait", "wait_half", "alarm_early", "escape", "crew_hit", "stage_2", "stage_3", "stage_4", "stage_5", "cf_stopped", "cf_half", "isca_half", "isca_done", "noticed", "tape_half", "tape_last", "half", "hurry", "win", "lose", "backup", "heat_down", "block", "target_down", "ally_hurt", "ambush",
 	"go", "heli_hover", "heli_rockets", "heli_phase2", "heli_phase3", "heli_down",
+	"boss_hidden", "boss_strike", "boss_weak", "boss_phase2", "boss_phase3", "boss_escape",
+	"wave_2", "wave_3", "boss_drums", "boss_volley", "boss_call", "boss_glare", "boss_harpoon", "boss_free", "boss_slab", "boss_pinch", "boss_twin_down",
 	"pickup", "loaded", "alarm", "crane", "reveal"]   # zone jobs (mission/zone_job.gd)
-const SHOT_KEYS := ["district", "tod", "weather", "at", "cam", "move", "cars", "burn", "people", "landmark", "fov", "time", "img", "left", "right", "wear"]
+const SHOT_KEYS := ["district", "tod", "weather", "at", "cam", "move", "cars", "burn", "people", "landmark", "fov", "time", "img", "left", "right", "wear",
+	"chase", "speed", "gap", "on", "driver", "park", "bars", "mus", "shake", "pass", "seat_y", "seat_z",
+	"lens", "zoom", "cover", "who", "single", "block", "spot", "hold", "car", "from", "to", "face", "gun_h", "prop", "focus"]   # 2026-12-08 coverage/lens kit
 const TODS := ["noon", "dusk", "night", "dawn", "sunrise", "day"]
 const WEATHERS := ["clear", "overcast", "rain", "storm"]
-const CAMS := ["wide", "low", "side", "front", "sky", "skyline", "cockpit", "close"]
-const MOVES := ["none", "push", "pull", "pan", "orbit", "rise"]
+const CAMS := ["wide", "low", "side", "front", "sky", "skyline", "cockpit", "close",
+	"heli", "bumper", "track", "chase", "hood", "passby", "across", "ground",
+	"single", "insert", "phone", "behind"]   # the last row: chase= rigs (ui/cine_rig.gd)
+const MOVES := ["none", "push", "pull", "pan", "orbit", "rise", "zoom", "zoomout"]
 const ENEMY_KINDS := ["sedan", "pickup", "van", "blindado", "patrol", "wagon", "rival", "coupe", "besouro", "police"]
 const LINE_MAX := 220
 
@@ -65,7 +71,7 @@ func check() -> Dictionary:
 			"job_event":
 				if p.size() < 3 or (p[1] != "*" and not jobs.has(p[1])):
 					errors.append("%s: trampo desconhecido em 'on: %s'" % [at, b.on])
-				elif not p[2] in EVENTS:
+				elif not p[2] in EVENTS and not p[2].begins_with("crew_"):
 					warnings.append("%s: evento '%s' não é disparado pelo jogo (eventos: %s)" % [at, p[2], ", ".join(EVENTS)])
 			"tier", "chapter":
 				if p.size() < 2 or not int(p[1]) in [1, 2, 3, 4]:
@@ -118,6 +124,8 @@ func check() -> Dictionary:
 					if Sfx.stream(st.name) == null:
 						errors.append("%s: som '%s' não existe em audio/" % [sat, st.name])
 	for f in flags_read:
+		if f.begins_with("preso_") or f.begins_with("morto_") or f.begins_with("salvou_"):
+			continue                 # crew flags are set by the game (mission/crew_wing.gd)
 		if not flags_set.has(f):
 			warnings.append("flag '%s' é lida (if:) mas nenhum beat a liga ([set: %s] ou escolha)" % [f, f])
 	for f in flags_set:
@@ -167,7 +175,8 @@ func _check_shot(st: Dictionary, at: String) -> void:
 			errors.append("%s: cam '%s' (use: %s)" % [at, kv.cam, ", ".join(CAMS)])
 		if kv.has("move") and not kv.move in MOVES:
 			errors.append("%s: move '%s' (use: %s)" % [at, kv.move, ", ".join(MOVES)])
-		for c in str(kv.get("cars", "")).split(",", false):
+		for c0 in str(kv.get("cars", "")).split(",", false):
+			var c := c0.get_slice(":", 0)   # a car can carry a colour: sedan:#101012
 			if not Game.CARS.has(c) and not c in ENEMY_KINDS:
 				errors.append("%s: carro '%s' (Game.CARS ou %s)" % [at, c, ", ".join(ENEMY_KINDS)])
 		for c in str(kv.get("people", "")).split(",", false):

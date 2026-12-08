@@ -506,5 +506,7 @@ func play_music(cue: String, volume_db := -7.0) -> String:
 	if m.stream == null:
 		push_warning("Story: music cue '%s' has nothing to play" % cue)
 		return ""
-	Sfx.music_custom("story:" + cue, m.stream, volume_db)
+	# A cue scored to picture ("once": the opening) starts dead on and plays through once.
+	var once := bool(music_cues.get(cue, {}).get("once", false))
+	Sfx.music_custom("story:" + cue, m.stream, volume_db + (3.0 if once else 0.0), not once, 0.0 if once else 1.2)
 	return m.label

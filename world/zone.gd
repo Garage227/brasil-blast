@@ -251,6 +251,33 @@ func nodes_in(r: Rect2) -> PackedInt32Array:
 ## The way from `from` (heading `fwd`) to `to` through the streets, as a ZoneRoute (a child of
 ## the zone). Chooses which end of the current street to leave by, avoiding U-turns.
 func route(from: Vector3, fwd: Vector3, to: Vector3) -> ZoneRoute:
+	var rp := _route_points(from, fwd, to)
+	var cp: Array[Vector3] = rp[0]
+	var ce: Array[int] = rp[1]
+	var r := ZoneRoute.new()
+	r.name = "Route"
+	r.zone = self
+	r.dest = to
+	r.traffic_info = traffic_info
+	add_child(r)
+	var c := _rounded_curve(cp)
+	var span_s := PackedFloat32Array()
+	var span_h := PackedFloat32Array()
+	for i in cp.size() - 1:
+		span_s.append(maxf(0.0, c.get_closest_offset(cp[i]) - (CORNER_R if i > 0 else 0.0)))
+		var e: int = ce[mini(i, ce.size() - 1)]
+		span_h.append(ZoneDef.profile(zdef.edges[e].get("profile", "street")).half)
+	r.setup(c, span_s, span_h)
+	return r
+
+
+## The corner points of the way from `from` (heading `fwd`) to `to` through the street graph,
+## without building a route node: the HUD's guide line and arrow (Ch1 polish phase 3).
+func path_points(from: Vector3, fwd: Vector3, to: Vector3) -> Array[Vector3]:
+	return _route_points(from, fwd, to)[0]
+
+
+func _route_points(from: Vector3, fwd: Vector3, to: Vector3) -> Array:
 	var se := nearest_edge(from)
 	var de := nearest_edge(to)
 	var pts: Array[Vector3] = []
@@ -305,21 +332,7 @@ func route(from: Vector3, fwd: Vector3, to: Vector3) -> ZoneRoute:
 			ce[-1] = eds[i]
 	if cp.size() < 2:
 		cp.append(cp[0] + (fwd if fwd.length() > 0.1 else Vector3.FORWARD) * 6.0)
-	var r := ZoneRoute.new()
-	r.name = "Route"
-	r.zone = self
-	r.dest = to
-	r.traffic_info = traffic_info
-	add_child(r)
-	var c := _rounded_curve(cp)
-	var span_s := PackedFloat32Array()
-	var span_h := PackedFloat32Array()
-	for i in cp.size() - 1:
-		span_s.append(maxf(0.0, c.get_closest_offset(cp[i]) - (CORNER_R if i > 0 else 0.0)))
-		var e: int = ce[mini(i, ce.size() - 1)]
-		span_h.append(ZoneDef.profile(zdef.edges[e].get("profile", "street")).half)
-	r.setup(c, span_s, span_h)
-	return r
+	return [cp, ce]
 
 
 ## A curve through the points with a rounded corner (radius up to CORNER_R) at each turn.

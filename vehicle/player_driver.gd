@@ -21,12 +21,21 @@ var _pad_live := {}             ## device -> true once the stick moved away from
 var using_pad := false
 var hold := false               ## start-line countdown: brakes on, revs allowed
 var suspended := false          ## a crash cam's autopilot drives instead (RunController._crash_hold)
+var _gearbox_for: BBVehicle      ## the vehicle that got the saved gearbox setting (Options > Jogo)
+
+
+func _ready() -> void:
+	# Options changed (pause menu included): pick up the gearbox setting again.
+	Game.display_changed.connect(func(): _gearbox_for = null)
 
 
 func _physics_process(delta: float) -> void:
 	if vehicle == null or suspended:
 		_kb_steer = 0.0
 		return
+	if _gearbox_for != vehicle:
+		_gearbox_for = vehicle
+		vehicle.manual_gearbox = str(Game.settings.get("gearbox", "auto")) == "manual"
 	var t := vehicle.tuning
 	# Keyboard.
 	var kb_dir := Input.get_action_raw_strength("steer_right") - Input.get_action_raw_strength("steer_left")
@@ -82,6 +91,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		vehicle.shift(-1)
 	elif event.is_action_pressed("gearbox_mode"):
 		vehicle.manual_gearbox = not vehicle.manual_gearbox
+		Game.settings["gearbox"] = "manual" if vehicle.manual_gearbox else "auto"
+		Game.save_settings()
 
 
 func _trigger(v: float) -> float:

@@ -1,0 +1,246 @@
+[gd_resource type="Resource" script_class="ZoneDef" format=3]
+
+[ext_resource type="Script" path="res://world/zone_def.gd" id="1_pno3w"]
+
+[resource]
+script = ExtResource("1_pno3w")
+id = "copa_grade"
+district = "copacabana"
+title = "Copacabana"
+nodes = PackedVector3Array(0, 0, 0, 90, 0, 0, 180, 0, 0, 270, 0, 0, 360, 0, 0, 450, 0, 0, 0, 0, -80, 90, 0, -80, 180, 0, -80, 270, 0, -80, 360, 0, -80, 450, 0, -80, 0, 0, -160, 90, 0, -160, 180, 0, -160, 270, 0, -160, 360, 0, -160, 450, 0, -160, 0, 0, -240, 90, 0, -240, 180, 0, -240, 270, 0, -240, 360, 0, -240, 450, 0, -240, -60, 0, -80, 510, 0, -80, 180, 0, -300)
+edges = Array[Dictionary]([{
+"a": 0,
+"b": 1,
+"dress": "mixed",
+"profile": "avenue"
+}, {
+"a": 1,
+"b": 2,
+"dress": "mixed",
+"profile": "avenue"
+}, {
+"a": 2,
+"b": 3,
+"dress": "mixed",
+"profile": "avenue"
+}, {
+"a": 3,
+"b": 4,
+"dress": "mixed",
+"profile": "avenue"
+}, {
+"a": 4,
+"b": 5,
+"dress": "mixed",
+"profile": "avenue"
+}, {
+"a": 6,
+"b": 7,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 7,
+"b": 8,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 8,
+"b": 9,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 9,
+"b": 10,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 10,
+"b": 11,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 12,
+"b": 13,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 13,
+"b": 14,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 14,
+"b": 15,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 15,
+"b": 16,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 16,
+"b": 17,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 18,
+"b": 19,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 19,
+"b": 20,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 20,
+"b": 21,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 21,
+"b": 22,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 22,
+"b": 23,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 0,
+"b": 6,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 6,
+"b": 12,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 12,
+"b": 18,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 1,
+"b": 7,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 7,
+"b": 13,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 13,
+"b": 19,
+"dress": "mixed",
+"profile": "alley"
+}, {
+"a": 2,
+"b": 8,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 8,
+"b": 14,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 14,
+"b": 20,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 3,
+"b": 9,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 9,
+"b": 15,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 15,
+"b": 21,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 4,
+"b": 10,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 10,
+"b": 16,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 16,
+"b": 22,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 5,
+"b": 11,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 11,
+"b": 17,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 17,
+"b": 23,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 6,
+"b": 24,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 11,
+"b": 25,
+"dress": "mixed",
+"profile": "street"
+}, {
+"a": 20,
+"b": 26,
+"dress": "mixed",
+"profile": "street"
+}])
+markers = {
+"banco": Vector3(225, 0, -160),
+"c1": Vector3(90, 0, -40),
+"c2": Vector3(360, 0, -200),
+"c3": Vector3(450, 0, -120),
+"c4": Vector3(225, 0, -80),
+"h1": Vector3(90, 0, -200),
+"h2": Vector3(360, 0, -80),
+"h3": Vector3(270, 0, -240),
+"h4": Vector3(0, 0, -200),
+"m1": Vector3(270, 0, -120),
+"m2": Vector3(405, 0, -160),
+"m3": Vector3(135, 0, -240),
+"posto6": Vector3(450, 0, 0),
+"s_banco": Vector3(40, 0, -160),
+"start": Vector3(30, 0, 0),
+"troca": Vector3(180, 0, -270),
+"x1": Vector3(-50, 0, -80),
+"x2": Vector3(500, 0, -80),
+"x3": Vector3(180, 0, -290)
+}
+marker_dir = {
+"banco": Vector3(1, 0, 0),
+"s_banco": Vector3(1, 0, 0),
+"start": Vector3(1, 0, 0)
+}
+ring = Array[Rect2]([Rect2(-60, -300, 38, 300), Rect2(472, -300, 38, 300), Rect2(-60, -300, 570, 38), Rect2(-60, 26, 570, 36)])
+fillers = Array[Rect2]([Rect2(22, -58, 46, 36), Rect2(112, -58, 46, 36), Rect2(202, -58, 46, 36), Rect2(292, -58, 46, 36), Rect2(382, -58, 46, 36), Rect2(22, -138, 46, 36), Rect2(112, -138, 46, 36), Rect2(202, -138, 46, 36), Rect2(292, -138, 46, 36), Rect2(382, -138, 46, 36), Rect2(22, -218, 46, 36), Rect2(112, -218, 46, 36), Rect2(202, -218, 46, 36), Rect2(292, -218, 46, 36), Rect2(382, -218, 46, 36)])
+spine = PackedInt32Array(0, 5, 23, 18, 0)
+exits = PackedInt32Array(24, 25, 26)

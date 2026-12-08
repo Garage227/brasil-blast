@@ -239,7 +239,7 @@ def compose(name, cue):
 
 
 def render(name, cue, sf2):
-    s, length = compose(name, cue)
+    s, length = compose_abertura() if name == "abertura" else compose(name, cue)
     syn = tinysoundfont.Synth(samplerate=SR, gain=-4)
     sf = syn.sfload(sf2)
     syn.program_select(BASS, sf, 0, 36 if cue["slap"] else 33)
@@ -278,6 +278,9 @@ def render(name, cue, sf2):
     n = int(length * SR)
     loop = out[:n].copy()
     loop[: total - n] += out[n:]
+    if name == "abertura":
+        loop = out                      # scored to picture: keep the ring-out, no loop
+    
     raw = os.path.join("/tmp", f"bb_{name}.f32")
     loop.astype(np.float32).tofile(raw)
     dst = os.path.join(OUT, f"music_{name}{'_calm' if STEM == 'calm' else ''}.ogg")
@@ -290,7 +293,207 @@ def render(name, cue, sf2):
     print(f"music_{name}.ogg {length:.1f}s ({len(s.ev)//2} notes)")
 
 
+
+# ---------------------------------------------------------------- the opening montage
+# "abertura" is not a loop: it is scored to the opening cutscene's shot list. The cut list is
+# read from the roteiro (data/story/roteiro/01_abertura.story, beat abertura_akira): every
+# [shot ... bars=N mus=...] and [card ... bars=N] is a segment, so a cut always lands on a bar
+# and gets its hit, a freeze-frame card stops the band (Cidade de Deus), the [logo] shot is the
+# big hit, and the end lands on the last bar. Change the edit there, re-run this, and the music
+# follows. Run: python3 tools/make_music.py ~/sf/GeneralUser-GS.sf2 abertura
+ABERTURA = dict(bpm=120, swing=0.54, seed=11, prog=["Em9", "Em9", "A13", "A13", "Cmaj7", "B7#9", "Em9", "B7#9"],
+                kick="x..x..x.x.x...x.", snare="....X..g.g..X.gg", hat="xXxxxXxxxXxxxXxx",
+                bass="R.-R.oR.-.R.boR.", bass_b="R.oR-.5.R.oR.b5o", clav="x.xx.x.xx.x.x.xx", gtr="..x...x...x...x.",
+                lead=BRASS, lead_prog=61, slap=True)
+STORY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "story", "roteiro", "01_abertura.story")
+
+
+def abertura_segments(path=STORY, beat="abertura_akira"):
+    import re
+    segs, inside = [], False
+    for line in open(path, encoding="utf-8"):
+        line = line.strip()
+        if line.startswith("=== "):
+            inside = line[4:].strip() == beat
+            continue
+        if not inside or not line.startswith("["):
+            continue
+        kv = dict(re.findall(r"(\w+)=([^\s\]|]+)", line))
+        if line.startswith("[cine:"):
+            ABERTURA["bpm"] = int(float(kv.get("bpm", 120)))
+        elif line.startswith("[shot:"):
+            segs.append({"kind": "shot", "bars": int(float(kv.get("bars", 2))), "mus": kv.get("mus", "groove"),
+                         "cam": kv.get("cam", "")})
+        elif line.startswith("[card:"):
+            segs.append({"kind": "card", "bars": int(float(kv.get("bars", 1))), "mus": "card"})
+        elif line.startswith("[logo:") and segs:
+            segs[-1]["mus"] = "hit"
+    return segs
+
+
+def compose_abertura():
+    cue = ABERTURA
+    segs = abertura_segments()
+    s = Score(cue)
+    st = lambda bar, i: s.step_time(bar, i)
+    six = s.beat / 4.0
+    bar, g = 0, 0
+    lead_motif = None
+    em_root, em = chord("Em9")
+
+    def stab(b, step=0, vel=116, big=True):
+        r, ints = chord(cue["prog"][g % len(cue["prog"])]) if False else (em_root, chord("E7#9")[1])
+        s.note(st(b, step), DRUMS, CRASH, vel, 1.8)
+        s.note(st(b, step), DRUMS, KICK, 120, 0.1)
+        s.note(st(b, step), DRUMS, SNARE, 110 if big else 80, 0.1)
+        for n_ in voicing(r, ints, 70):
+            s.note(st(b, step), BRASS, n_, vel, s.beat * (1.4 if big else 0.6), 0.002)
+        for n_ in voicing(r, ints[:3], 60):
+            s.note(st(b, step), KEYS, n_, 90, s.beat * 1.2, 0.002)
+        s.note(st(b, step), BASS, 28, 118, s.beat * 1.5, 0.002)
+
+    for si, seg in enumerate(segs):
+        kind, mus, n = seg["kind"], seg["mus"], seg["bars"]
+        nxt = segs[si + 1] if si + 1 < len(segs) else None
+        prev = segs[si - 1] if si > 0 else None
+        for k in range(n):
+            b = bar + k
+            first = k == 0
+            last = k == n - 1
+            if kind == "card":
+                # Freeze frame: one hit, then the band holds its breath; a clock ticks.
+                if first:
+                    stab(b, 0, 118)
+                    s.note(st(b, 8), DRUMS, CUICA_OPEN, 84, 0.4)
+                for i in range(4, 16, 4):
+                    s.note(st(b, i), DRUMS, SIDE, 46, 0.05)
+                if n > 1:
+                    # A long card (the Major): a low organ and a heartbeat on the bass.
+                    for n_ in voicing(em_root, [0, 3, 7, 10], 52):
+                        s.note(st(b, 0), PAD, n_, 58, s.beat * 3.9, 0.0)
+                    for i in (0, 3):
+                        s.note(st(b, i), BASS, 28, 96 if i == 0 else 70, six * 1.5)
+                        s.note(st(b, i), DRUMS, KICK, 90 if i == 0 else 64, 0.1)
+                if last and nxt is not None:
+                    for i, tom in zip(range(12, 16), [TOM_HI, TOM_HI, TOM_MID, TOM_LO]):
+                        s.note(st(b, i), DRUMS, tom, 96, 0.1)
+                continue
+            sym = cue["prog"][g % len(cue["prog"])]
+            root, ints = chord(sym)
+            if mus == "intro":
+                # Engines in the dark: low pulse, hats rising, cuíca, Rhodes cloud; every cut a tom hit.
+                ramp = (bar + k) / max(1, sum(x["bars"] for x in segs if x["mus"] == "intro"))
+                for i in range(0, 16, 4):
+                    s.note(st(b, i), DRUMS, KICK, int(70 + 40 * ramp), 0.1)
+                for i in range(16):
+                    s.note(st(b, i), DRUMS, HAT, int(30 + 50 * ramp + (16 if i % 4 == 0 else 0)), 0.05)
+                s.note(st(b, 0), BASS, 28, 104, s.beat * 2.0)
+                for i in (10, 11, 14):
+                    s.note(st(b, i), BASS, 28 + (12 if i == 11 else 0), 80, six * 0.9)
+                if first:
+                    for n_ in voicing(em_root, em, 62):
+                        s.note(st(b, 0), KEYS, n_, 56, s.beat * 4.0 * n, 0.0)
+                    s.note(st(b, 0), DRUMS, TOM_LO, 100, 0.2)
+                    if si > 0:
+                        s.note(st(b, 0), DRUMS, CRASH, 70, 1.2)
+                if k % 2 == 1:
+                    s.note(st(b, 6), DRUMS, CUICA_OPEN, 70, 0.25)
+                    s.note(st(b, 14), DRUMS, CUICA_MUTE, 64, 0.2)
+                if last and nxt is not None and nxt["mus"] != "intro":
+                    for i in range(16):                       # snare roll into the title hit
+                        s.note(st(b, i), DRUMS, SNARE, 40 + 4 * i, 0.05)
+                continue
+            # ---- the band
+            if first:
+                s.note(st(b, 0), DRUMS, CRASH, 108 if mus in ("hit", "drop") or (prev and prev["kind"] == "card") else 84, 1.4)
+                if mus in ("hit", "drop") or (prev and prev["kind"] == "card"):
+                    stab(b, 0, 112, big=mus == "hit")
+            half = mus == "break"
+            for i, ch in enumerate(cue["kick"]):
+                if ch == "x" and (not half or i in (0, 6, 10)):
+                    s.note(st(b, i), DRUMS, KICK, 112 if i % 4 == 0 else 94, 0.1, 0.003)
+            for i, ch in enumerate(cue["snare"]):
+                if half:
+                    if i == 8:
+                        s.note(st(b, i), DRUMS, SIDE, 96, 0.1)
+                    continue
+                if ch == "X":
+                    s.note(st(b, i), DRUMS, SNARE, 112, 0.1, 0.004)
+                elif ch == "g":
+                    s.note(st(b, i), DRUMS, SNARE, 34, 0.05, 0.006)
+            for i, ch in enumerate(cue["hat"]):
+                if half and i % 2:
+                    continue
+                if ch in "xX":
+                    s.note(st(b, i), DRUMS, HAT, (90 if ch == "X" else 62) + (14 if i % 4 == 0 else 0), 0.05, 0.004)
+            for i in range(0, 16, 2):
+                s.note(st(b, i), DRUMS, TIMB_HI, 50 if i % 4 else 66, 0.05)
+            if k % 2 == 1 and not half:
+                s.note(st(b, 6), DRUMS, CUICA_OPEN, 82, 0.2)
+                s.note(st(b, 10), DRUMS, CUICA_MUTE, 74, 0.2)
+            if last and nxt is not None and nxt["kind"] == "shot":
+                for i, tom in zip(range(12, 16), [TOM_HI, TOM_HI, TOM_MID, TOM_LO]):
+                    s.note(st(b, i), DRUMS, tom, 100, 0.1)
+            # bass
+            pat = cue["bass_b"] if mus in ("hit", "drop") else cue["bass"]
+            bass_root = 28 + ((root - 4) % 12)
+            for i, ch in enumerate(pat):
+                if ch == "." or (half and i not in (0, 3, 8, 10)):
+                    continue
+                t0 = st(b, i)
+                key = {"R": bass_root, "5": bass_root + 7, "o": bass_root + 12, "b": bass_root + 10,
+                       "3": bass_root + (3 if 3 in ints else 4), "-": bass_root}[ch]
+                if ch == "o":
+                    s.bend(t0, BASS, 8192 - 2600)
+                    s.bend(t0 + six * 0.5, BASS, 8192)
+                s.note(t0, BASS, key, 104 if i == 0 else (40 if ch == "-" else 92), six * (1.6 if ch != "-" else 0.4), 0.004)
+            v = voicing(root, ints, 62)
+            if half:
+                for n_ in v:
+                    s.note(st(b, 0), KEYS, n_, 58, s.beat * 3.8, 0.01)
+            else:
+                for i in (0, 3, 6, 10):
+                    if s.rng.random() < (0.9 if i in (0, 6) else 0.5):
+                        for n_ in v[:4]:
+                            s.note(st(b, i), KEYS, n_, 68 if i == 0 else 56, six * (3 if i == 6 else 1.6), 0.008)
+                for i, ch in enumerate(cue["clav"]):
+                    if ch == "x":
+                        for n_ in voicing(root, [ints[1], ints[-1] if len(ints) > 3 else ints[2]], 67):
+                            s.note(st(b, i), CLAV, n_, 84 if i % 4 == 0 else 64, six * 0.6, 0.004)
+                for i, ch in enumerate(cue["gtr"]):
+                    if ch == "x":
+                        for n_ in voicing(root, ints[1:4], 64):
+                            s.note(st(b, i), GTR, n_, 78, six * 0.5, 0.004)
+            if mus == "drop":
+                for i in (0, 3, 6, 8, 11, 14):
+                    s.note(st(b, i), GTR + 3, root + 40 - 12 * ((root + 40) > 52), 96, six * 1.5, 0.003)
+                    s.note(st(b, i), GTR + 3, root + 47 - 12 * ((root + 40) > 52), 90, six * 1.5, 0.003)
+            if not half and (mus in ("hit", "drop") or k % 2 == 1):
+                for i in (6, 12) if mus in ("hit", "drop") else (12,):
+                    for n_ in voicing(root, ints[1:4], 70):
+                        s.note(st(b, i), BRASS, n_, 106, six * 1.4, 0.004)
+            if mus in ("hit", "drop"):
+                if lead_motif is None:
+                    rhythm = [i for i in range(32) if s.rng.random() < 0.32 or i in (0, 6, 16)]
+                    degrees = s.rng.choice([0, 2, 3, 4, 5, 7, 9, 10], len(rhythm))
+                    lead_motif = list(zip(rhythm, degrees))
+                hh = (k % 2) * 16
+                scale = [0, 3, 5, 7, 10] if 3 in ints else [0, 2, 4, 7, 9]
+                for i, d in lead_motif:
+                    if hh <= i < hh + 16:
+                        deg = scale[int(d) % 5] + 12 * (int(d) // 5 > 0)
+                        s.note(st(b, i - hh), LEAD, 60 + ((root + deg) % 12), 96, six * 1.8, 0.01)
+            g += 1
+        bar += n
+    # The last hit: the band stops dead on the downbeat after the last shot; the engine takes over.
+    stab(bar, 0, 124)
+    total = bar + 1
+    print("abertura: %d segments, %d bars + end hit, %.1f s" % (len(segs), bar, bar * 4 * s.beat))
+    return s, total * 4 * s.beat
+
 if __name__ == "__main__":
+    if "abertura" in ONLY:
+        render("abertura", ABERTURA, SF2)
     for name, cue in CUES.items():
         if ONLY and name not in ONLY:
             continue

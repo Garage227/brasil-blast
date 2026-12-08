@@ -77,3 +77,11 @@ outro_scene = Array[Dictionary]([{
 "who": "Ademar"
 }])
 weather = "clear"
+dev_slot = "first_fight"
+dev_archetype = "Interceptar"
+dev_map_type = "Corredor"
+dev_route_km = 4.5
+dev_minutes_min = 1.0
+dev_minutes_max = 2.5
+dev_difficulty = 7
+dev_story_weight = 3

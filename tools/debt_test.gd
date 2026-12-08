@@ -14,9 +14,11 @@ func _ready() -> void:
 	# The call is either the legacy pending scene or, when the roteiro has a beat for it, the queued
 	# debt_missed trigger (the roteiro wins since the narrative framework, 2026-12-06).
 	var called: bool = Game.pending_story.get("title", "") != "" or str(Story.queue).contains("debt_missed")
-	ok = ok and Game.debt_missed == 1 and Game.debt == 2640 and Game.debt_collector and called
-	Game.cash = 5000
-	ok = ok and Game.pay_instalment() and Game.debt == 2240
+	var grown := int(round(Game.DEBT_START * (1.0 + Game.DEBT_INTEREST)))
+	ok = ok and Game.debt_missed == 1 and abs(Game.debt - grown) <= 1 and Game.debt_collector and called
+	Game.cash = 20000
+	var before := Game.debt
+	ok = ok and Game.pay_instalment() and Game.debt == before - Game.INSTALMENT
 	ok = ok and Game.pay_instalment(true) and Game.debt == 0 and (Game.pending_story.get("title", "") == "Conta zerada" or str(Story.queue).contains("debt_paid"))
 	Game.save_game()
 	Game.debt = 99

@@ -32,6 +32,7 @@ const WHEEL_IDS := ["fl", "fr", "rl", "rr"]
 ## Tyre set on all four wheels: "radial", "runflat" or "blindado" (see Tyres).
 ## No damage at all while set (the player during a full crash cam, RunController._crash_hold).
 var shielded := false
+var chassis_floor := 0.0      ## % the chassis can't be shot below (the cold open's Chico lives to the tunnel)
 var tyre_kind := "radial"
 
 var is_wrecked := false
@@ -97,6 +98,11 @@ const SHOVE_WOBBLE_DV := 1.2   ## side-shove strength (m/s) that makes an AI dri
 const TAKEDOWN_DV := 1.5         ## how hard (m/s) the shoved car must meet the wall or traffic
 const GRIND_S := 0.10             ## seconds scraping a wall at TAKEDOWN_KMH inside the window that also count
 const TAKEDOWN_KMH := 34.0       ## and the victim must hit the wall / traffic at least this fast
+## The run can lower that for slow arenas: a container-yard brawl (pancadaria in a zone) runs
+## at 40-60 km/h through tight aisles, where 34 km/h impacts were rare (polish 2026-12-08).
+static var takedown_kmh := TAKEDOWN_KMH
+var last_hit_crash := false      ## the latest apply_hit came from a collision, not a weapon
+var _crash_pending := false
 ## Ram pass (2026-12-06): car-on-car crash damage is worked out from the closing speed the two
 ## cars had just before they met, shared by mass, and scaled by the facing that took it. Hitting
 ## with your nose is the strong way to ram (bumper, rails, engine block), a flank is the weak spot.
@@ -896,7 +902,9 @@ func _collision_damage(state: PhysicsDirectBodyState3D, xf: Transform3D) -> void
 	elif by != null and Feel.is_player(by) and dmg > 6.0 and is_in_group("vehicles"):
 		# You rammed someone: the driver's eyes follow the car you hit.
 		Feel.look_at_node(self, 1.0)
+	_crash_pending = true
 	apply_hit(dmg, where, by if (by and by.is_in_group("vehicles")) else null, true)
+	_crash_pending = false
 
 
 var _settle := 0.0
@@ -938,6 +946,7 @@ func facing_of(world_point: Vector3) -> String:
 ## Damage from bullets, mines or impacts. Armour plates on that facing absorb first; once
 ## they are gone the chassis takes it and a nearby component may be hit.
 func apply_hit(amount: float, world_point: Vector3, attacker: Node = null, impact := false, blast := false) -> void:
+	last_hit_crash = _crash_pending        # the civilian tally tells a ram from a shot (mission/civilians.gd)
 	if is_wrecked or amount <= 0.0 or shielded:
 		return
 	_hit_at = world_point
@@ -949,6 +958,8 @@ func apply_hit(amount: float, world_point: Vector3, attacker: Node = null, impac
 			hd.y = 0.0
 			if hd.length() > 0.1:
 				_hit_dir = hd.normalized()
+	if attacker != null and attacker != self and Feel.is_player(attacker):
+		amount *= Game.player_damage_mult()           # campaign option "dano causado"
 	if Feel.is_player(self) and attacker != null and attacker != self:
 		amount *= Game.enemy_damage_mult()
 		if attacker is BBVehicle:
@@ -991,6 +1002,8 @@ func apply_hit(amount: float, world_point: Vector3, attacker: Node = null, impac
 			Feel.knock(_away_from(global_transform, world_point), amount / (35.0 if blast else 60.0))
 			if attacker is BBVehicle and attacker != self:
 				Feel.look_at_node(attacker, 0.7)
+	if chassis_floor > 0.0 and condition["chassis"] < chassis_floor:
+		condition["chassis"] = chassis_floor
 	if condition["chassis"] <= 0.0:
 		wreck()
 
@@ -1032,6 +1045,7 @@ func wreck() -> void:
 	Sfx.at("glass", global_position, 0.0, 0.15)
 	if model:
 		CarArt.burn(model, 2.6)
+	CarArt.burn_attachments(self, 2.6)
 	var bonnet := Vector3(0, -tuning.com_height + 0.85, -tuning.size.z * 0.38)
 	var fire := Effects.engine_fire()
 	fire.position = bonnet
@@ -1201,6 +1215,8 @@ func hit_tyre(wi: int, amount: float, point: Vector3, attacker: Node = null, cri
 		last_attacker = attacker
 	if Feel.is_player(self) and foe:
 		amount *= Game.enemy_damage_mult()
+	elif foe and Feel.is_player(attacker):
+		amount *= Game.player_damage_mult()
 	var before: float = condition[key]
 	if w.rim or before <= float(ts.floor):
 		# Nothing left to hurt (or solid rubber at its floor): just a spark off the wheel.
@@ -1470,7 +1486,7 @@ func _track_takedown(other: Object, dv: float) -> void:
 	if other is RigidBody3D and not other is BBVehicle:
 		return        # cones, barrels, loose body panels: knocked aside, never a wall
 	# Shoved into the wall and ground along it at speed: as good as hitting it (Burnout's grind).
-	if not other is BBVehicle and v_kmh >= TAKEDOWN_KMH and not _taken_down and _shunt_live():
+	if not other is BBVehicle and v_kmh >= takedown_kmh and not _taken_down and _shunt_live():
 		var f := Engine.get_physics_frames()
 		if f != _grind_frame:
 			_grind = (_grind if f - _grind_frame <= 4 else 0.0) + 1.0 / float(Engine.physics_ticks_per_second)
@@ -1479,7 +1495,7 @@ func _track_takedown(other: Object, dv: float) -> void:
 			_td_kmh = v_kmh
 			_takedown("parede")
 			return
-	if dv > TAKEDOWN_DV and v_kmh >= TAKEDOWN_KMH and not _taken_down and _shunt_live() and now - shunt_ms > 120:
+	if dv > TAKEDOWN_DV and v_kmh >= takedown_kmh and not _taken_down and _shunt_live() and now - shunt_ms > 120:
 		_td_kmh = v_kmh
 		_takedown("trafego" if other is BBVehicle else "parede")
 

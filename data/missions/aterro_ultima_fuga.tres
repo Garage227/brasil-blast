@@ -8,10 +8,10 @@ id = "aterro_ultima_fuga"
 title = "Resgate no Posto Seis"
 type = "getaway"
 tier = 4
-requires = PackedStringArray()
+requires = PackedStringArray("copa_banco")
 district = "copacabana"
 time_of_day = "dusk"
-phone_text = "Sônia Faísca: \"Eu abro a garagem do Posto Seis, tu pega o Chico e o caderno e some pela Atlântica até o túnel. A cidade inteira vai estar atrás de vocês.\""
+phone_text = "Estela: \"Carro trocado, caderno no colo do Chico. Agora é a Atlântica inteira até o túnel. A cidade toda vai estar atrás de vocês.\""
 brief = "Com o Chico e o caderno no carro, atravesse Copacabana até o túnel sem polícia atrás. Rádio-patrulha armada e barreiras com espinhos. Fumaça e óleo são teus amigos."
 pay = 12000
 reputation = 20
@@ -80,3 +80,11 @@ outro_scene = Array[Dictionary]([{
 "who": "Rádio PX"
 }])
 weather = "storm"
+dev_slot = "escalation"
+dev_archetype = "Fuga"
+dev_map_type = "Corredor"
+dev_route_km = 3.9
+dev_minutes_min = 3.0
+dev_minutes_max = 4.0
+dev_difficulty = 12
+dev_story_weight = 3

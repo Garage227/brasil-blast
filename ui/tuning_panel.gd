@@ -66,7 +66,7 @@ func _set_field(value: float, field: String) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("tuning_panel"):
+	if event.is_action_pressed("tuning_panel") and Game.dev_keys():
 		_root.visible = not _root.visible
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 

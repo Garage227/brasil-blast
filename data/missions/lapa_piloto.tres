@@ -1,0 +1,78 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_pil01"]
+
+[resource]
+script = ExtResource("1_pil01")
+id = "lapa_piloto"
+title = "Motor Ligado"
+type = "piloto"
+tier = 2
+district = "lapa"
+time_of_day = "noon"
+phone_text = "Ademar: \"Tem uma turma precisando de piloto pra um serviço na Mem de Sá. Tu para, espera, não pergunta nada. Paga bem.\""
+brief = "Pare na porta do banco e espere com o motor ligado. Não chame atenção da rádio-patrulha. Quando o alarme tocar, a turma embarca: aí é despistar a polícia e chegar limpo na troca de carro. Cada batida forte machuca quem tá no banco de trás."
+pay = 4500
+reputation = 10
+time_limit = 300.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Para na porta do banco e espera. Não buzina, não desliga, não olha pra dentro.",
+"who": "Ademar"
+}, {
+"event": "wait",
+"text": "Fica frio, motorista. Três minutos.",
+"who": "Estela"
+}, {
+"event": "alarm",
+"text": "Abre a porta! Abre a porta! Vai, vai!",
+"who": "Estela"
+}, {
+"event": "alarm_early",
+"text": "A patrulha! Tu chamou a patrulha! Sai daqui, a gente pula no movimento!",
+"who": "Estela"
+}, {
+"event": "escape",
+"text": "Todo mundo dentro. Pisa!",
+"who": "Estela"
+}, {
+"event": "crew_hit",
+"text": "Pegaram um! Dirige direito, porra!",
+"who": "Estela"
+}, {
+"event": "heat_down",
+"text": "Perderam a gente. Calma agora, devagar até a troca.",
+"who": "Estela"
+}, {
+"event": "win",
+"text": "Carro trocado. Ninguém viu nada. Tu dirige bem, motorista.",
+"who": "Estela"
+}, {
+"event": "lose",
+"text": "Acabou. Some daqui e esquece a nossa cara.",
+"who": "Estela"
+}])
+weather = "clear"
+layout = "lapa_centro"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "start"
+}, {
+"bank": "banco",
+"board": 3.0,
+"crew": 3,
+"heat": 2,
+"kind": "piloto",
+"patrols": 1,
+"swap": "troca",
+"wait": 25.0
+}])
+dev_slot = "side"
+dev_archetype = "Assalto: Piloto de fuga"
+dev_map_type = "Grade"
+dev_area_km2 = 0.13
+dev_gap_m = 300.0
+dev_minutes_min = 2.5
+dev_minutes_max = 4.5
+dev_difficulty = 9
+dev_story_weight = 2

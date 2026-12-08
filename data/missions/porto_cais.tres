@@ -1,0 +1,88 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_cai01"]
+
+[resource]
+script = ExtResource("1_cai01")
+id = "porto_cais"
+title = "Cerco no Cais"
+type = "sobrevivencia"
+requires = PackedStringArray("porto_furgao")
+district = "porto"
+time_of_day = "night"
+phone_text = "Ademar: \"Eles vieram buscar os caixotes no cais, garoto. Meus homens tão a caminho. Segura o pátio até a gente chegar.\""
+brief = "Segure o pátio do cais até a turma do Ademar chegar. A Lia veio junto na caçamba da oficina: se ela cair, não deixa os homens do Major chegarem no carro. Os homens do Major entram pelos dois portões e rodam os contêineres; eles vêm em três ondas, e cada carro destruído tira 10 s do relógio. No meio da briga, o guindaste derruba uma pilha e corta o pátio."
+pay = 4000
+reputation = 9
+time_limit = 150.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Tão entrando pelos dois portões. Aguenta!",
+"who": "Ademar"
+}, {
+"event": "crane",
+"text": "Cuidado com o guindaste! O pátio fechou no meio!",
+"who": "Ademar"
+}, {
+"event": "hurry",
+"text": "Tô vendo o portão. Mais um pouco!",
+"who": "Ademar"
+}, {
+"event": "win",
+"text": "Chegamos. Eles fugiram. E garoto... eles perguntaram pelo fastback laranja. Pelo nome.",
+"who": "Ademar"
+}, {
+"event": "lose",
+"text": "Levaram os caixotes. E o carro do teu irmão quase foi junto.",
+"who": "Ademar"
+}])
+weather = "clear"
+layout = "porto_saude"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "s_cerco"
+}, {
+"kind": "area",
+"rect": Rect2(-6, 13, 372, 213)
+}, {
+"bonus": 0.0,
+"cut": 10.0,
+"kind": "survive",
+"max_alive": 3,
+"waves": [2, 3, 4],
+"spawn_markers": ["y_b1", "y_b2", "y_b3", "y_b4"]
+}, {
+"a": "y_drop_a",
+"after": 35.0,
+"b": "y_drop_b",
+"kind": "crane"
+}])
+crew = Array[Dictionary]([{
+"id": "lia",
+"on_down": "auto",
+"side": -3.6,
+"behind": 12.0,
+"script": [{
+"bark": "hello",
+"delay": 3.0,
+"do": "say",
+"on": "start"
+}, {
+"bark": "bait",
+"do": "bait",
+"on": "crane"
+}, {
+"bark": "hurry",
+"delay": 4.0,
+"do": "say",
+"on": "hurry"
+}]
+}])
+dev_slot = "set_piece"
+dev_archetype = "Sobrevivencia"
+dev_map_type = "Patio"
+dev_area_km2 = 0.08
+dev_minutes_min = 1.5
+dev_minutes_max = 2.5
+dev_difficulty = 9
+dev_story_weight = 3

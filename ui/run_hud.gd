@@ -38,7 +38,21 @@ const RED := Color(0.95, 0.2, 0.12)
 const CIVIL := Color(0.35, 0.7, 1.0)     ## civilians: still shootable, but never mistaken for a target
 
 
+const PAUSE_GRACE_MS := 900
+const PAUSE_GRACE_FRAMES := 30
+var _born_ms := 0
+var _born_frame := 0
+
+
+## Keys queued while the run loaded arrive in its first frames; mashing goes on a moment longer.
+func _in_grace() -> bool:
+	return Engine.get_process_frames() - _born_frame < PAUSE_GRACE_FRAMES or Time.get_ticks_msec() - _born_ms < PAUSE_GRACE_MS
+
+
 func _ready() -> void:
+	add_to_group("run_hud")          # F2 bug-report toast (GameInput)
+	_born_ms = Time.get_ticks_msec()
+	_born_frame = Engine.get_process_frames()
 	layer = 5
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	font = UIStyle.font("head")
@@ -53,8 +67,45 @@ func _ready() -> void:
 	Game.display_changed.connect(_sync_perf)
 
 
+var _guide_t := 0.0
+var _guide_on := false
+var _guide_ang := 0.0                       ## radians, 0 = straight ahead, + = to the right
+var _guide_pts: Array[Vector3] = []
+
+
+## The way to the zone job's goal through the streets, re-planned a few times a second.
+func _update_guide(delta: float) -> void:
+	_guide_on = false
+	if run == null or run.zone == null or run.zone_job == null or run.player == null or run.state != "live":
+		return
+	var goal: Vector3 = run.zone_job.goal_point
+	if goal == Vector3.INF:
+		return
+	var pp: Vector3 = run.player.global_position
+	var fwd: Vector3 = -run.player.global_transform.basis.z
+	fwd.y = 0.0
+	_guide_t -= delta
+	if _guide_t <= 0.0 or _guide_pts.is_empty():
+		_guide_t = 0.4
+		_guide_pts = run.zone.path_points(pp, fwd, goal)
+		_guide_pts[0] = pp
+	# Aim at the first corner at least 18 m away (or the goal): far enough to read as a turn.
+	var aim := goal
+	for i in range(1, _guide_pts.size()):
+		if Vector2(_guide_pts[i].x - pp.x, _guide_pts[i].z - pp.z).length() > 18.0:
+			aim = _guide_pts[i]
+			break
+	var to := aim - pp
+	to.y = 0.0
+	if to.length() < 1.0 or fwd.length() < 0.1:
+		return
+	_guide_ang = fwd.normalized().signed_angle_to(to.normalized(), Vector3.DOWN)
+	_guide_on = true
+
+
 func _process(delta: float) -> void:
 	_perf_tick()
+	_update_guide(delta)
 	if run == null or run.player == null:
 		return
 	if not _hooked:
@@ -217,6 +268,12 @@ func _callout_y(vs: Vector2, k: float, size: int) -> float:
 	for f in slots:
 		if _slot_free(_band(vs.y * f, size * 0.85, 34 * k, vs)):
 			return vs.y * f
+	# All three preferred rows taken (aim point + lane + a radio line at once): walk the screen
+	# for any clear row before giving up and covering something (target_test cover 2026-12-08).
+	for i in range(2, 18):
+		var f := 0.06 + i * 0.05
+		if _slot_free(_band(vs.y * f, size * 0.85, 34 * k, vs)):
+			return vs.y * f
 	return vs.y * slots[0]
 
 
@@ -249,6 +306,10 @@ func _flair_y(vs: Vector2, k: float) -> float:
 	var slots: Array = [0.78, 0.86, 0.24] if cockpit else [0.33, 0.20, 0.80]
 	var h := 26 * k * maxf(1, _flair.size())
 	for f in slots:
+		if _slot_free(_band(vs.y * f, 22 * k, h, vs)):
+			return vs.y * f
+	for i in range(2, 18):
+		var f := 0.06 + i * 0.05
 		if _slot_free(_band(vs.y * f, 22 * k, h, vs)):
 			return vs.y * f
 	return vs.y * slots[0]
@@ -543,6 +604,15 @@ func _draw_hud() -> void:
 		var sr := Rect2((vs.x - stw - 40 * k) * 0.5, orr.end.y + 10 * k, stw + 40 * k, 24 * k)
 		_plate(sr, Color(0.07, 0.07, 0.08, 0.75), 8 * k)
 		_text(Vector2(0, sr.position.y + 18 * k), run.objective_sub.to_upper(), sfs, UIStyle.YELLOW, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+	# Guide arrow on zone jobs (Ch1 polish phase 3): which way to turn for the next objective,
+	# along the streets, not as the crow flies. A badge left of the objective plate.
+	if _guide_on and run.objective != "":
+		var gc := Vector2(orr.position.x - 30 * k, orr.get_center().y)
+		canvas.draw_circle(gc, 21 * k, Color(0.07, 0.07, 0.08, 0.85))
+		canvas.draw_arc(gc, 21 * k, 0.0, TAU, 32, UIStyle.GOOD, 2.0 * k)
+		var d := Vector2(sin(_guide_ang), -cos(_guide_ang))
+		var sd := Vector2(-d.y, d.x)
+		canvas.draw_colored_polygon(PackedVector2Array([gc + d * 15 * k, gc - d * 9 * k + sd * 11 * k, gc - d * 4 * k, gc - d * 9 * k - sd * 11 * k]), UIStyle.GOOD)
 	# Mini-boss bar under the objective.
 	var by := obj_y + 56 * k
 	for e in run.enemies:
@@ -877,6 +947,12 @@ func _draw_map(rect: Rect2, k: float) -> void:
 		canvas.draw_multiline(sp, Color(0, 0, 0, 0.6), 5.0 * k)
 		canvas.draw_multiline(sp, UIStyle.YELLOW, 2.5 * k)
 		var zg: Vector3 = run.zone_job.goal_point if run.zone_job else Vector3.INF
+		if _guide_on and _guide_pts.size() >= 2:
+			var gl := PackedVector2Array()
+			for q in _guide_pts:
+				gl.append(to.call(Vector2(q.x, q.z)))
+			canvas.draw_polyline(gl, Color(0, 0, 0, 0.7), 5.0 * k)
+			canvas.draw_polyline(gl, UIStyle.GOOD, 2.5 * k)
 		if zg != Vector3.INF:
 			canvas.draw_circle(to.call(Vector2(zg.x, zg.z)), 5.5 * k, UIStyle.GOOD)
 	else:
@@ -919,14 +995,15 @@ func _build_pause() -> void:
 	vb.add_theme_constant_override("separation", 14)
 	card.add_child(vb)
 	vb.add_child(UIStyle.title("PAUSA", 34))
-	var def := MissionDef.load_id(Game.current_job) if Game.current_job != "" else null
+	# run.def, not load_id(Game.current_job): a joy ride's id (passeio_*) has no .tres on disk.
+	var def: MissionDef = run.def if run and run.def else null
 	if def:
 		vb.add_child(UIStyle.label(def.title, 18, UIStyle.DIM))
 	_pause_main = VBoxContainer.new()
 	_pause_main.add_theme_constant_override("separation", 10)
 	vb.add_child(_pause_main)
-	for b in [["Continuar", _resume], ["Opções", _pause_options.bind(true)], ["Recomeçar o trampo", _restart],
-			["Abandonar o trampo", _abandon], ["Menu principal", _pause_confirm_menu.bind(true)]]:
+	for b in [["Continuar", _resume], ["Opções", _pause_options.bind(true)], ["Recomeçar o trampo", _pause_confirm_menu.bind(true, "restart")],
+			["Abandonar o trampo", _pause_confirm_menu.bind(true, "abandon")], ["Menu principal", _pause_confirm_menu.bind(true, "menu")]]:
 		var btn := UIStyle.button(b[0], b[1], true, 420.0)
 		btn.custom_minimum_size.y = 38
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -952,10 +1029,11 @@ func _build_pause() -> void:
 	_pause_menu.visible = false
 	_pause_menu.add_theme_constant_override("separation", 12)
 	vb.add_child(_pause_menu)
-	_pause_menu.add_child(UIStyle.wrap("Voltar ao menu principal? O trampo em andamento é perdido: nada é pago, e o carro fica como estava antes de sair.", 17, UIStyle.TEXT, 420))
-	var yes := UIStyle.button("Sim, voltar ao menu", _to_main_menu, true, 420.0)
-	yes.custom_minimum_size.y = 38
-	_pause_menu.add_child(yes)
+	_confirm_text = UIStyle.wrap("", 17, UIStyle.TEXT, 420)
+	_pause_menu.add_child(_confirm_text)
+	_confirm_yes = UIStyle.button("Sim", _confirm_go, true, 420.0)
+	_confirm_yes.custom_minimum_size.y = 38
+	_pause_menu.add_child(_confirm_yes)
 	var no := UIStyle.button("Não, continuar aqui", _pause_confirm_menu.bind(false), true, 420.0)
 	no.custom_minimum_size.y = 38
 	_pause_menu.add_child(no)
@@ -964,13 +1042,38 @@ func _build_pause() -> void:
 
 
 var _pause_menu: VBoxContainer
+var _confirm_text: Label
+var _confirm_yes: Button
+var _confirm_kind := "menu"
+
+## Every way out of a run asks once (an Esc mashed through the story beats used to land on the
+## pause at t=0, and one more key ended the job: Daniel's PC, 2026-12-06/07, three 0.0-0.3 s runs).
+const CONFIRM := {
+	"menu": ["Voltar ao menu principal? O trampo em andamento é perdido: nada é pago, e o carro fica como estava antes de sair.", "Sim, voltar ao menu"],
+	"restart": ["Recomeçar do início? O carro volta como estava antes de sair.", "Sim, recomeçar"],
+	"abandon": ["Largar o trampo? Conta como trampo perdido, e o dia passa.", "Sim, largar o trampo"],
+}
 
 
-func _pause_confirm_menu(on: bool) -> void:
+func _confirm_go() -> void:
+	match _confirm_kind:
+		"restart":
+			_restart()
+		"abandon":
+			_abandon()
+		_:
+			_to_main_menu()
+
+
+func _pause_confirm_menu(on: bool, kind := "menu") -> void:
+	if on and CONFIRM.has(kind):
+		_confirm_kind = kind
+		_confirm_text.text = CONFIRM[kind][0]
+		_confirm_yes.text = CONFIRM[kind][1]
 	_pause_main.visible = not on
 	_pause_opts.visible = false
 	_pause_menu.visible = on
-	var first: Control = (_pause_menu if on else _pause_main).get_child(1 if on else 0)
+	var first: Control = (_pause_menu if on else _pause_main).get_child(2 if on else 0)   # confirm pages open on "no"
 	first.grab_focus.call_deferred()
 
 
@@ -997,7 +1100,15 @@ func _pause_options(on: bool) -> void:
 		sc.custom_minimum_size = Vector2(minf(980.0, canvas.size.x * 0.8), minf(640.0, canvas.size.y * 0.72))
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		_pause_opts.add_child(sc)
-		sc.add_child(OptionsPanel.new())
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sc.add_child(col)
+		var op := OptionsPanel.new()
+		if Game.in_career() and not Game.prologue:
+			col.add_child(preload("res://ui/campaign_panel.gd").new())      # campaign options can change mid-job (Daniel 2026-12-07)
+			col.add_child(HSeparator.new())
+			op.career = true
+		col.add_child(op)
 		_pause_opts.add_child(UIStyle.button("Voltar", _pause_options.bind(false), true, 380.0))
 
 
@@ -1032,7 +1143,7 @@ func _sync_perf() -> void:
 		_perf = UIStyle.label("", 15, UIStyle.YELLOW)
 		_perf.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 		_perf.offset_left = -640.0
-		_perf.offset_top = 64.0
+		_perf.offset_top = 128.0          # under the radio/tape box (56-118 at k=1)
 		_perf.offset_right = -24.0
 		_perf.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_perf.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -1052,6 +1163,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pause_options(false)
 			_pause_confirm_menu(false)
 		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("pause") and run and run.state != "done" and _in_grace() and not get_tree().paused:
+		get_viewport().set_input_as_handled()     # a skip key still in flight from the story beats
 		return
 	if event.is_action_pressed("pause") and run and run.state != "done":
 		if get_tree().paused and pause_panel.visible and not _pause_main.visible:

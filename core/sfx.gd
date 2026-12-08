@@ -95,6 +95,7 @@ func duck_music(seconds := 2.5, db := -6.0) -> void:
 
 func apply_volumes() -> void:
 	var s: Dictionary = Game.settings
+	_set_bus("Master", float(s.get("master_volume", 1.0)))
 	_set_bus("Music", float(s.get("music_volume", 0.7)))
 	_set_bus("SFX", float(s.get("sfx_volume", 0.9)))
 
@@ -145,6 +146,9 @@ func ambience(names: Array, volumes_db: Array = []) -> void:
 		var a := AudioStreamPlayer.new()
 		a.bus = "SFX"
 		a.stream = stream(names[i])
+		if a.stream == null:
+			a.free()                 # a bed with no file yet: skip it instead of erroring
+			continue
 		a.volume_db = -50.0
 		add_child(a)
 		a.play(randf() * maxf(a.stream.get_length() - 1.0, 0.0))
@@ -227,19 +231,20 @@ func music(name: String, volume_db := -6.0) -> void:
 
 ## A score cue from a stream that isn't one of ours by name (story cues, real-song slots in the
 ## dev build). Same crossfade as music(); `key` stops the same cue restarting.
-func music_custom(key: String, s: AudioStream, volume_db := -6.0) -> void:
+func music_custom(key: String, s: AudioStream, volume_db := -6.0, loop := true, fade := 1.2) -> void:
 	if key == _music_now:
 		return
 	music("", volume_db)
 	_music_now = key
 	if s is AudioStreamOggVorbis:
-		(s as AudioStreamOggVorbis).loop = true
+		(s as AudioStreamOggVorbis).loop = loop
 	elif s is AudioStreamMP3:
-		(s as AudioStreamMP3).loop = true
+		(s as AudioStreamMP3).loop = loop
 	_music_a.stream = s
-	_music_a.volume_db = -40.0
+	_music_a.volume_db = -40.0 if fade > 0.05 else volume_db
 	_music_a.play()
-	create_tween().tween_property(_music_a, "volume_db", volume_db, 1.2)
+	if fade > 0.05:
+		create_tween().tween_property(_music_a, "volume_db", volume_db, fade)
 
 
 ## 0 = calm stem only, 1 = the full band. Rises fast, settles slowly.

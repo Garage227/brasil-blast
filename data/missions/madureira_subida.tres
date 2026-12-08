@@ -1,0 +1,90 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mb"]
+
+[resource]
+script = ExtResource("1_mb")
+id = "madureira_subida"
+title = "Subida do Baile"
+type = "cadeia"
+tier = 3
+requires = PackedStringArray("porto_carroforte")
+district = "porto"
+time_of_day = "night"
+pay = 6500
+reputation = 16
+chapter = "Capítulo 3 — O Resgate"
+phone_text = "Mestre Surdo: \"Os homens do Major subiram o morro do baile. Tão atirando das lajes. A equipe de som tá presa lá em cima, Juca.\""
+brief = "Suba o morro de Madureira até o baile, marca por marca. Tem atirador parado nas esquinas das lajes: destrua ou passe direto. A Kombi do Surdo roda o bairro: encoste do lado dela e ela remenda tua blindagem. Lá em cima, segure o baile até a equipe de som descer."
+time_limit = 0.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Cinco curvas até o baile. Os caras tão nas lajes.",
+"who": "Mestre Surdo"
+}, {
+"event": "kombi_fix",
+"text": "Remendado! Vai, vai!",
+"who": "Mestre Surdo"
+}, {
+"event": "stage_2",
+"text": "Chegou! Agora segura que eles vêm de baixo!",
+"who": "Mestre Surdo"
+}, {
+"event": "win",
+"text": "Equipe de som salva. O baile volta sábado.",
+"who": "Mestre Surdo"
+}, {
+"event": "lose",
+"text": "Desce, Juca! Desce que não dá!",
+"who": "Mestre Surdo"
+}])
+weather = "clear"
+layout = "madureira"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "s_subida"
+}, {
+"kind": "chain",
+"stages": [{
+"objectives": [{
+"kind": "subida",
+"route": ["u1", "u2", "u3", "u4", "u5", "baile"],
+"shooters": ["g1", "g2", "g3", "g4", "g5"]
+}],
+"time": 180.0,
+"type": "subida"
+}, {
+"beat": {
+"cam": "baile",
+"seconds": 2.5,
+"title": "O baile",
+"toast": "No alto do morro. Segura o baile!"
+},
+"objectives": [{
+"bonus": 0.0,
+"kind": "survive",
+"max_alive": 3,
+"spawn_markers": ["bb1", "bb2", "bb3", "bb4"]
+}],
+"time": 45.0,
+"type": "sobrevivencia"
+}]
+}])
+mods = {
+"kombi": {
+"every_s": 4.0,
+"gain": 20.0,
+"kmh": 40.0,
+"marker": "s_subida",
+"offset": 0.0
+}
+}
+dev_archetype = "Cadeia: Subida > Sobrevivencia"
+dev_area_km2 = 0.11
+dev_difficulty = 11
+dev_gap_m = 320.0
+dev_map_type = "Grade"
+dev_minutes_max = 5.5
+dev_minutes_min = 3.5
+dev_slot = "set_piece"
+dev_story_weight = 2

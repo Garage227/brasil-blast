@@ -18,16 +18,6 @@ Dona Zezé: Desde que o Chico sumiu, os homens dele rodam Santa Teresa atrás de
 
 # ================================================================ Pega com a Sônia: o galpão
 
-=== lapa_pega_outro_major
-on: job_won lapa_pega
-replaces: lapa_pega_outro
-note: A virada do capítulo: o Chico está vivo. A Sônia passa de rival a aliada sem pedir desculpa (Gone in 60 Seconds, a Sway).
-Sônia Faísca: Bem pilotado. O besouro é teu, cuida dele.
-Sônia Faísca: O Chico tá vivo. Eu vi quando tiraram ele da viatura no cais. Galpão sete, no Porto, onde o Major guarda os blindados.
-Sônia Faísca: E o caderno ele deixou comigo. Tá aqui, dentro do estepe.
-Juca: Tu podia ter falado antes do pega.
-Sônia Faísca: Podia. Mas aí eu não sabia se tu dirigia. Agora o Major vai atrás de nós dois.
-
 === lapa_getaway_perdeu
 on: job_lost lapa_getaway
 kind: scene
@@ -69,7 +59,7 @@ Juca: Destinação legal. O bar do Ademar.
 
 === marlene_zeze
 on: hub
-if: marlene_cinema done:santa_escolta
+if: marlene_cinema done:santa_escolta !preso_zeze !morto_zeze
 title: Santa Teresa, varanda da Zezé
 note: Pornochanchada. A confusão dos gêmeos cobra a conta. A Zezé sabe tudo da Lapa, inclusive isso.
 [shot: heads left=juca right=zeze]
@@ -79,22 +69,6 @@ Dona Zezé: Ela que achou, tu que deixou. Igualzinho ao teu irmão. Só que o te
 Dona Zezé: Domingo que vem ela quer de novo. Resolve tua vida, menino. Que a dela já tá resolvida.
 
 # ================================================================ a Sônia monta a crew (Gone in 60 Seconds)
-
-=== sonia_planeja
-on: hub
-if: done:lapa_pega !done:aterro_noturno
-title: O ferro-velho, de madrugada
-note: Gone in 60 Seconds: o quadro do plano, cada um com seu papel. A Sônia planeja; a Lia arma; o Ademar compra e vende; a Zezé tem a imprensa; o Tião faz barulho.
-[shot: heads left=sonia right=juca]
-[music: noturno]
-Sônia Faísca: O caderno é contabilidade. Data, caixote, comprador. Toda terça de madrugada o dinheiro do Major sai do porto num cofre sobre rodas.
-Sônia Faísca: A Lia põe canhão no teu carro. O Ademar diz por onde o comboio passa. A Zezé tem um amigo na gráfica de Niterói.
-Juca: E o Tião?
-Sônia Faísca: O Tião faz barulho do outro lado da cidade. É a única coisa que ele faz bem.
-Lia: Canhão pesa, Juca. Carro pesado é carro lento. Escolhe o que tu leva.
-Sônia Faísca: E ninguém fala o nome do Major no telefone. Ninguém.
-
-# ================================================================ trampos extras do capítulo (desfechos curtos)
 
 === aterro_fuga_outro
 on: job_won aterro_fuga

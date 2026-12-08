@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_ll"]
+
+[resource]
+script = ExtResource("1_ll")
+id = "lapa_lista"
+title = "A Lista da Lapa"
+type = "lista"
+requires = PackedStringArray("lapa_comprador")
+district = "lapa"
+time_of_day = "night"
+pay = 1800
+reputation = 3
+phone_text = "Bigode: \"Tem um freguês querendo três carros que dormem na Lapa. Coisa fina, sem arranhão e sem sirene. A garagem do Lavradio recebe.\""
+brief = "Três carros da lista estão estacionados em volta dos Arcos. Pare do lado de cada um até a turma do Bigode ligar ele, depois leve tudo pra garagem. Discreto: até 60 km/h, sem tiro e sem bater em ninguém, senão a radiopatrulha acorda e o serviço vira fuga."
+time_limit = 150.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Três na lista. Devagarzinho, que a Lapa tem olho em toda janela.",
+"who": "Bigode"
+}, {
+"event": "pickup",
+"text": "Esse já tá ligado. Próximo.",
+"who": "Bigode"
+}, {
+"event": "noticed",
+"text": "Atenção viaturas: elemento suspeito nos Arcos.",
+"who": "Rádio PX"
+}, {
+"event": "win",
+"text": "Três carros e nenhuma sirene. Artista.",
+"who": "Bigode"
+}, {
+"event": "lose",
+"text": "Larga tudo e some.",
+"who": "Bigode"
+}])
+weather = "clear"
+layout = "lapa_centro"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "s_lavradio"
+}, {
+"kind": "pickup",
+"label": "Roube os carros da lista",
+"markers": ["h4", "k2", "h3"],
+"seconds_each": 3.0
+}, {
+"kind": "deliver",
+"label": "Leve pra garagem",
+"marker": "garagem"
+}, {
+"count": 1,
+"kind": "patrol"
+}])
+mods = {
+"discreet": {
+"max_kmh": 60.0
+}
+}
+dev_archetype = "Lista (Coleta + Discreto)"
+dev_area_km2 = 0.1
+dev_difficulty = 4
+dev_gap_m = 0.0
+dev_map_type = "Grade"
+dev_minutes_max = 3.0
+dev_minutes_min = 2.0
+dev_slot = "bico"
+dev_story_weight = 0

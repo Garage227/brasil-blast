@@ -1,0 +1,91 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_fur01"]
+
+[resource]
+script = ExtResource("1_fur01")
+id = "porto_furgao"
+title = "O furgão do Ademar"
+type = "escort"
+requires = PackedStringArray("lapa_comprador")
+district = "porto"
+time_of_day = "dusk"
+phone_text = "Ademar: \"Os caixotes carimbados tão no meu galpão e os homens do Major já perguntaram por eles na rua. Meu furgão sobe o morro agora. Tu vai junto.\""
+brief = "Proteja o furgão do Ademar (marca verde) pelas ruas da Saúde, do cais até o esconderijo no alto do morro. Os homens do Major esperam nas travessas e saem quando o furgão passa. Se o furgão cair, acabou."
+pay = 2600
+reputation = 7
+enemies = Array[Dictionary]([{
+"colour": Color(0.16, 0.17, 0.19, 1),
+"kind": "sedan",
+"marker": "ph1",
+"role": "hunter"
+}, {
+"colour": Color(0.16, 0.17, 0.19, 1),
+"kind": "sedan",
+"marker": "ph2",
+"role": "hunter"
+}, {
+"colour": Color(0.16, 0.17, 0.19, 1),
+"kind": "sedan",
+"marker": "ph3",
+"role": "hunter"
+}, {
+"kind": "pickup",
+"marker": "ph4",
+"role": "hunter"
+}])
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Sobe devagar comigo. Qualquer carro preto saindo de travessa, tu chega nele antes.",
+"who": "Ademar"
+}, {
+"event": "half",
+"text": "Metade do caminho. Ninguém vira a esquina sem tu ver.",
+"who": "Ademar"
+}, {
+"event": "ally_hurt",
+"text": "Tão furando a lataria! Tira eles de cima de mim!",
+"who": "Ademar"
+}, {
+"event": "win",
+"text": "Chegou. Os caixotes tão no morro, e o Major não sabe onde.",
+"who": "Ademar"
+}, {
+"event": "lose",
+"text": "Pegaram o furgão. Lá se foi a prova.",
+"who": "Ademar"
+}])
+weather = "clear"
+ally = {
+"armour": 170.0,
+"chassis": 420.0,
+"colour": Color(0.55, 0.62, 0.58, 1),
+"kind": "van",
+"kmh": 55.0,
+"lane": 1.75,
+"marker": "furgao",
+"model": "van",
+"name": "o furgão do Ademar",
+"offset": 60.0,
+"tag": "ADEMAR"
+}
+layout = "porto_saude"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "s_furgao"
+}, {
+"finish": "morro",
+"kind": "escort",
+"laps": 1.0,
+"loop": ["r1", "r2", "r3", "r4", "r5", "r6"],
+"wake": 60.0
+}])
+dev_slot = "escalation"
+dev_archetype = "Escolta"
+dev_map_type = "Grade"
+dev_route_km = 0.9
+dev_area_km2 = 0.27
+dev_minutes_min = 1.5
+dev_minutes_max = 2.5
+dev_difficulty = 8
+dev_story_weight = 2

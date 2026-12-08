@@ -17,7 +17,10 @@ static func theme(kind: String, paint: Color) -> Dictionary:
 	var t := {
 		"vinyl": Color(0.17, 0.155, 0.14), "pad": Color(0.21, 0.19, 0.17), "seat": Color(0.18, 0.165, 0.15),
 		"trim": Color(0.20, 0.18, 0.16), "headliner": Color(0.70, 0.66, 0.58), "carpet": Color(0.24, 0.20, 0.17),
-		"strip": "wood", "pillar": paint.darkened(0.30), "dash_paint": false,
+		"strip": "wood", "dash_paint": false,
+		# Body colour on the inside of the pillars, but in shade and dulled toward the trim: at 0.30
+		# the orange A-pillars framed every cockpit shot brighter than the road (ch1 assessment).
+		"pillar": paint.darkened(0.55).lerp(Color(0.20, 0.18, 0.16), 0.35),
 	}
 	match kind:
 		"rival", "cometa", "furacao", "viuva":         # cognac vinyl, turned-aluminium strip

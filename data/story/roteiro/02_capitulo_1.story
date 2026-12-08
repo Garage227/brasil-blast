@@ -10,8 +10,8 @@ on: job_won aterro_intercept
 replaces: aterro_intercept_outro
 note: Primeira vez que o nome do Major aparece com patente e seção. O Agente Secreto: o vilão é um cargo, uma sala, uma pasta.
 [shot: stage district=porto tod=dusk cam=low move=push at=640 cars=hero_coupe,wagon burn=wagon people=seu_dito,ademar,juca]
+[camera: cam=insert on=crates]
 Seu Dito: Olha o carimbo nesses caixotes. "Delegacia do Porto". Mercadoria apreendida que nunca chegou no depósito.
-[shot: heads left=juca right=ademar]
 Ademar: Coisa do Major Sousa. Segunda Seção, Comando Militar do Leste. Gente que não sai em foto.
 Ademar: Ele prende a muamba de manhã, carimba, e revende de noite. Pra mim, inclusive. O Chico sabia disso.
 Juca: E tu compra do homem que sumiu com meu irmão?
@@ -25,8 +25,10 @@ on: job_won aterro_pega
 replaces: aterro_pega_outro
 note: Tião é o alívio cômico que sabe mais do que parece. A primeira pista: o Chico ganhou do Major e isso não se faz.
 [shot: stage district=aterro tod=dusk cam=side move=pan at=3900 cars=hero_coupe,cometa_gt people=tiao,juca]
+[camera: cam=insert on=keys from=tiao to=juca]
 Tião Cromado: Tá bom, tá bom. O carro é teu. Mas escuta: o Chico não fugiu.
 Tião Cromado: Naquela noite ele correu com a Viúva Negra, o carro do Major. E ganhou. Ganhou feio, buzinando.
+[camera: cam=insert on=car car=1 move=push]
 Tião Cromado: Ninguém ganha do Major na frente dos outros. Na saída do túnel, viatura sem placa. Fim.
 Juca: E tu fez o quê?
 Tião Cromado (envergonhado): Eu fui pro bar chorar. É o que eu faço.
@@ -62,6 +64,7 @@ note: Gone in 60 Seconds: a crew se mostra pelo ofício. A Lia é a mão que arm
 [shot: stage district=oficina tod=noon cam=close move=push cars=hero_coupe wear=0.2 people=lia,juca]
 [music: oficina]
 [sfx: scrape]
+[camera: cam=insert on=gun]
 Lia: O teu irmão dava nome de mulher pra tudo. A metralhadora do capô é a Neusa. A mina é a Dalva.
 Juca: E o carro?
 Lia: O carro é o Ventania. Carro é homem, que é pra apanhar.
@@ -77,7 +80,8 @@ on: hub
 if: done:prologo_entrega !done:lapa_getaway
 title: Banca da esquina
 note: Comédia dos gêmeos. Quem vê pouco confunde; o Juca aproveita, nunca se disfarça. O recado da vedete volta no capítulo 2.
-[shot: stage district=lapa tod=noon cam=close move=push at=520 people=jornaleiro,juca]
+[shot: stage district=lapa tod=noon cam=insert on=banca at=520 people=jornaleiro,juca]
+[camera: cam=close move=push]
 Jornaleiro: Seu Chico! Voltou! Engordou, hein? O senhor tá comendo bem lá onde o senhor tava.
 Juca: ...
 Jornaleiro: A revista do senhor tá guardada. A de mulher pelada e a de carro. E a Marlene, do teatro, deixou recado.

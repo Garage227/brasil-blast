@@ -83,10 +83,13 @@ func _physics_process(delta: float) -> void:
 	var info := []
 	for v in get_tree().get_nodes_in_group("vehicles"):
 		var car := v as BBVehicle
-		if car == null or car.is_wrecked or not car.is_inside_tree():
+		if car == null or not car.is_inside_tree():
 			continue
 		var cs := district.offset_of(car.global_position)
-		info.append([car, cs, district.lateral_of(car.global_position, cs), car.speed, car.team])
+		# Wrecks are published as parked civilians (speed 0, team 4) so drivers brake for them and
+		# go round, squeezing past if they must (AIDriver._squeeze): a wreck in the Lapa narrow held
+		# the player's test driver 20-40 s (loop_test lapa_comboio 2026-12-08).
+		info.append([car, cs, district.lateral_of(car.global_position, cs), 0.0 if car.is_wrecked else car.speed, 4 if car.is_wrecked else car.team])
 	district.traffic_info = info
 	# Recycle: far behind, far ahead, or wrecked for a while.
 	for car in cars.duplicate():
@@ -123,6 +126,15 @@ func _physics_process(delta: float) -> void:
 		# left one to overtake in, so a two-lane stretch is tight but never a rolling roadblock.
 		if district.narrow_at(me[1], 80.0):
 			d.lane = District.LANES[2]
+		else:
+			# Islands and lane drops (branches, medians): merge early and calmly, not at the kerb,
+			# where cars squeezed in side by side and stopped dead (loop_test final_coronel
+			# 2026-12-08: two stopped cars at the Aterro island at 3,520 m jammed the pega).
+			for ahead in [30.0, 60.0, 90.0]:
+				var ok := district.steer_clear(me[1] + ahead, d.lane)
+				if ok != d.lane:
+					d.lane = ok
+					break
 		var lead := _lead(me, d.lane, info, 38.0)
 		var want: float = base_kmh[car]
 		if not lead.is_empty():
@@ -159,10 +171,16 @@ func _lead(me: Array, lane: float, info: Array, reach: float) -> Array:
 
 
 func _free_lane(me: Array, lane: float, info: Array) -> float:
-	for cand in [lane - 3.5, lane + 3.5]:
-		if absf(cand) > 5.3:
+	# Neighbouring lane centres (a car nudged to 2.4 m round the Arcos pier used to try 2.4 - 3.5,
+	# an off-lane spot checked only 30 m ahead, and swung into the pier: loop_test lapa_pega 2026-12-08).
+	for cand in District.LANES:
+		if absf(cand - lane) < 1.5 or absf(cand - lane) > 4.5:
 			continue
-		if district.steer_clear(me[1] + 30.0, cand) != cand:
+		var clear := true
+		for ahead in [0.0, 15.0, 30.0]:
+			if district.steer_clear(me[1] + ahead, cand) != cand:
+				clear = false
+		if not clear:
 			continue
 		var free := true
 		for i in info:

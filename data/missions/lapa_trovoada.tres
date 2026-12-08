@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mb"]
+
+[resource]
+script = ExtResource("1_mb")
+id = "lapa_trovoada"
+title = "Raio e Trovão"
+type = "chefe"
+tier = 2
+requires = PackedStringArray()
+district = "lapa"
+time_of_day = "noon"
+pay = 4500
+reputation = 12
+chapter = ""
+phone_text = "Tião Cromado: \"Os Irmãos Trovoada querem tua cabeça. Dois fastbacks iguais, um amarelo e um preto. Um te fecha, o outro te pega.\""
+brief = "Os Irmãos Trovoada caçam em dupla na Lapa: um corre na frente pra te fechar, o outro bate por trás, e eles trocam. Separe os dois: irmão sozinho (mais de 80 m do outro) apanha dobrado de qualquer lado. Derrube os dois."
+time_limit = 240.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Separa os dois. Junto eles são um carro só.",
+"who": "Tião Cromado"
+}, {
+"event": "boss_pinch",
+"text": "Trocaram! O da frente vai fechar!",
+"who": "Tião Cromado"
+}, {
+"event": "boss_weak",
+"text": "Esse ficou sozinho! Bate nele!",
+"who": "Tião Cromado"
+}, {
+"event": "boss_phase2",
+"text": "Tão nervosos. Agora vão de verdade.",
+"who": "Tião Cromado"
+}, {
+"event": "boss_twin_down",
+"text": "Um já era! O outro tá com raiva!",
+"who": "Tião Cromado"
+}, {
+"event": "win",
+"text": "Raio e Trovão. Agora só tempo bom.",
+"who": "Tião Cromado"
+}, {
+"event": "lose",
+"text": "Te fecharam. Volta.",
+"who": "Tião Cromado"
+}])
+weather = "clear"
+layout = "lapa_centro"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "start"
+}, {
+"boss": "irmaos_trovoada",
+"kind": "chefe",
+"spawn": "x2"
+}])
+dev_archetype = "Sub-chefe: pinça (Irmaos Trovoada)"
+dev_area_km2 = 0.12
+dev_difficulty = 10
+dev_gap_m = 0.0
+dev_map_type = "Grade"
+dev_minutes_max = 5.0
+dev_minutes_min = 3.0
+dev_slot = "landmark"
+dev_story_weight = 1

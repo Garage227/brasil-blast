@@ -37,12 +37,16 @@ there (Hub → Opções → Pista de testes). Vehicle handling follows *Vehicle 
 | Radio: next station or tape / next song on tape | N / K | tap Back |
 | Teleport to zone 1–9 | 1 … 9 | |
 | Telemetry overlay | F3 | |
-| Tuning panel (live edit, save a copy) | F4 | |
-| Car state fresh → beaten (60%) → wrecked (30%) | F6 | |
-| Wet track (grip × 0.70) | F7 | |
-| Pixel scale: auto (about 360 lines) → 1 → 2 → 3 → 4 | F8 | |
-| Time of day: noon → dusk → night (lamps, headlights) | F9 | |
-| PS1 dial: vertex snapping on/off | F10 | |
+| Bug report: screenshot + log + game state to user://relatorios/ | F2 | |
+| Tuning panel (live edit, save a copy), dev builds / Playtest career only | F4 | |
+| Car state fresh → beaten (60%) → wrecked (30%), dev only | F6 | |
+| Wet track (grip × 0.70), dev only | F7 | |
+| Time of day: noon → dusk → night (lamps, headlights), dev only | F9 | |
+
+The picture is locked to the art bibles' look (2026-12-07): native resolution, Kodachrome grade,
+MSAA 4x + FXAA; dither is an on/off Options toggle (Pontilhado, 34 levels a channel). The old F5 grade, F8 pixel scale, F10 PS1 dial and F12 Clássico keys are gone;
+Options > Imagem e desempenho has Escala 3D (FSR 1), VSync and a frame cap. "Dev only" keys work in
+the editor and debug builds, or in the Playtest career (`Game.dev_keys()`).
 
 The mouse never steers: it aims. Runs default to first person (cockpit); switch the default in Opções.
 On the test track, Esc returns to the hub.
@@ -230,6 +234,54 @@ Each zone has start/end triggers; a run appends a row to `user://telemetry/track
 (on Windows: `%APPDATA%\Godot\app_userdata\Brasil Blast\telemetry\`). The overlay also shows a live
 0–100, 100–0, top speed and sustained lateral g meter.
 
+## Mission builder (2026-12-08, dev only)
+
+The Mission Builder Manual (Claude Doc) defines archetypes, map types, story weight S0-S4 and
+the chapter recipe: 6 story jobs, 3 landmarks and 2 bicos, about 60 min. Every MissionDef has a
+"Dev planning" group (`dev_slot`, `dev_archetype`, `dev_map_type`, `dev_route_km`, `dev_area_km2`,
+`dev_gap_m`, `dev_minutes_min/max`, `dev_difficulty`, `dev_story_weight`). These are for tools and
+planning only: gameplay and UI never read them, and players never see them.
+
+`godot --headless -s res://tools/chapter_report.gd [-- --csv=PATH --out=PATH]` totals each chapter
+against the recipe and puts the FeelLog playtest median (wins only, with wins/tries) next to each
+estimate. Default CSV: `user://telemetry/feel_runs.csv`.
+
+Chapter 1 now meets the recipe: porto_furgao (Escolta in the Saúde grid), porto_cais
+(Sobrevivência in the Cais yard, crane drop at 35 s) and the landmark porto_pedra_sal (Postos,
+new Pedra do Sal set piece in world/landmarks.gd) joined it. aterro_pega requires porto_cais.
+
+Assalto family (2026-12-08): ZoneJob kind `piloto` (MissionDef type "piloto", "Piloto de fuga"):
+stop at the bank marker, wait with the engine running while a patrol cruises, the alarm puts the
+crew in the car, then lose the heat and reach the swap marker clean. Hard hits hurt the crew
+(crew_hurt); all lost = fail. Objective {kind: piloto, bank, wait, board, crew, heat, swap, patrols}.
+First job: lapa_piloto "Motor Ligado" (Trampo avulso until chapter 2 is built). Crew leader
+Estela is a placeholder cast entry.
+
+## Crew wingmen (2026-12-08)
+
+The oficina crew drives with Juca in chosen jobs (Mission Builder Manual > "Crew wingmen (Equipe)").
+First job: **Cerco no Cais** (`porto_cais`), Lia in the oficina's caçamba with the bed gun.
+
+- `mission/crew_wing.gd` (preloaded by RunController, no class_name) runs every crew car: Formação
+  (follows Juca), Ataque (flanks whoever is on Juca), Em apuros (a hostile is on her: comm box goes
+  red, wreck it and she thanks you, +nitro), Abatido (at 15% chassis the car stalls; 12 s with no
+  hostile near and she gets going at 35%; a hostile parked beside her for 8 s while Juca is away
+  grabs her), Fora (wrecked straight to 0%: bailed out).
+- HUD: a crew card under the minimap (face, state, chassis; when down, green = getting going vs
+  red = being grabbed), a marker over her car (edge arrow when off screen and in trouble), and a
+  comm box with her portrait for every line.
+- A job opts in with `MissionDef.crew`: `[{id, marker | offset+lane | side+behind, on_down, script}]`.
+  `on_down`: `auto` (Story Bible rule: captured before the ch3 jailbreak flag `grande_fuga_feita`,
+  killed in story jobs after it), `capture`, `die`, `fail`. Script beats `{on, do, marker, bark,
+  seconds, delay}`: on = a radio event (start, go, half, hurry, crane, win...), `t>=N` or `kills>=N`;
+  do = say, lead, hold, split, rejoin, bait, leave.
+- Crew dials (car, colour, guns, tactic, aggression, nerve, damage) are in `data/crew/crew.json`.
+- Barks are radio beats in `data/story/equipe/` (`on: job_event * crew_<id>_<bark>`), one random
+  variation per call; placeholder text, Daniel rewrites. Flags: `preso_<id>`, `morto_<id>`,
+  `salvou_<id>`. Captured or dead crew never spawn. Chico rides only with flag `chico_livre`.
+- Tests: `godot --headless --fixed-fps 120 res://tools/zone_test.tscn -- --only=porto_cais` prints
+  crew state and stats. Shots: `xvfb-run ... res://tools/crew_shots.tscn -- --out=DIR`.
+
 ## Layout
 
 ```
@@ -299,7 +351,7 @@ xvfb-run -a godot --rendering-driver opengl3 --rendering-method gl_compatibility
 `render/grade.gdshader` (Kodachrome 74, Gibi pulp), plus `tools/art_vignette.tscn`, one block of
 Avenida Atlântica built to the proposed asset direction (64 px hand-painted textures via
 `render/retro_tex.gdshader`). The grade is off by default (`settings.look = 0`); nothing here is
-final art until Daniel picks a direction. **F5** in game cycles the three looks and remembers the choice.
+final art until Daniel picks a direction. (Since 2026-12-07 the game locks Kodachrome, `GameRoot.LOOK`.)
 
 ```
 xvfb-run -a godot --rendering-driver opengl3 --rendering-method gl_compatibility --resolution 1600x900 res://tools/art_samples.tscn -- --out=DIR

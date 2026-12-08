@@ -1,18 +1,16 @@
 class_name GameRoot
 extends Control
-## Render pipeline: the 3D world draws into a low-resolution SubViewport and is upscaled
-## by an integer factor with nearest filtering (chunky late-90s pixels). HUD/telemetry stay
-## crisp at window resolution. F8 cycles pixel scale (auto/1-4), F10 toggles the PS1 dial
-## (vertex snapping), F9 cycles time of day. The picture setting (Options, or F12 to flip to
-## Clássico and back) picks the internal height: Clássico 360 lines with dither and crisp texels,
-## Médio 540, Alto 720 (default since playtest 2) or Nativo, with smooth texture filtering.
+## Render pipeline: the 3D world draws into a SubViewport at the screen's own resolution, under
+## the Kodachrome grade, with MSAA 4x + FXAA and smooth texture filtering: the art bibles' look at
+## native size (Daniel 2026-12-07 locked it: no pixel scale, no Clássico, no dither, no grade switch).
+## The one picture option is Escala 3D (settings.render_scale): below 100% the world renders smaller
+## and FSR 1 upscales it, for slower PCs. HUD/telemetry always draw at window resolution.
 
-const PICTURE_LINES := [360, 540, 720, 0]   # 0 = native (no downscale)
+const LOOK := 1                          ## Kodachrome 74 (Daniel's pick 2026-11-30), locked
+const RENDER_SCALES := [1.0, 0.85, 0.7, 0.5]
 
 @export var content: PackedScene = preload("res://track/test_track.tscn")
-@export var target_lines := 360     ## auto scale aims for about this many vertical pixels
-@export var pixel_scale := 0        ## 0 = auto
-@export var ps1_dial := false
+@export var ps1_dial := false       ## vertex snapping, art tests only (tools/screenshot.gd)
 
 var container: SubViewportContainer
 var viewport: SubViewport
@@ -25,7 +23,7 @@ func _ready() -> void:
 	container = SubViewportContainer.new()
 	container.name = "LowRes"
 	container.stretch = true
-	container.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	container.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(container)
 	viewport = SubViewport.new()
 	viewport.name = "World"
@@ -33,17 +31,16 @@ func _ready() -> void:
 	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	viewport.audio_listener_enable_3d = true
 	container.add_child(viewport)
-	# Picture grade over the low-res world (art direction samples; look 0 = untouched).
+	# Picture grade over the world: Kodachrome, locked.
 	var gm := ShaderMaterial.new()
 	gm.shader = load("res://render/grade.gdshader")
-	gm.set_shader_parameter("look", int(Game.settings.get("look", 0)))
+	gm.set_shader_parameter("look", LOOK)
 	container.material = gm
 	world = content.instantiate()
 	viewport.add_child(world)
 	# HUD layers render at full resolution: lift them out of the low-res viewport.
 	for cl in world.find_children("*", "CanvasLayer", true, false):
 		cl.reparent(self, false)
-	pixel_scale = int(Game.settings.get("pixel_scale", 0))
 	apply_picture()
 	Game.display_changed.connect(apply_picture)
 	get_viewport().size_changed.connect(_apply_scale)
@@ -75,14 +72,15 @@ static func native_fit(c: Control) -> float:
 	return k
 
 
-## Integer shrink of the 3D picture, in screen pixels (1 = native).
+## Integer shrink of the 3D picture container: always 1 since the pixel look was locked out
+## (Escala 3D scales inside the viewport, so HUD projection stays 1:1).
 func current_scale() -> int:
-	if pixel_scale > 0:
-		return pixel_scale
-	if target_lines <= 0:
-		return 1
-	var h := get_viewport().get_visible_rect().size.y * _k
-	return maxi(1, roundi(h / float(target_lines)))
+	return 1
+
+
+## Escala 3D from the settings, clamped to the offered steps' range.
+static func render_scale() -> float:
+	return clampf(float(Game.settings.get("render_scale", 1.0)), 0.5, 1.0)
 
 
 ## World-to-HUD factor: one 3D viewport pixel in HUD canvas units.
@@ -90,20 +88,18 @@ func hud_scale() -> float:
 	return float(current_scale()) / _k
 
 
-## Reads the picture setting: internal height, texture filtering and grade dither.
+## Locked picture (smooth texels, MSAA 4x + FXAA) plus Escala 3D and the Pontilhado on/off setting.
 func apply_picture() -> void:
-	var p := clampi(int(Game.settings.get("picture", 3)), 0, PICTURE_LINES.size() - 1)
-	target_lines = PICTURE_LINES[p]
-	var classic := p == 0
-	RenderingServer.global_shader_parameter_set("bb_smooth", 0.0 if classic else 1.0)
-	# Edges at native res (Daniel 2026-12-07: stair-stepped window seals and arch edges):
-	# MSAA 4x on every picture but Clássico, plus FXAA for alpha-tested and shader-drawn edges.
+	RenderingServer.global_shader_parameter_set("bb_smooth", 1.0)
 	if viewport:
-		viewport.msaa_3d = Viewport.MSAA_DISABLED if classic else Viewport.MSAA_4X
-		viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if classic else Viewport.SCREEN_SPACE_AA_FXAA
+		viewport.msaa_3d = Viewport.MSAA_4X
+		viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+		var rs := render_scale()
+		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if rs >= 0.999 else Viewport.SCALING_3D_MODE_FSR
+		viewport.scaling_3d_scale = rs
 	if container:
-		(container.material as ShaderMaterial).set_shader_parameter("classic", classic)
-		(container.material as ShaderMaterial).set_shader_parameter("dither", clampi(int(Game.settings.get("dither", 0)), 0, 2))
+		(container.material as ShaderMaterial).set_shader_parameter("classic", false)
+		(container.material as ShaderMaterial).set_shader_parameter("dither", 1 if Game.settings.get("dither_on", false) else 0)
 		_apply_scale()
 
 
@@ -119,38 +115,11 @@ func _apply_dial() -> void:
 	RenderingServer.global_shader_parameter_set("bb_snap", 1.0 if ps1_dial else 0.0)
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pixel_scale_cycle"):
-		pixel_scale = (pixel_scale + 1) % 5
-		Game.settings.pixel_scale = pixel_scale
-		_apply_scale()
-	elif event.is_action_pressed("ps1_dial"):
-		ps1_dial = not ps1_dial
-		_apply_dial()
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F5:
-		# Art direction preview: cycle today's picture / Kodachrome 74 / Gibi pulp, remembered.
-		var n := (int(Game.settings.get("look", 0)) + 1) % 3
-		Game.settings["look"] = n
-		Game.save_settings()
-		set_look(n)
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F12:
-		# Clássico and back: the 360-line dithered picture of the first builds, one key away.
-		var cur := int(Game.settings.get("picture", 3))
-		if cur == 0:
-			Game.settings["picture"] = int(Game.settings.get("picture_last", 3))
-		else:
-			Game.settings["picture_last"] = cur
-			Game.settings["picture"] = 0
-		Game.settings["pixel_scale"] = 0
-		pixel_scale = 0
-		Game.save_settings()
-		apply_picture()
-
-
 func internal_resolution() -> Vector2:
-	return get_viewport().get_visible_rect().size * _k / float(current_scale())
+	return get_viewport().get_visible_rect().size * _k * render_scale()
 
 
-## Art direction sample: 0 today's picture, 1 Kodachrome 74, 2 Gibi pulp.
+
+## Grade sample for art tools only (tools/art_samples, lookdev): 0 flat, 1 Kodachrome, 2 Gibi pulp.
 func set_look(n: int) -> void:
 	(container.material as ShaderMaterial).set_shader_parameter("look", n)

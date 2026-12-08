@@ -86,7 +86,7 @@ func _triggers() -> void:
 	_ok(Story.errors.is_empty(), "roteiro loads without errors (%s)" % [Story.errors.slice(0, 3)])
 	_ok(Story.beats.size() > 150, "converted campaign + arc samples loaded (%d)" % Story.beats.size())
 	# Replaced beats are out of their trigger.
-	_ok(Story.pick("job_won:final_coronel").map(func(b): return b.id) == ["final_major_outro_receita"], "replaces: final outro is the arc's")
+	_ok(Story.pick("job_won:final_coronel").map(func(b): return b.id) == ["final_major_outro_v3"], "replaces: final outro is the arc's")
 	# Chapter cards and rival freeze-frames come before the job intro.
 	Game.reset_new_game()
 	var ids: Array = Story.pick("job_accept:aterro_pega").map(func(b): return b.id)
@@ -114,7 +114,7 @@ func _radio() -> void:
 	Game.reset_new_game()
 	var l := Story.radio_lines("aterro_intercept", "start")
 	_ok(l.is_empty() or l[0].has("text"), "radio: start lines shape")
-	l = Story.radio_lines("prologo_entrega", "half")
+	l = Story.radio_lines("prologo_entrega", "pickup")   # ch1 coleta beats (was "half" on the old timed job)
 	_ok(l.size() == 1 and l[0].who == "Seu Dito", "radio: converted line (%s)" % [l])
 	# The arc's twin joke only once Bigode thinks Juca is Chico.
 	Game.tier = 2

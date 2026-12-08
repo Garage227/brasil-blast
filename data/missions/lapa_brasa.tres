@@ -1,0 +1,76 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_bra01"]
+
+[resource]
+script = ExtResource("1_bra01")
+id = "lapa_brasa"
+title = "Caça ao Rabecão"
+type = "chefe"
+tier = 2
+district = "lapa"
+time_of_day = "night"
+phone_text = "Ademar: \"O Sargento Brasa tá rodando a Lapa hoje, farol apagado, procurando o teu carro. Ou tu caça ele, ou ele te caça.\""
+brief = "Ache e destrua o Rabecão Preto do Sargento Brasa nas ruas da Lapa. Ele anda de farol apagado e só aparece no radar quando chega perto ou ataca. A traseira é o ponto fraco. Quando ele estiver quase no chão, vai correr pra uma barreira: não deixa ele sair."
+pay = 5000
+reputation = 12
+time_limit = 240.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Ele tá nessas ruas, de farol apagado. Escuta o motor, olha as travessas.",
+"who": "Ademar"
+}, {
+"event": "boss_strike",
+"text": "Rabecão na tua cola! Ele saiu da travessa!",
+"who": "Ademar"
+}, {
+"event": "boss_hidden",
+"text": "Sumiu de novo. Ele conhece essas ruas melhor que tu.",
+"who": "Ademar"
+}, {
+"event": "boss_weak",
+"text": "Na traseira! O estepe e o tanque ficam ali atrás. Bate ali!",
+"who": "Seu Dito"
+}, {
+"event": "boss_phase2",
+"text": "Brasa chamou os amigos. Carro preto chegando!",
+"who": "Ademar"
+}, {
+"event": "boss_phase3",
+"text": "Ele tá fugindo pra barreira! Não deixa sair!",
+"who": "Ademar"
+}, {
+"event": "boss_escape",
+"text": "Passou a barreira. Amanhã ele volta, e mais bravo.",
+"who": "Ademar"
+}, {
+"event": "hurry",
+"text": "O dia tá clareando. Acaba logo com isso.",
+"who": "Ademar"
+}, {
+"event": "win",
+"text": "O Rabecão virou sucata. O Brasa vai ter que explicar isso pro Major.",
+"who": "Ademar"
+}, {
+"event": "lose",
+"text": "O Brasa ganhou essa. Vai pra casa e conserta esse carro.",
+"who": "Ademar"
+}])
+weather = "clear"
+layout = "lapa_centro"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "s_lavradio"
+}, {
+"boss": "sargento_brasa",
+"kind": "chefe",
+"spawn": "h2"
+}])
+dev_slot = "side"
+dev_archetype = "Chefao: Sargento Brasa"
+dev_map_type = "Grade"
+dev_area_km2 = 0.13
+dev_minutes_min = 2.5
+dev_minutes_max = 4.0
+dev_difficulty = 10
+dev_story_weight = 2

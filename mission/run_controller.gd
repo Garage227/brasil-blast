@@ -11,6 +11,10 @@ extends Node3D
 
 signal ended(result: Dictionary)
 
+const _JOB_MODS := preload("res://mission/job_mods.gd")
+const _LOD := preload("res://render/lod.gd")
+const _CIV := preload("res://mission/civilians.gd")
+const _CREW := preload("res://mission/crew_wing.gd")
 const TIME_OF_DAY := {"aterro_intercept": "noon", "lapa_getaway": "night", "aterro_pega": "dusk",
 	"lapa_comboio": "night", "aterro_fuga": "dusk", "lapa_pega": "noon"}
 const CLEAR_DIST := 120.0        ## getaway: no police this close ...
@@ -44,6 +48,7 @@ const ENEMY := {
 
 var def: MissionDef
 var district: District
+var born_ms := Time.get_ticks_msec()     ## when this run started building (FeelLog load_s)
 var zone: Zone = null                ## mission zone (def.layout): `district` is this zone
 var zone_job: ZoneJob = null         ## runs the zone job's objectives
 var _stop_path: District = null      ## end-of-job stop: a straight path ahead in a zone
@@ -69,6 +74,7 @@ var goal := 0.0
 var objective := ""
 var objective_sub := ""
 var kills := 0
+var civilians: Node                     ## mission/civilians.gd
 var escort_kills := 0
 var salvage: Array = []
 var scrap_cash := 0
@@ -94,6 +100,7 @@ var _rng := RandomNumberGenerator.new()
 var recorder: ReplayLog
 var salvage_weapons: Array = []     ## weapons stripped whole from wrecks (yours after the job)
 var ally: BBVehicle = null          ## escort: the car you protect
+var crew: Node = null               ## crew wingmen (mission/crew_wing.gd), when the job has def.crew
 var time_left := 0.0                ## timed run
 var director: CombatDirector        ## takedowns, criticals, crash cam
 var feel_log: FeelLog               ## Phase 0 telemetry: one CSV row per run
@@ -109,6 +116,10 @@ const ENEMY_TYRES := {"van": "runflat", "patrol": "runflat", "blindado": "blinda
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_rng.randomize()
+	add_child(_LOD.new())                 # distance culling for AI car detail and road props
+	civilians = _CIV.new()                # people dive clear; civilian tally for the feel log
+	civilians.run = self
+	add_child(civilians)
 	var args := OS.get_cmdline_user_args()
 	autoplay = autoplay or force_autoplay or "--autoplay" in args
 	embedded = embedded or force_embedded
@@ -123,6 +134,10 @@ func _ready() -> void:
 	else:
 		def = MissionDef.load_id(jid)
 	Game.current_job = jid
+	BBVehicle.takedown_kmh = 28.0 if def.type == "pancadaria" and def.layout != "" else BBVehicle.TAKEDOWN_KMH
+	# The test driver plays a brawl the only way it can be won: no guns, so it hunts takedowns.
+	if autoplay and def.type == "pancadaria":
+		autoplay_ram = true
 	weather_kind = Weather.for_job(def)
 	for a in args:
 		if a.begins_with("--weather="):
@@ -200,6 +215,8 @@ func _ready() -> void:
 			hud.hint("%s: %s" % [WeaponSystem.SPECS[id].name, GameInput.weapon_key(id, false)])
 	if def.type != "ambush":
 		hud.hint("Nitro: %s / %s" % [GameInput.key_name("boost"), GameInput.pad_text(GameInput.button_name(GameInput.pad_button("boost")))])
+	if zone_job:
+		hud.hint("Seta verde: o caminho pelas ruas até o próximo objetivo. O mapa mostra a mesma rota.")
 	var night: bool = _tod() == "night"
 	district.set_night(night or weather_kind == "storm")
 	for v in [player] + enemies:
@@ -224,6 +241,16 @@ func _ready() -> void:
 		add_child(traffic)
 	if zone_job:
 		zone_job.setup()
+	elif not def.mods.is_empty():
+		# Job modifiers on a corridor job (Mission Builder Manual 2026-12-08); zone jobs add their own.
+		var jm: Node = _JOB_MODS.new()
+		jm.name = "JobMods"
+		add_child(jm)
+		jm.setup(self, def.mods)
+	if not def.crew.is_empty():
+		crew = _CREW.new()
+		add_child(crew)
+		crew.setup(self)
 	if def.type in ["pega", "timed", "pancadaria", "escort", "coleta", "postos"]:   # escort: the protected car waits on the line with you
 		state = "countdown"
 		countdown = 4.0
@@ -306,6 +333,12 @@ func _music_cue() -> String:
 		return "music_chefe"
 	if def.type == "pega":
 		return "music_pega"
+	# Per job type (Ch1 polish phase 5): tailing someone is the slow, low night cue whatever the
+	# hour; a landmark set piece (Mauá, the Arcos) gets the big one. Heat still mixes calm/full.
+	if def.type == "rabo":
+		return "music_noturno"
+	if def.landmark != "":
+		return "music_chefe"
 	if _tod() == "night":
 		return "music_noturno"
 	return "music_perseguicao"
@@ -416,8 +449,20 @@ func _spawn_enemy(kind: String, offset: float, lane: float, role: String, model 
 	v.tyre_kind = ENEMY_TYRES.get(kind, "radial")
 	# Wreck pass: enemies toughen 10% per tier (was 18%), so a tier-matched escort takes about
 	# 4 to 8 s of held trigger at a realistic hit rate instead of 10+ at tier 4.
-	v.armour_hp = spec.armour * (1.0 + 0.10 * (def.tier - 1))
-	v.chassis_hp = spec.chassis * (1.0 + 0.10 * (def.tier - 1))
+	# Tier 1 enemies are 15% softer (Ch1 polish phase 3: trigger time per kill ran 12-15 s against
+	# a 4-8 s target with the stock MG); each tier above adds 10%.
+	var hp_k := (1.0 + 0.10 * (def.tier - 1)) * (0.85 if def.tier <= 1 else 1.0)
+	v.armour_hp = spec.armour * hp_k
+	v.chassis_hp = spec.chassis * hp_k
+	if kind == "van" and def.tier <= 1:
+		# The stock MG against the cargo van ran 12-13 s of trigger (bot and Daniel alike).
+		v.armour_hp = 100.0
+		v.chassis_hp = 180.0
+	elif kind == "van" and role == "target" and def.tier == 2:
+		# Tier-2 cargo van in a convoy (lapa_comboio 2026-12-08): 400 HP behind two escorts and the
+		# blindado ran 13-56 s of trigger per kill against the 4-8 s target; the bot won 1 in 6.
+		v.armour_hp = 115.0
+		v.chassis_hp = 200.0
 	v.name = "%s_%d" % [kind, enemies.size()]
 	add_child(v)
 	if xf is Transform3D:
@@ -444,6 +489,7 @@ func _spawn_enemy(kind: String, offset: float, lane: float, role: String, model 
 			a.mode = "pursue"
 			a.top_kmh = 140.0
 			a.corner_grip = 0.8
+			a.pass_slack = 7.0      # getaways: traffic slows the police more than you (loop_test 2026-12-08)
 		"chaser":
 			# Cold open: the Major's men. Those placed down the road wait until you're close.
 			a.mode = "pursue"
@@ -609,6 +655,9 @@ var _ambush_sprung := false
 
 func _tick_ambush(delta: float) -> void:
 	var ps := district.offset_of(player.global_position)
+	# The cold open is a story beat: Chico's car is lost at the tunnel block, never on the way
+	# (ch1 review 2026-12-08: Daniel died at 35 s once and the prologue fell apart).
+	player.chassis_floor = 8.0 if not _ambush_sprung else 0.0
 	for e in _alive("chaser"):
 		if ai[e].hold and absf(district.offset_of(e.global_position) - ps) < 150.0:
 			ai[e].hold = false
@@ -728,10 +777,17 @@ func _tick_intercept() -> void:
 	if targets.is_empty():
 		_end(true, "A carga virou sucata.")
 		return
+	var ps := district.offset_of(player.global_position)
 	for e in targets:
 		if ai[e].s > district.goal_s() - 10.0:
 			_end(false, "Uma perua chegou ao %s com a carga." % _end_place())
 			return
+		# A convoy keeps together: cargo that has run far ahead of a fight eases off for its
+		# escort, so being tied up by the escort costs time, not the whole job (loop_test
+		# lapa_comboio 2026-12-08: 50 s in the escort brawl, cargo 1,500 m gone, lost 3 of 3).
+		var a: AIDriver = ai[e]
+		if a.mode == "flee":
+			a.cruise_kmh = 92.0 if ai[e].s - ps < 320.0 else 66.0
 
 
 func _tick_getaway(delta: float) -> void:
@@ -968,8 +1024,8 @@ func _spawn_ally() -> void:
 	v.model_kind = spec.get("model", e.model)
 	v.body_color = spec.get("colour", Color(0.92, 0.9, 0.84))
 	v.team = 0
-	v.armour_hp = 120.0
-	v.chassis_hp = 300.0
+	v.armour_hp = float(spec.get("armour", 120.0))      # per job in the MissionDef's ally dict
+	v.chassis_hp = float(spec.get("chassis", 300.0))
 	v.name = "Ally"
 	add_child(v)
 	if zone and spec.has("marker"):
@@ -1016,10 +1072,12 @@ func _tick_pega() -> void:
 	var rs: float = ai[rivals[0]].s if rivals.size() > 0 else 0.0
 	objective = "Pega até o %s: vale o documento do carro" % ("túnel" if def.district == "aterro" else "fim da Lapa")
 	objective_sub = ("1º lugar, %d m à frente" % int(ps - rs)) if ps >= rs else ("2º lugar, %d m atrás" % int(rs - ps))
+	# The margin goes in the result line (the debrief and FeelLog's reason column show it), so a
+	# lost pega says how close it was and the tuning reads real gaps (polish 2026-12-08).
 	if ps >= goal:
-		_end(true, "Ganhou a pega. O carro %s agora é seu." % _of_rival())
+		_end(true, "Ganhou a pega por %d m. O carro %s agora é seu." % [int(maxf(0.0, ps - rs)), _of_rival()])
 	elif rs >= goal:
-		_end(false, "%s chegou primeiro." % def.rival_name)
+		_end(false, "%s chegou primeiro, %d m à frente." % [def.rival_name, int(maxf(0.0, rs - ps))])
 	elif rivals.size() > 0 and rivals[0].is_wrecked:
 		_end(true, "O carro %s não aguentou. Vitória por W.O." % _of_rival())
 
@@ -1196,18 +1254,20 @@ func _end(success: bool, reason: String, totalled := false) -> void:
 		return
 	state = "ending"
 	end_timer = 3.5
-	var bonus := escort_kills * 400
+	var bonus := escort_kills * Game.econ.escort_kill_bonus
 	if success and def.type == "intercept" and t < 90.0:
 		bonus += 500
 	if success and def.type == "timed":
-		bonus += int(maxf(time_left, 0.0)) * 20
+		bonus += int(maxf(time_left, 0.0)) * Game.econ.timed_bonus_per_s
 	if success and def.type == "pancadaria" and director:
 		var marks := def.medal_marks()
 		bonus += def.pay * (2 if director.takedowns >= marks[2] else (1 if director.takedowns >= marks[1] else 0)) / 2
 	if success and def.type == "escort" and ally:
-		bonus += int(ally.health_fraction() * 1500.0)
+		bonus += int(ally.health_fraction() * Game.econ.escort_bonus)
 	# Adicional de chuva: working in the wet pays extra.
-	var wbonus := int(def.pay * Weather.pay_bonus(weather_kind)) if success and not Game.prologue else 0
+	bonus = int(round(bonus * Game.money_mult()))
+	bonus -= int(get_meta("pay_cut", 0))      # Frágil (JobMods): hits cost pay
+	var wbonus := int(Game.job_pay(def) * Weather.pay_bonus(weather_kind)) if success and not Game.prologue else 0
 	bonus += wbonus
 	var ws: WeaponSystem = gunner.weapons
 	result = {
@@ -1585,7 +1645,7 @@ func _update_loose_parts() -> void:
 		if rb == null or not is_instance_valid(rb) or rb.is_queued_for_deletion():
 			continue
 		if rb.global_position.distance_to(player.global_position) < 3.2:
-			var cash := int(rb.get_meta("scrap", 0))
+			var cash := Game.scrap_value(int(rb.get_meta("scrap", 0)))
 			rb.remove_from_group("loose_parts")
 			if cash <= 0:
 				continue
@@ -1615,7 +1675,7 @@ func _update_crates() -> void:
 				Sfx.ui("pickup", -4.0)
 				hud.toast("Peça: %s T%d" % [Game.SLOT_NAMES[p.slot], p.tier])
 			else:
-				var cash: int = c.get_meta("cash")
+				var cash: int = Game.scrap_value(int(c.get_meta("cash")))
 				scrap_cash += cash
 				Sfx.ui("pickup", -6.0)
 				hud.toast("Sucata: %s" % Game.money(cash))
@@ -1672,16 +1732,28 @@ func _autoplay_gunner() -> void:
 		if autoplay_ram:
 			# A player hunting takedowns: shove the nearest attacker that is close and roughly alongside.
 			var rb: BBVehicle = null
-			var rd := 45.0
+			var rd := 120.0 if zone == null else 160.0     # go and find one (racers run ahead)
 			for e in enemies:
 				if e.is_wrecked or e.team == 3 or roles.get(e, "") == "target":
 					continue
 				var d := e.global_position.distance_to(player.global_position)
+				if zone == null and d > 15.0:
+					# On a corridor a player goes after what's ahead; pacing a straggler behind
+					# held the test driver at 70 km/h for 10 s at a time (aterro_pancadaria).
+					var de := district.offset_of(e.global_position) - district.offset_of(player.global_position)
+					if de < 0.0:
+						continue
 				if d < rd:
 					rd = d
 					rb = e
 			_ram_victim = rb if rb and rd < 15.0 else null
-			if rb:
+			if rb and zone != null:
+				# In a zone the gang laps the aisles: run one down and T-bone it into the stacks.
+				a.mode = "pursue"
+				a.ram = true
+				a.top_kmh = 130.0
+				a.target = rb
+			elif rb:
 				# Like a player going for it: pull alongside, then swipe across into its flank.
 				a.mode = "escort"
 				a.tactic = "flank"

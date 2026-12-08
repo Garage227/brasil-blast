@@ -31,22 +31,20 @@ const SLOT_NAMES := {
 	"engine": "Motor", "gearbox": "Câmbio", "diff": "Diferencial", "suspension": "Suspensão",
 	"tyres": "Pneus", "brakes": "Freios", "armour": "Blindagem",
 }
-const UPGRADE_PRICE := [0, 2000, 4500, 8000]      ## price for tier 1..4 (tier 1 is stock)
-const SALVAGE_DISCOUNT := 0.6                    ## a matching salvaged part takes 60% off
-const REPAIR_PER_POINT := 5                      ## Cr$ per condition point above the gambiarra floor
-const GAMBIARRA_FLOOR := 65.0
-const TOW_FEE := 500                       ## plus 250 per tier: Cr$750 at tier 1, Cr$1500 at tier 4
-const WEAPONS := {
-	"mg": {"name": "Metralhadora de capô", "price": 0, "mount": "hood"},
-	"ponto50": {"name": "Ponto 50", "price": 5200, "mount": "hood"},
-	"turret": {"name": "Torre no teto", "price": 3500, "mount": "roof"},
-	"mines": {"name": "Minas traseiras", "price": 1500, "mount": "rear"},
-	"oil": {"name": "Tanque de óleo", "price": 1200, "mount": "rear"},
-	"smoke": {"name": "Cortina de fumaça", "price": 1000, "mount": "rear"},
-	"estrepes": {"name": "Estrepes", "price": 1400, "mount": "rear"},
-	"cannon": {"name": "Canhões laterais", "price": 4500, "mount": "side"},
-	"rockets": {"name": "Casulo de foguetes", "price": 6000, "mount": "roof"},
-}
+## The Normal balance (prices, repairs, the tab, street money) is data: data/economy/economia.tres.
+## These read through to it so callers keep the old names.
+## Preloaded by path, not by class_name: a game started from the .bat (no editor scan) has no
+## global class cache entry for a new class yet (grey screen, Daniel 2026-12-07).
+const _EconomyDef := preload("res://core/economy_def.gd")
+var econ: _EconomyDef = load("res://data/economy/economia.tres")
+var UPGRADE_PRICE: Array:
+	get: return econ.upgrade_price
+var SALVAGE_DISCOUNT: float:
+	get: return econ.salvage_discount
+var REPAIR_PER_POINT: int:
+	get: return econ.repair_per_point
+var GAMBIARRA_FLOOR: float:
+	get: return econ.gambiarra_floor
 
 var cash := 2500
 var reputation := 0
@@ -54,10 +52,14 @@ var tier := 1
 var day := 1
 ## Seu Dito's tab: what Chico owed the workshop, now Juca's. Paid in instalments every few days;
 ## a missed one adds interest, an angry call and a collector on the next job. The car is never taken.
-const DEBT_START := 2400
-const INSTALMENT := 400
-const DEBT_EVERY := 3
-const DEBT_INTEREST := 0.10
+var DEBT_START: int:
+	get: return econ.debt_start
+var INSTALMENT: int:
+	get: return econ.instalment
+var DEBT_EVERY: int:
+	get: return econ.debt_every
+var DEBT_INTEREST: float:
+	get: return econ.debt_interest
 var debt := 0
 var debt_due := 0          ## day the next instalment is due
 var debt_missed := 0
@@ -158,10 +160,22 @@ const SPECIAL_PRICE := 9000
 const SPECIAL_TIER := 3
 var current_job := ""
 var last_result := {}               ## filled by the run, read by the debrief
-var settings := {"radio_source": "trilha", "tape": "fita_do_chico", "weather": true, "camera": "cockpit", "chase_zoom": 0, "cam_orbit": true, "pad_glyphs": "auto", "picture": 3, "dither": 0, "mouse_sensitivity": 0.12, "pixel_scale": 0, "music_volume": 0.7, "sfx_volume": 0.9, "mirror": true,
-	"window_mode": "borderless", "window_size": [1600, 900], "aspect": "wide",
-	"shake": 1.0, "rumble": true, "hitstop": true, "cinema": true, "difficulty": "normal", "assists": "standard",
-	"look": 1}  # picture grade: 0 flat, 1 Kodachrome 74 (Daniel's pick 2026-11-30), 2 Gibi pulp
+## Player settings (user://settings.json). The picture is locked to the art bibles' look (GameRoot):
+## only render_scale (Escala 3D), dither_on (Pontilhado, midpoint strength), vsync and fps_cap touch it. Options lists every key a player sets.
+var settings := {"radio_source": "trilha", "tape": "fita_do_chico", "weather": true, "camera": "cockpit", "chase_zoom": 0, "cam_orbit": true, "pad_glyphs": "auto",
+	"render_scale": 1.0, "dither_on": false, "vsync": true, "fps_cap": 0, "mouse_sensitivity": 0.12, "master_volume": 1.0, "music_volume": 0.7, "sfx_volume": 0.9, "mirror": true,
+	"window_mode": "borderless", "window_size": [1600, 900], "gearbox": "auto",
+	"shake": 1.0, "rumble": true, "hitstop": true, "cinema": true, "difficulty": "normal", "assists": "standard"}
+const SETTINGS_REV := 2
+## Keys from older builds that nothing reads any more (2026-12-07 options lockdown): the pixel
+## look (pixel_scale, picture, picture_last, Clássico), dither, the grade switch and the old aspect.
+const SETTINGS_RETIRED := ["pixel_scale", "picture", "picture_last", "picture_rev", "dither", "look", "aspect"]
+
+
+## Developer hotkeys (F4 tuning, F6 car state, F7 wet road, F9 time of day): editor and debug
+## builds, or the Playtest career. A release build of a normal career ignores them.
+func dev_keys() -> bool:
+	return OS.is_debug_build() or playtest
 
 
 ## Difficulty: how well enemies aim (metres of wander), how hard their hits land on you,
@@ -173,8 +187,68 @@ const DIFFICULTY := {
 }
 
 
+## Campaign options (Daniel 2026-12-07): picked when a career starts, changeable any time from the
+## hub, each from easier to harder. Saved with the career. Normal = 1.0 everywhere = economia.tres.
+## Each option: [label, help, [[value, step name], ...]] with the steps ordered easier -> harder.
+const CAMPAIGN_OPTIONS := {
+	"dano_recebido": ["Dano que você leva", "Tiro, mina e batida no seu carro.",
+		[[0.5, "Metade"], [0.75, "Menos"], [1.0, "Normal"], [1.25, "Mais"], [1.5, "Muito mais"]]],
+	"dano_causado": ["Dano que você causa", "Suas armas e suas batidas nos outros carros.",
+		[[1.5, "Muito mais"], [1.25, "Mais"], [1.0, "Normal"], [0.85, "Menos"], [0.7, "Bem menos"]]],
+	"dinheiro": ["Dinheiro na rua", "Pagamento dos trampos, bônus, sucata e takedowns.",
+		[[1.5, "Muito mais"], [1.25, "Mais"], [1.0, "Normal"], [0.85, "Menos"], [0.7, "Bem menos"]]],
+	"conserto": ["Preço do conserto", "O que a oficina cobra acima da gambiarra grátis.",
+		[[0.5, "Metade"], [0.75, "Menos"], [1.0, "Normal"], [1.25, "Mais"], [1.5, "Muito mais"]]],
+	"inimigos": ["Inimigos", "Pontaria dos inimigos e quanto o rival aperta na pega.",
+		[["easy", "Fácil"], ["normal", "Normal"], ["hard", "Difícil"]]],
+}
+const CAMPAIGN_PRESETS := {
+	"passeio": {"dano_recebido": 0.5, "dano_causado": 1.5, "dinheiro": 1.5, "conserto": 0.5, "inimigos": "easy"},
+	"normal": {"dano_recebido": 1.0, "dano_causado": 1.0, "dinheiro": 1.0, "conserto": 1.0, "inimigos": "normal"},
+	"osso_duro": {"dano_recebido": 1.25, "dano_causado": 0.85, "dinheiro": 0.85, "conserto": 1.25, "inimigos": "hard"},
+}
+const CAMPAIGN_PRESET_NAMES := {"passeio": "Passeio", "normal": "Normal", "osso_duro": "Osso duro"}
+var campaign := {}
+
+
+## True while a career (numbered slot or playtest) is what's being played; quick jobs, joy rides
+## and the menu use Normal plus the global difficulty setting.
+func in_career() -> bool:
+	return not quick_mode and joyride.is_empty()
+
+
+func campaign_value(key: String) -> Variant:
+	var def: Variant = CAMPAIGN_PRESETS.normal[key]
+	if not in_career():
+		return settings.get("difficulty", "normal") if key == "inimigos" else def
+	return campaign.get(key, def)
+
+
+func campaign_preset() -> String:
+	for p in CAMPAIGN_PRESETS:
+		var same := true
+		for k in CAMPAIGN_PRESETS[p]:
+			if str(campaign.get(k, CAMPAIGN_PRESETS.normal[k])) != str(CAMPAIGN_PRESETS[p][k]):
+				same = false
+		if same:
+			return p
+	return ""
+
+
+func set_campaign(key: String, value: Variant) -> void:
+	campaign[key] = value
+	save_game()
+	changed.emit()
+
+
+func set_campaign_preset(p: String) -> void:
+	campaign = CAMPAIGN_PRESETS[p].duplicate()
+	save_game()
+	changed.emit()
+
+
 func _diff() -> Dictionary:
-	return DIFFICULTY.get(settings.get("difficulty", "normal"), DIFFICULTY.normal)
+	return DIFFICULTY.get(str(campaign_value("inimigos")), DIFFICULTY.normal)
 
 
 func enemy_aim_error() -> float:
@@ -182,10 +256,42 @@ func enemy_aim_error() -> float:
 
 
 ## Chapter 1 is the prologue: enemies hit a little softer while the player learns to shoot.
+## In a career the campaign's "dano recebido" replaces the difficulty's damage factor.
 func enemy_damage_mult() -> float:
+	var dmg: float = float(campaign_value("dano_recebido")) if in_career() else float(_diff().dmg)
 	if prologue:
-		return _diff().dmg * 0.35          # the cold open is a power fantasy: Chico's car shrugs it off
-	return _diff().dmg * (0.8 if tier <= 1 and not quick_mode else 1.0)
+		return dmg * 0.35          # the cold open is a power fantasy: Chico's car shrugs it off
+	return dmg * (0.8 if tier <= 1 and not quick_mode else 1.0)
+
+
+## The player's weapons and rams on other cars.
+func player_damage_mult() -> float:
+	return float(campaign_value("dano_causado"))
+
+
+## Every cruzeiro the street pays: economia.tres's pay_mult times the campaign's "dinheiro".
+func money_mult() -> float:
+	return econ.pay_mult * float(campaign_value("dinheiro"))
+
+
+## A job's pay after economia.tres and the campaign's money option, in steps of Cr$ 50.
+func job_pay(def: MissionDef) -> int:
+	return int(round(def.pay * money_mult() / 50.0)) * 50
+
+
+## Street scrap after economia.tres and the campaign's money option, in steps of Cr$ 5 (never 0).
+func scrap_value(base: int) -> int:
+	if base <= 0:
+		return 0
+	return maxi(5, int(round(base * econ.scrap_mult * money_mult() / 5.0)) * 5)
+
+
+func car_price(id: String) -> int:
+	return int(round(float(CARS.get(id, {}).get("price", 0)) * econ.car_price_mult / 50.0)) * 50
+
+
+func weapon_price(id: String) -> int:
+	return int(round(float(Arsenal.WEAPONS.get(id, {}).get("price", 0)) * econ.weapon_price_mult / 50.0)) * 50
 
 
 func rival_grip_mult() -> float:
@@ -229,6 +335,7 @@ func use_slot(n: int, fresh := false) -> void:
 	settings["last_slot"] = n
 	save_settings()
 	reset_new_game()
+	campaign = {}          # a fresh career starts Normal; the main menu applies the player's picks
 	if fresh or not load_game():
 		save_game()
 	changed.emit()
@@ -241,6 +348,7 @@ func use_playtest(fresh := false) -> void:
 	slot = 0
 	save_path = PLAYTEST_PATH
 	reset_new_game()
+	campaign = {}
 	playtest = true
 	if fresh or not load_game():
 		_unlock_all()
@@ -413,11 +521,16 @@ func load_settings() -> void:
 	var d: Variant = read_json_safe(SETTINGS_PATH)
 	if typeof(d) == TYPE_DICTIONARY:
 		settings.merge(d, true)
-	# 2026-12-06: the art bibles are rendered at native resolution, so that is the default picture
-	# now; move existing saves off the old 720-line default once (the player can still pick any).
-	if int(settings.get("picture_rev", 0)) < 1:
-		settings["picture"] = 3
-		settings["picture_rev"] = 1
+	# 2026-12-07: the picture is locked to native res, Kodachrome, no dither; drop the old keys once.
+	if int(settings.get("settings_rev", 0)) < SETTINGS_REV:
+		for k in SETTINGS_RETIRED:
+			settings.erase(k)
+		# Until the ch1 phase 1 fix, the in-job C cycle overwrote the Options camera, so many saves
+		# say chase without anyone picking it: back to the cockpit default once (D1).
+		if int(settings.get("settings_rev", 0)) < 2:
+			settings["camera"] = "cockpit"
+		settings["settings_rev"] = SETTINGS_REV
+		save_settings()
 
 
 const WINDOW_SIZES := [[1280, 720], [1600, 900], [1920, 1080], [2560, 1080], [2560, 1440], [3440, 1440], [3840, 1600], [3840, 2160], [5120, 1440]]
@@ -430,8 +543,11 @@ signal display_changed
 func apply_display() -> void:
 	display_changed.emit()
 	TranslationServer.set_locale(str(settings.get("language", "pt_BR")))
+	# Frame cap 0 = none. With VSync on the cap still applies below the refresh rate.
+	Engine.max_fps = maxi(0, int(settings.get("fps_cap", 0)))
 	if DisplayServer.get_name() == "headless":
 		return
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if settings.get("vsync", true) else DisplayServer.VSYNC_DISABLED)
 	var root := get_tree().root
 	# Like any modern PC game: the 3D view and the menus always fill the window at its own aspect
 	# (16:9, 21:9, 32:9...); the HUD keeps its corners in the hud_width frame (Options > Interface).
@@ -631,9 +747,9 @@ func cars_for_sale() -> Array[String]:
 
 func buy_car(id: String) -> bool:
 	var c: Dictionary = CARS.get(id, {})
-	if not c.has("price") or id in cars_owned or cash < int(c.price) or tier < int(c.get("tier", 1)):
+	if not c.has("price") or id in cars_owned or cash < car_price(id) or tier < int(c.get("tier", 1)):
 		return false
-	cash -= int(c.price)
+	cash -= car_price(id)
 	cars_owned.append(id)
 	save_game()
 	changed.emit()
@@ -721,7 +837,7 @@ func fit_tyres(kind: String) -> bool:
 # ---------------------------------------------------------------- garage
 
 func tow_fee() -> int:
-	return TOW_FEE + 250 * tier
+	return econ.tow_fee + econ.tow_per_tier * tier
 
 
 ## The free gambiarra after every job: every part back to at least 60%.
@@ -731,7 +847,7 @@ func gambiarra() -> void:
 
 
 func repair_cost(part: String) -> int:
-	return int(ceil((100.0 - condition[part]) * REPAIR_PER_POINT))
+	return int(ceil((100.0 - condition[part]) * REPAIR_PER_POINT * campaign_value("conserto")))
 
 
 func repair_all_cost() -> int:
@@ -750,6 +866,33 @@ func repair(part: String) -> bool:
 	save_game()
 	changed.emit()
 	return true
+
+
+## Broke after a bad job: Seu Dito puts the rest of the repair on his tab, with his 20% on top,
+## so a lost job never leaves you driving a 60% car into the next one with no way out
+## (systems polish 2026-12-08: a career bot spiralled at Cr$ 0 after three tows in a row).
+const TAB_MARKUP := 1.2
+
+func repair_on_tab_cost() -> int:
+	var need := repair_all_cost() - cash
+	return 0 if need <= 0 or playtest else int(ceil(need * TAB_MARKUP / 50.0)) * 50
+
+
+func repair_on_tab() -> int:
+	var add := repair_on_tab_cost()
+	if add <= 0:
+		return 0
+	var spent := cash
+	cash = 0
+	for k in condition.keys():
+		condition[k] = 100.0
+	if debt <= 0:
+		debt_due = day + DEBT_EVERY
+	debt += add
+	stats["tab_repairs"] = int(stats.get("tab_repairs", 0)) + 1
+	save_game()
+	changed.emit()
+	return spent + add
 
 
 func repair_all() -> int:
@@ -837,11 +980,18 @@ func reinforce_step() -> Array:
 	return Arsenal.REINFORCE[lv] if lv < Arsenal.REINFORCE.size() else []
 
 
+## Price of the next reinforcement step after economia.tres's weapon_price_mult (0 when maxed).
+func reinforce_price() -> int:
+	var st := reinforce_step()
+	return 0 if st.is_empty() else int(round(int(st[1]) * econ.weapon_price_mult / 50.0)) * 50
+
+
 func buy_reinforce() -> bool:
 	var st := reinforce_step()
-	if st.is_empty() or (not playtest and tier < int(st[0])) or int(st[1]) > cash:
+	var p := reinforce_price()
+	if st.is_empty() or (not playtest and tier < int(st[0])) or p > cash:
 		return false
-	cash -= int(st[1])
+	cash -= p
 	reinforce[current_car] = int(reinforce.get(current_car, 0)) + 1
 	save_game()
 	changed.emit()
@@ -851,7 +1001,7 @@ func buy_reinforce() -> bool:
 func buy_weapon(id: String) -> bool:
 	if id in weapons_owned or not weapon_available(id):
 		return false
-	var p: int = WEAPONS[id].price
+	var p := weapon_price(id)
 	if p > cash:
 		return false
 	cash -= p
@@ -885,7 +1035,7 @@ func mk_price(id: String) -> int:
 	var step := Arsenal.mk_step(id, weapon_level(id) + 1)
 	if step.is_empty():
 		return 0
-	var p := int(step[1])
+	var p := int(round(int(step[1]) * econ.weapon_price_mult / 50.0)) * 50
 	if int(weapon_salvage.get(id, 0)) > 0:
 		p = int(p * (1.0 - SALVAGE_DISCOUNT))
 	return p
@@ -983,7 +1133,7 @@ func settle_run(result: Dictionary) -> void:
 	if quick_mode:
 		return
 	if result.success:
-		cash += def.pay + int(result.get("bonus", 0))
+		cash += job_pay(def) + int(result.get("bonus", 0))    # the bonus is scaled when the run ends
 		reputation += def.reputation
 		if not def.id in completed_jobs:
 			completed_jobs.append(def.id)
@@ -998,14 +1148,14 @@ func settle_run(result: Dictionary) -> void:
 			if def.final:
 				career_done = true
 				_story_event("career_end")
-	cash += int(result.get("scrap_cash", 0))
+	cash += int(result.get("scrap_cash", 0))         # scrap and takedowns are scaled where they are earned
 	cash += int(result.get("takedown_cash", 0))      # takedowns pay on the spot, job or no job
 	for s in result.get("salvage", []):
 		add_salvage(s.slot, s.tier)
 	for w in result.get("salvage_weapons", []):
 		if not w in weapons_owned:
 			weapons_owned.append(w)
-		elif WEAPONS.has(w):
+		elif Arsenal.WEAPONS.has(w):
 			weapon_salvage[w] = int(weapon_salvage.get(w, 0)) + 1
 	_count_run(def, result)
 	if result.get("totalled", false):
@@ -1013,6 +1163,17 @@ func settle_run(result: Dictionary) -> void:
 		for k in condition:
 			condition[k] = 0.0
 	gambiarra()
+	if result.get("totalled", false) and def and not def.final:
+		# A wreck never costs more to put right than the job would have paid (ch1 review
+		# 2026-12-08: losing lapa_comprador put Cr$4,950 on Seu Dito's tab and ended a career).
+		var full := 0
+		for k in condition:
+			full += repair_cost(k)
+		var cap := maxi(job_pay(def), 800)
+		if full > cap:
+			var keep := 1.0 - float(cap) / float(full)      # repair cost is linear in missing points
+			for k in condition:
+				condition[k] = 100.0 - (100.0 - condition[k]) * (1.0 - keep)
 	day += 1
 	_debt_day()
 	current_job = ""
@@ -1034,7 +1195,7 @@ func save_game() -> void:
 		"completed_jobs": completed_jobs, "cars_owned": cars_owned,
 		"current_car": current_car, "car_states": car_states, "career_done": career_done,
 		"debt": debt, "debt_due": debt_due, "debt_missed": debt_missed, "debt_collector": debt_collector,
-		"tapes": tapes, "playtest": playtest, "story": story,
+		"tapes": tapes, "playtest": playtest, "story": story, "campaign": campaign,
 	}
 	write_json_safe(save_path, data)
 
@@ -1114,6 +1275,9 @@ func load_game() -> bool:
 	career_done = bool(d.get("career_done", false))
 	var sd: Variant = d.get("story", {})
 	story = sd if typeof(sd) == TYPE_DICTIONARY else {}
+	# Careers saved before the campaign options: Normal, with the old global difficulty for the enemies.
+	var cd: Variant = d.get("campaign", null)
+	campaign = cd if typeof(cd) == TYPE_DICTIONARY else {"inimigos": str(settings.get("difficulty", "normal"))}
 	for k in ["flags", "seen", "choices"]:
 		if typeof(story.get(k)) != TYPE_DICTIONARY:
 			story[k] = {}
@@ -1140,7 +1304,7 @@ func _sanitize() -> void:
 		condition[k] = clampf(float(condition[k]), 0.0, 100.0)
 	for k in upgrades:
 		upgrades[k] = clampi(int(upgrades[k]), 1, 4)
-	weapons_owned.assign(weapons_owned.filter(func(w): return WEAPONS.has(w)))
+	weapons_owned.assign(weapons_owned.filter(func(w): return Arsenal.WEAPONS.has(w)))
 	if not "mg" in weapons_owned:
 		weapons_owned.push_front("mg")
 	weapons_fitted.assign(weapons_fitted.filter(func(w): return w in weapons_owned))

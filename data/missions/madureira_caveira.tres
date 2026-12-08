@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mb"]
+
+[resource]
+script = ExtResource("1_mb")
+id = "madureira_caveira"
+title = "O Carro Alegórico de Guerra"
+type = "chefe"
+tier = 3
+requires = PackedStringArray()
+district = "porto"
+time_of_day = "night"
+pay = 5500
+reputation = 12
+chapter = ""
+phone_text = "Mestre Surdo: \"O Clóvis Caveira tirou o carro alegórico da garagem. Ônibus de escola de samba com foguete no teto. Tá derrubando o bairro.\""
+brief = "O Clóvis Caveira e a turma de bate-bola rodam Madureira num ônibus virado carro alegórico, com paredão de som e foguetes no teto. Quando os tambores tocam, vem rajada: sai da frente. O ponto fraco é o reboque do gerador, atrás."
+time_limit = 240.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Escuta o tambor. Tambor tocou, foguete vem.",
+"who": "Mestre Surdo"
+}, {
+"event": "boss_drums",
+"text": "Tambor! Sai da linha dele!",
+"who": "Mestre Surdo"
+}, {
+"event": "boss_volley",
+"text": "Explosões em Madureira! Fogos de artifício ou coisa pior.",
+"who": "Rádio PX"
+}, {
+"event": "boss_weak",
+"text": "O gerador, Juca! Acerta o reboque!",
+"who": "Mestre Surdo"
+}, {
+"event": "boss_phase2",
+"text": "A turma de bate-bola desceu do ônibus!",
+"who": "Mestre Surdo"
+}, {
+"event": "boss_phase3",
+"text": "Chamou as caçambas! Aguenta!",
+"who": "Mestre Surdo"
+}, {
+"event": "win",
+"text": "Acabou o carnaval do Clóvis. Madureira agradece.",
+"who": "Mestre Surdo"
+}, {
+"event": "lose",
+"text": "Sai daí! O desfile passou por cima.",
+"who": "Mestre Surdo"
+}])
+weather = "clear"
+layout = "madureira"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "start"
+}, {
+"boss": "clovis_caveira",
+"kind": "chefe",
+"spawn": "f2"
+}])
+dev_archetype = "Chefao: rajada (Clovis Caveira)"
+dev_area_km2 = 0.12
+dev_difficulty = 11
+dev_gap_m = 0.0
+dev_map_type = "Grade"
+dev_minutes_max = 5.0
+dev_minutes_min = 3.0
+dev_slot = "landmark"
+dev_story_weight = 1

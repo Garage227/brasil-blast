@@ -284,17 +284,45 @@ markers = {
 "c2": Vector3(315, 0, -180),
 "c3": Vector3(135, 0, 130),
 "c4": Vector3(270, 0, -225),
+"cf": Vector3(300, 0, 0),
+"cf_e1": Vector3(340, 0, 0),
+"cf_e2": Vector3(360, 0, -30),
 "drop": Vector3(180, 0, 205),
 "e1": Vector3(150, 0, -270),
 "e2": Vector3(240, 0, 130),
+"furgao": Vector3(315, 0, 0),
+"g7_lead": Vector3(100, 0, -270),
+"g7_portao": Vector3(270, 0, 0),
 "hideout": Vector3(315, 0, -270),
+"isca_toca": Vector3(-55, 0, -180),
 "lead": Vector3(120, 0, 0),
 "maua": Vector3(-95, 0, 66),
+"morro": Vector3(40, 0, -270),
 "p1": Vector3(45, 0, -180),
 "p2": Vector3(315, 0, -270),
 "p3": Vector3(225, 0, -90),
+"pedra_do_sal": Vector3(225, 0, -225),
+"ph1": Vector3(270, 0, -140),
+"ph2": Vector3(180, 0, -230),
+"ph3": Vector3(0, 0, -150),
+"ph4": Vector3(135, 0, -270),
+"q1": Vector3(90, 0, 0),
+"q2": Vector3(90, 0, -180),
+"q3": Vector3(360, 0, -180),
+"q4": Vector3(360, 0, 0),
+"r1": Vector3(180, 0, 0),
+"r2": Vector3(180, 0, -90),
+"r3": Vector3(360, 0, -90),
+"r4": Vector3(360, 0, -180),
+"r5": Vector3(90, 0, -180),
+"r6": Vector3(90, 0, -270),
 "s_cais": Vector3(55, 0, 0),
+"s_cerco": Vector3(270, 0, 40),
+"s_cf": Vector3(25, 0, -90),
 "s_entrega": Vector3(180, 0, -250),
+"s_furgao": Vector3(345, 0, 0),
+"s_g7": Vector3(0, 0, -240),
+"s_pedra": Vector3(0, 0, -45),
 "start": Vector3(25, 0, 0),
 "t1": Vector3(135, 0, -270),
 "t2": Vector3(360, 0, -135),
@@ -318,10 +346,20 @@ markers = {
 "y_t2": Vector3(260, 0, 205)
 }
 marker_dir = {
+"cf": Vector3(-1, 0, 0),
+"cf_e1": Vector3(-1, 0, 0),
+"furgao": Vector3(-1, 0, 0),
+"g7_lead": Vector3(1, 0, 0),
 "lead": Vector3(1, 0, 0),
 "maua": Vector3(1, 0, 0),
+"pedra_do_sal": Vector3(0, 0, -1),
 "s_cais": Vector3(1, 0, 0),
+"s_cerco": Vector3(0, 0, 1),
+"s_cf": Vector3(1, 0, 0),
 "s_entrega": Vector3(0, 0, 1),
+"s_furgao": Vector3(-1, 0, 0),
+"s_g7": Vector3(1, 0, 0),
+"s_pedra": Vector3(0, 0, -1),
 "start": Vector3(1, 0, 0),
 "y_start": Vector3(1, 0, 0)
 }
@@ -335,6 +373,6 @@ yards = Array[Dictionary]([{
 "stacks": Array[Rect2]([Rect2(22, 50, 56, 70), Rect2(22, 140, 56, 55), Rect2(102, 50, 66, 70), Rect2(102, 140, 66, 55), Rect2(192, 50, 66, 70), Rect2(192, 140, 66, 55), Rect2(282, 50, 56, 70), Rect2(282, 140, 56, 55)])
 }])
 ring = Array[Rect2]([Rect2(-70, -300, 46, 108), Rect2(-70, -168, 46, 164), Rect2(-70, -332, 240, 34), Rect2(192, -332, 248, 34), Rect2(386, -300, 54, 198), Rect2(386, -78, 54, 91), Rect2(-60, 15, 50, 205), Rect2(370, 15, 60, 205)])
-fillers = Array[Rect2]([Rect2(26, -64, 38, 38), Rect2(116, -64, 38, 38), Rect2(206, -64, 38, 38), Rect2(296, -64, 38, 38), Rect2(26, -154, 38, 38), Rect2(116, -154, 38, 38), Rect2(206, -154, 38, 38), Rect2(296, -154, 38, 38), Rect2(26, -244, 38, 38), Rect2(116, -244, 38, 38), Rect2(206, -244, 38, 38), Rect2(296, -244, 38, 38)])
+fillers = Array[Rect2]([Rect2(26, -64, 38, 38), Rect2(116, -64, 38, 38), Rect2(206, -64, 38, 38), Rect2(296, -64, 38, 38), Rect2(26, -154, 38, 38), Rect2(116, -154, 38, 38), Rect2(206, -154, 38, 38), Rect2(296, -154, 38, 38), Rect2(26, -244, 38, 38), Rect2(116, -244, 38, 38), Rect2(296, -244, 38, 38)])
 spine = PackedInt32Array(0, 4, 19, 15, 0)
 exits = PackedInt32Array(20, 21, 22)

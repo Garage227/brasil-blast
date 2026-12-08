@@ -1,0 +1,97 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://mission/mission_def.gd" id="1_mb"]
+
+[resource]
+script = ExtResource("1_mb")
+id = "lapa_banco"
+title = "O Banco da Lapa"
+type = "piloto"
+tier = 2
+requires = PackedStringArray("santa_escolta")
+district = "lapa"
+time_of_day = "noon"
+pay = 6500
+reputation = 14
+chapter = "Capítulo 2 — A Queda"
+phone_text = "Sônia: \"É amanhã, meio-dia. Tu para, tu espera, tu leva a gente até a troca no pé do morro. O dinheiro compra o teu irmão.\""
+brief = "O plano da Sônia: um banco na Lapa ao meio-dia. Espere na porta com o motor ligado, a turma entra e sai em 30 segundos. Depois, despiste a polícia e leve todo mundo até a troca de carro no pé de Santa Teresa. Tem duas patrulhas na área. A fita tá tocando: quando ela acabar, a cidade inteira tá na rua."
+time_limit = 300.0
+radio = Array[Dictionary]([{
+"event": "start",
+"text": "Banco da Riachuelo. Para na porta e finge que tá esperando a namorada.",
+"who": "Sônia"
+}, {
+"event": "wait",
+"text": "Liga o rádio. Quando acabar a música, a gente tá saindo.",
+"who": "Sônia"
+}, {
+"event": "wait_half",
+"text": "Tem uma patrulha dando a volta no quarteirão. Fica frio.",
+"who": "Lia"
+}, {
+"event": "alarm",
+"text": "Abre! Abre! Vai, vai, vai!",
+"who": "Sônia"
+}, {
+"event": "alarm_early",
+"text": "Tu chamou a polícia! Pisa, a gente pula com o carro andando!",
+"who": "Sônia"
+}, {
+"event": "escape",
+"text": "Todo mundo dentro. Pro morro!",
+"who": "Sônia"
+}, {
+"event": "crew_hit",
+"text": "Acertaram a Lia! Dirige, Juca!",
+"who": "Sônia"
+}, {
+"event": "heat_down",
+"text": "Perderam a gente. Devagar agora, até a troca.",
+"who": "Sônia"
+}, {
+"event": "tape_half",
+"text": "Interrompemos a programação: assalto a banco na Lapa, fastback laranja em fuga...",
+"who": "Zé Agulha"
+}, {
+"event": "tape_last",
+"text": "A fita tá acabando, Juca. Acaba com isso.",
+"who": "Sônia"
+}, {
+"event": "win",
+"text": "Carro trocado. Dinheiro contado. Agora a gente compra o teu irmão.",
+"who": "Sônia"
+}, {
+"event": "lose",
+"text": "Acabou. Cada um por si.",
+"who": "Sônia"
+}])
+weather = "clear"
+layout = "lapa_centro"
+objectives = Array[Dictionary]([{
+"kind": "start",
+"marker": "s_banco_b"
+}, {
+"bank": "banco_b",
+"board": 3.0,
+"crew": 3,
+"heat": 2,
+"kind": "piloto",
+"patrols": 2,
+"swap": "troca_b",
+"wait": 30.0
+}])
+mods = {
+"tape": {
+"seconds": 300.0
+}
+}
+dev_archetype = "Assalto: Piloto de fuga"
+dev_area_km2 = 0.13
+dev_difficulty = 10
+dev_gap_m = 300.0
+dev_map_type = "Grade"
+dev_minutes_max = 5.0
+dev_minutes_min = 3.0
+dev_slot = "set_piece"
+dev_story_weight = 3

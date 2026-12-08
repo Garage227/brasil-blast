@@ -44,6 +44,19 @@ var _hint: Control
 var _speakers_seen: Array = []
 var _caller := ""
 var _fade: ColorRect               # a fade to black stays until the next shot lifts it
+# Cine mode ([cine: bpm=120], opening v2): shots hold for bars of the music and cut on the bar,
+# lines run as timed subtitles, freeze cards hold for their bars. Nothing waits for a key.
+var _cine := false
+var _bar := 2.0                    ## seconds per bar
+var _clock0 := -1                  ## usec when the music (the edit's clock) started
+var _seg_end := 0.0                ## when the current shot or card ends, on the music's clock
+var _wait_until := 0.0
+var _line_ready := 0.0
+var _sub_until := 0.0
+var _grain: ColorRect
+var _logo_box: Control
+var _logo_until := 0.0
+var _auto_t := 0.0
 
 
 static func play(parent: Node, b: Dictionary, on_done: Callable = Callable()) -> CutscenePlayer:
@@ -115,7 +128,9 @@ func _ready() -> void:
 			_wait_t = 1.6
 		_:
 			_set_mode("black")
-			if str(beat.get("title", "")) != "":
+			if beat.steps.any(func(x): return x.op == "cine"):
+				_cine_title(str(beat.get("title", "")))
+			elif str(beat.get("title", "")) != "":
 				_title_card(beat.title)
 			else:
 				_run.call_deferred()
@@ -132,14 +147,70 @@ func _run() -> void:
 		_pc += 1
 		if _exec(st):
 			return
+	if _cine and not _skipping and _clock0 >= 0 and _now() < _seg_end:
+		_wait_until = _seg_end
+		_waiting = "cine_end"
+		return
 	_finish()
+
+
+func _now() -> float:
+	return float(Time.get_ticks_usec() - _clock0) / 1e6 if _clock0 >= 0 else 0.0
+
+
+## Cine mode: a cut (shot, freeze, card) waits for the bar the current one ends on.
+func _gate() -> bool:
+	if not _cine or _skipping or _clock0 < 0:
+		return false
+	if _now() + 0.004 < _seg_end:
+		_pc -= 1
+		_wait_until = _seg_end
+		_waiting = "cine"
+		return true
+	return false
+
+
+func _segment(bars: float) -> void:
+	if _clock0 < 0:
+		_clock0 = Time.get_ticks_usec()
+		_seg_end = 0.0
+	_seg_end += bars * _bar
 
 
 ## Runs one step; returns true when it blocks (waits for time or input).
 func _exec(st: Dictionary) -> bool:
 	match st.op:
+		"cine":
+			_cine = true
+			_bar = 240.0 / maxf(float(st.kv.get("bpm", 120.0)), 30.0)
+			_hint.visible = false
+			if str(st.kv.get("prebuild", "")) != "" and not _skipping:
+				if _stage == null:
+					_stage = StoryStage.new()
+					add_child(_stage)
+					move_child(_stage, _bg.get_index() + 1)
+				_stage.visible = false
+				_stage.prebuild(str(st.kv.prebuild))
+			if not _skipping:
+				_cine_grain()
+		"logo":
+			if not _skipping:
+				_logo(st)
 		"line":
 			if _skipping:
+				return false
+			if _cine:
+				var now := _now()
+				if now + 0.01 < _line_ready and now + 0.05 < _seg_end:
+					_pc -= 1
+					_wait_until = minf(_line_ready, _seg_end)
+					_waiting = "cine"
+					return true
+				_show_line(st)
+				_waiting = ""
+				var read := maxf(2.2, float(str(st.text).length()) / 15.0)
+				_line_ready = now + read
+				_sub_until = now + read + 0.9
 				return false
 			_show_line(st)
 			return true
@@ -169,7 +240,12 @@ func _exec(st: Dictionary) -> bool:
 			_pc = beat.steps.size()
 		"music", "tape":
 			if not _skipping:
+				if _cine and _clock0 < 0:
+					_clock0 = Time.get_ticks_usec()       # the edit runs on the music's clock
+					_seg_end = 0.0
 				var lab := Story.play_music(st.cue)
+				if _cine:
+					lab = ""                    # the opening's own score: no now-playing card
 				_music_tag.text = lab
 				if st.op == "tape" and lab != "":
 					_music_tag.text = "▶ fita  " + lab.trim_prefix("♪ ")
@@ -188,7 +264,18 @@ func _exec(st: Dictionary) -> bool:
 				Sfx.ui("ui_click", -6.0)
 		"shot":
 			if not _skipping:
-				_shot(st)
+				if _cine:
+					if _gate():
+						return true
+					var len_s := float(st.kv.get("bars", 2.0)) * _bar
+					st.kv["dur"] = len_s
+					_overlay_clear()
+					_shot(st)
+					if _stage:
+						_stage.visible = true
+					_segment(float(st.kv.get("bars", 2.0)))
+				else:
+					_shot(st)
 		"letterbox":
 			_letterbox(st.args.is_empty() or st.args[0] != "off")
 		"fade":
@@ -216,10 +303,23 @@ func _exec(st: Dictionary) -> bool:
 				_wait_t = t
 				return true
 		"freeze":
+			if _gate():
+				return true
 			if _stage:
 				_stage.frozen = true
+				if _stage.rig:
+					_stage.rig.stop_audio()
+			if not _skipping:
+				_freeze_hit(not _cine)
 		"card":
 			if _skipping:
+				return false
+			if _cine:
+				if _gate():
+					return true
+				_card(st)
+				_waiting = ""
+				_segment(float(st.kv.get("bars", 1.0)))
 				return false
 			_card(st)
 			return true
@@ -263,6 +363,25 @@ func _jump(label: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if _cine:
+		if _cur and _cur.visible_characters >= 0 and _cur.visible_characters < _cur.text.length():
+			_chars += delta * 70.0
+			_cur.visible_characters = int(_chars)
+		if _sub_text and _sub_text.text != "" and _clock0 >= 0 and _now() > _sub_until:
+			_sub_text.text = ""
+		if _logo_box and is_instance_valid(_logo_box) and _now() > _logo_until:
+			var lb := _logo_box
+			_logo_box = null
+			var tw := create_tween()
+			tw.tween_property(lb, "modulate:a", 0.0, 0.25)
+			tw.tween_callback(lb.queue_free)
+		if _waiting in ["cine", "cine_end"] and _now() >= _wait_until:
+			if _waiting == "cine_end":
+				_finish()
+			else:
+				_waiting = ""
+				_run()
+			return
 	match _waiting:
 		"line":
 			if _cur and _cur.visible_characters >= 0 and _cur.visible_characters < _cur.text.length():
@@ -270,7 +389,12 @@ func _process(delta: float) -> void:
 				_cur.visible_characters = int(_chars)
 			elif _cur:
 				_cur.visible_characters = -1
-				if _vo_done and _vo.stream != null:
+				if _mode == "stage" and _vo.stream == null and Game.settings.get("story_auto", true):
+					# Timed lines (fix 12): a stage scene plays on like film; a press still skips ahead.
+					_auto_t -= delta
+					if _auto_t <= 0.0:
+						_advance()
+				elif _vo_done and _vo.stream != null:
 					_wait_t -= delta
 					if _wait_t <= 0.0:
 						_advance()
@@ -306,6 +430,8 @@ func _skip() -> void:
 	_vo.stop()
 	_overlay_clear()
 	_skipping = true
+	if _stage and is_instance_valid(_stage) and _stage.rig and is_instance_valid(_stage.rig):
+		_stage.rig.stop_audio()
 	_run()
 
 
@@ -313,6 +439,8 @@ func _finish() -> void:
 	if not is_inside_tree() or _waiting == "done":
 		return
 	_waiting = "done"
+	if _stage and is_instance_valid(_stage) and _stage.rig and is_instance_valid(_stage.rig):
+		_stage.rig.stop_audio()
 	_vo.stop()
 	if beat.get("kind", "") == "phone":
 		Sfx.ui("ui_click", -6.0)
@@ -331,6 +459,17 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
 		_skip()
+	elif _cine and _waiting != "choice":
+		# A press or a click moves the edit on one cut (Daniel 2026-12-08); Esc still skips it all.
+		if event.is_action_pressed("ui_accept") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+			get_viewport().set_input_as_handled()
+			var now := _now()
+			_seg_end = minf(_seg_end, now)
+			_line_ready = minf(_line_ready, now)
+			_sub_until = minf(_sub_until, now)
+			if _waiting in ["cine", "cine_end"]:
+				_wait_until = now
+		return
 	elif _waiting != "choice" and (event.is_action_pressed("ui_accept") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)):
 		get_viewport().set_input_as_handled()
 		_advance()
@@ -374,6 +513,13 @@ func _set_mode(m: String) -> void:
 	_sub.anchor_top = 0.955 if m == "heads" else 0.965
 	_sub.anchor_bottom = _sub.anchor_top
 	_sub.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	if _cine and m == "stage":
+		# Cinema subtitles: in the lower black bar, no box, no names.
+		# Centred in the lower bar, so a long line never runs off the bottom of the screen.
+		var hb := _cine_bar()
+		_sub.anchor_top = 1.0 - hb * 0.5
+		_sub.anchor_bottom = 1.0 - hb * 0.5
+		_sub.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sub.z_index = 4            # over the letterbox bar: long lines run into the black
 	add_child(_sub)
@@ -393,6 +539,11 @@ func _set_mode(m: String) -> void:
 		_sub_who.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 		_sub_who.add_theme_constant_override("outline_size", 5)
 	vb.add_child(_sub_text)
+	if _cine and m == "stage":
+		_sub_who.visible = false
+		_sub_text.add_theme_font_size_override("font_size", UIStyle.px(30))
+		_sub_text.custom_minimum_size.x = 0
+		_sub_text.add_theme_color_override("font_color", Color(0.96, 0.93, 0.86))
 	if m == "heads":
 		for side in ["left", "right"]:
 			var pc := PortraitCard.new()
@@ -406,6 +557,18 @@ func _set_mode(m: String) -> void:
 			move_child(pc, _sub.get_index())
 			_heads[side] = pc
 	_letterbox(m == "stage" or m == "still")
+	if m == "stage":
+		_cine_grain()
+	if _grain:
+		_grain.visible = m == "stage" or _cine
+	if m == "stage" and not _cine:
+		# Subtitles sit in the lower bar, like the opening's; the speaker's name stays small above.
+		var hb := _cine_bar()
+		_sub.anchor_top = 1.0 - hb * 0.5
+		_sub.anchor_bottom = _sub.anchor_top
+		_sub.grow_vertical = Control.GROW_DIRECTION_BOTH
+		_sub_text.add_theme_font_size_override("font_size", UIStyle.px(24))
+		_sub_text.add_theme_color_override("font_color", Color(0.96, 0.93, 0.86))
 
 
 var _rule_nodes: Array = []
@@ -441,7 +604,8 @@ func _letterbox(on: bool) -> void:
 			b.z_index = 3
 			add_child(b)
 			_bars.append(b)
-	var h := LETTERBOX if on else 0.0
+	# One film language (2026-12-08 review, fix 12): every in-engine scene is 2.39:1, like the opening.
+	var h := (_cine_bar() if (_cine or _mode == "stage") else LETTERBOX) if on else 0.0
 	_bars[0].anchor_top = 0.0
 	var tw := create_tween().set_parallel()
 	tw.tween_property(_bars[0], "anchor_bottom", h, 0.5)
@@ -498,6 +662,8 @@ func _shot(st: Dictionary) -> void:
 func _show_line(st: Dictionary) -> void:
 	_waiting = "line"
 	var who: String = st.who
+	if _stage and is_instance_valid(_stage):
+		_stage.set_speaker(Story.speaker_id(who))
 	var name := Story.display_name(who)
 	var entry := Story.cast_entry(who)
 	var style := str(entry.get("style", ""))
@@ -529,6 +695,7 @@ func _show_line(st: Dictionary) -> void:
 			_place_head(who, st.mood)
 	_cur.visible_characters = 0
 	_chars = 0.0
+	_auto_t = maxf(2.4, float(text.length()) / 15.0) + 0.6
 	# Voice-over slot: audio/vo/<line id>.ogg plays when it exists; the line then moves on by itself.
 	_vo_done = false
 	_vo.stream = null
@@ -823,3 +990,154 @@ class FileCard extends Control:
 		var f := UIStyle.font("stamp")
 		UIDossie.para(self, f, title.to_upper(), Vector2(lr.position.x + 18 * k, lr.position.y + 52 * k), lr.size.x - 36 * k, int(34 * k), UIDossie.INK, 40 * k, HORIZONTAL_ALIGNMENT_CENTER)
 		UIDossie.stamp(self, Vector2(w * 0.74, h * 0.84), "CONFIDENCIAL", int(26 * k), -7.0)
+
+
+# ---------------------------------------------------------------- cine mode looks
+
+## The Cidade de Deus freeze: a two-frame flash and the shutter. Out of cine mode the music drops
+## out under the card too (the stop-sound), and comes back when the card goes.
+func _freeze_hit(stop_sound: bool) -> void:
+	var f := ColorRect.new()
+	f.color = Color(1.0, 0.97, 0.9, 0.8)
+	f.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	f.z_index = 2
+	add_child(f)
+	var tw := create_tween()
+	tw.tween_interval(0.066)
+	tw.tween_property(f, "color:a", 0.0, 0.09)
+	tw.tween_callback(f.queue_free)
+	Sfx.ui("ui_click", -2.0)
+	if stop_sound:
+		Sfx.duck_music(2.5, -40.0)
+
+## Bars for a 2.39:1 picture on this screen (at least a strip for the subtitles).
+func _cine_bar() -> float:
+	var sz := get_viewport_rect().size
+	if sz.y <= 0.0:
+		return 0.12
+	return maxf(0.085, (1.0 - (sz.x / sz.y) / 2.39) * 0.5)
+
+
+## The opening's first card: the place and year typed onto black, one key at a time.
+func _cine_title(t: String) -> void:
+	if t == "":
+		_run.call_deferred()
+		return
+	var l := UIStyle.label("", 30, Color(0.95, 0.9, 0.8))
+	l.add_theme_font_override("font", UIStyle.font("type"))
+	l.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	l.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_overlay.add_child(l)
+	var tw := create_tween()
+	for i in t.length():
+		tw.tween_callback(func():
+			l.text = t.substr(0, i + 1).to_upper()
+			if t[i] != " ":
+				Sfx.ui("ui_click", -20.0))
+		tw.tween_interval(0.055)
+	_waiting = "wait"
+	_wait_t = 0.06 * t.length() + 0.9
+
+
+## Film grain, vignette and a slow gate weave over the picture (under the bars and subtitles).
+func _cine_grain() -> void:
+	if _grain:
+		return
+	_grain = ColorRect.new()
+	_grain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_grain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_grain.z_index = 2
+	var sh := Shader.new()
+	sh.code = """shader_type canvas_item;
+uniform float grain = 0.05;
+uniform float vignette = 0.42;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void fragment() {
+	vec2 uv = UV;
+	float t = floor(TIME * 24.0);
+	float n = hash(uv * vec2(1920.0, 1080.0) + t * 17.0) - 0.5;
+	vec2 c = uv - 0.5;
+	c.x *= 1.6;
+	float v = smoothstep(0.85, 0.25, length(c));
+	float a_v = (1.0 - v) * vignette;
+	float a_g = abs(n) * grain;
+	vec3 g = n > 0.0 ? vec3(1.0, 0.97, 0.9) : vec3(0.0);
+	COLOR = vec4(g * (a_g / max(a_g + a_v, 0.0001)), clamp(a_v + a_g, 0.0, 1.0));
+}"""
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	_grain.material = mat
+	add_child(_grain)
+	move_child(_grain, _overlay.get_index())
+
+
+## Main title: BRASIL BLAST slams in over the moving picture on the music's hit, with the
+## Kodachrome stripes wiping under it, holds for its bars and goes.
+func _logo(st: Dictionary) -> void:
+	var hold := float(st.kv.get("bars", 2.0)) * _bar
+	if _logo_box and is_instance_valid(_logo_box):
+		_logo_box.queue_free()
+	var box := Control.new()
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.z_index = 5
+	add_child(box)
+	var stripes: Array[ColorRect] = []
+	var cols := [Color(0.93, 0.78, 0.18), UIStyle.ORANGE, Color(0.78, 0.16, 0.10)]
+	for i in 3:
+		var r := ColorRect.new()
+		r.color = cols[i]
+		r.anchor_left = 0.0
+		r.anchor_right = 1.0
+		r.anchor_top = 0.585 + 0.03 * i
+		r.anchor_bottom = 0.585 + 0.03 * i + 0.022
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r.scale = Vector2(0.0, 1.0)
+		box.add_child(r)
+		stripes.append(r)
+	var t := UIStyle.label(str(st.get("title", "")).to_upper(), 120, UIStyle.YELLOW)
+	t.add_theme_font_override("font", UIStyle.font("display"))
+	t.add_theme_color_override("font_outline_color", Color(0.10, 0.03, 0.02))
+	t.add_theme_constant_override("outline_size", 22)
+	t.add_theme_color_override("font_shadow_color", Color(0.78, 0.16, 0.10, 1.0))
+	t.add_theme_constant_override("shadow_offset_x", 10)
+	t.add_theme_constant_override("shadow_offset_y", 8)
+	t.anchor_left = 0.0
+	t.anchor_right = 1.0
+	t.anchor_top = 0.36
+	t.anchor_bottom = 0.58
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(t)
+	var sub: Label = null
+	if str(st.get("sub", "")) != "":
+		sub = UIStyle.label(str(st.sub).to_upper(), 24, Color(0.97, 0.94, 0.86))
+		sub.add_theme_font_override("font", UIStyle.font("type"))
+		sub.add_theme_color_override("font_outline_color", Color.BLACK)
+		sub.add_theme_constant_override("outline_size", 8)
+		sub.anchor_left = 0.0
+		sub.anchor_right = 1.0
+		sub.anchor_top = 0.68
+		sub.anchor_bottom = 0.74
+		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sub.modulate.a = 0.0
+		box.add_child(sub)
+	await get_tree().process_frame
+	t.pivot_offset = t.size * Vector2(0.5, 0.8)
+	t.scale = Vector2(1.7, 1.7)
+	t.modulate.a = 0.0
+	var tw := create_tween().set_parallel()
+	for i in stripes.size():
+		tw.tween_property(stripes[i], "scale:x", 1.0, 0.22).set_delay(0.04 * i).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(t, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(t, "modulate:a", 1.0, 0.08)
+	if sub:
+		tw.tween_property(sub, "modulate:a", 1.0, 0.4).set_delay(0.5)
+	# It goes on the music's clock (see _process), not on a tween: a slow frame never holds it over.
+	_logo_box = box
+	_logo_until = minf(_now() + hold, _seg_end) - 0.3      # gone before the cut

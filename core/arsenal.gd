@@ -10,6 +10,10 @@ extends RefCounted
 const MOUNTS := ["hood", "roof", "side", "rear"]
 const MOUNT_NAMES := {"hood": "Capô", "roof": "Teto", "side": "Laterais", "rear": "Traseira"}
 
+## Shop names (the HUD uses WeaponSystem.SPECS' short names).
+const NAMES := {"mg": "Metralhadora de capô", "ponto50": "Ponto 50", "turret": "Torre no teto", "mines": "Minas traseiras",
+	"oil": "Tanque de óleo", "smoke": "Cortina de fumaça", "estrepes": "Estrepes", "cannon": "Canhões laterais",
+	"rockets": "Casulo de foguetes"}
 ## Shop data per weapon: mount, price and the tier that opens it in the shop.
 ## A weapon stripped from a wreck or found in a crate is yours at any tier.
 const WEAPONS := {
