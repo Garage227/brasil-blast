@@ -30,7 +30,7 @@ void fragment() {
 	vec3 em = bb_horizon * f * 0.75;
 	if (COLOR.a < 0.4) {
 		// Floodlit faces (the statue, bridge lamps): white by day, glowing at night.
-		em += COLOR.rgb * (bb_lamp_glow > 0.5 ? 1.5 : 0.12);
+		em += COLOR.rgb * vec3(1.0, 0.95, 0.85) * (bb_lamp_glow > 0.5 ? 2.6 : 0.18);
 	} else if (COLOR.a < 0.75) {
 		// Windows (2026-12-07: whole wall cells used to light up and merge into glowing blobs):
 		// one opening per 4 x 3.2 m cell, antialiased, with wall between. Dark glass by day, a

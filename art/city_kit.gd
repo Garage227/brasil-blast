@@ -24,8 +24,8 @@ const SHUTTERS := [Color(0.92, 0.92, 0.88), Color(0.30, 0.45, 0.32), Color(0.45,
 const SHOPS := ["FARMÁCIA", "LANCHES", "CHOPP", "BOUTIQUE", "LOTERIA", "SAPATOS", "PADARIA", "BAR", "RELÓGIOS", "DISCOS",
 	"ÓTICA", "SORVETES", "AÇOUGUE", "BAZAR", "CAFÉ", "MODAS", "BILHAR", "HOTEL"]
 const DOCKS := ["ARMAZÉM", "CAIS", "DEPÓSITO", "CARGAS", "OFICINA", "ESTIVA"]
-const WORLD_METRES := {"asphalt": Vector2(6, 6), "cobble": Vector2(2.4, 2.4), "paving": Vector2(2.0, 2.0), "waves": Vector2(6.0, 6.0),
-	"mosaic": Vector2(10.0, 10.0), "grass": Vector2(5, 5), "sand": Vector2(6, 6), "sea": Vector2(14, 14), "concrete": Vector2(3, 3),
+const WORLD_METRES := {"asphalt": Vector2(6, 6), "cobble": Vector2(2.4, 2.4), "paving": Vector2(2.0, 2.0), "waves": Vector2(4.0, 4.0),
+	"mosaic": Vector2(4.0, 4.0), "grass": Vector2(5, 5), "sand": Vector2(6, 6), "sea": Vector2(14, 14), "concrete": Vector2(3, 3),
 	"lawn": Vector2(5, 5)}
 
 static var _lib := {}            ## texture cache shared by every district and run
@@ -62,6 +62,14 @@ func quad(key: String, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
 	for p in [a, b, c, a, c, d]:
 		st.set_uv(Vector2.ZERO)
 		st.add_vertex(p)
+
+
+## A quad with its own UVs (in tiles): pavements whose pattern follows the road's curve.
+func quad_uv(key: String, pts: Array, uvs: Array) -> void:
+	var st := _bucket(key)
+	for i in [0, 1, 2, 0, 2, 3]:
+		st.set_uv(uvs[i])
+		st.add_vertex(pts[i])
 
 
 ## A vertical panel on a facade: centre-bottom `base`, across `right`, `w` x `h` metres, the
@@ -390,58 +398,92 @@ static func _cobble(r: RandomNumberGenerator) -> ImageTexture:
 
 
 ## Square stone paving slabs with dark joints and a few stains.
-static func _paving(r: RandomNumberGenerator) -> ImageTexture:
-	var pp := PixelPaint.new(32, 32, Color(0.66, 0.64, 0.60), 1.0, 14)
-	for y in 32:
-		for x in 32:
-			var c := Color(0.66, 0.64, 0.60).lightened(r.randf_range(-0.04, 0.04))
-			if x % 16 == 0 or y % 16 == 0:
-				c = Color(0.42, 0.40, 0.37)
-			pp.px(x, y, c)
-	pp.disc(r.randf_range(4, 28), r.randf_range(4, 28), 2.0, Color(0.55, 0.53, 0.50))
-	return pp.texture_hi()
+## Pavement pages (rebuilt 2026-12-08 after playtest: blotchy, streaky, stair-stepped). All drawn
+## at native size with antialiased edges, tileable, mipmapped: no pixel upscale. The stones are
+## a per-cell tone wobble with a soft joint, which mipmaps average away instead of banding.
+static func _bytes_tex(s: int, fn: Callable) -> ImageTexture:
+	var data := PackedByteArray()
+	data.resize(s * s * 3)
+	var k := 0
+	for y in s:
+		for x in s:
+			var c: Color = fn.call(x, y)
+			data[k] = clampi(int(c.r * 255.0), 0, 255)
+			data[k + 1] = clampi(int(c.g * 255.0), 0, 255)
+			data[k + 2] = clampi(int(c.b * 255.0), 0, 255)
+			k += 3
+	var img := Image.create_from_data(s, s, false, Image.FORMAT_RGB8, data)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
-## Copacabana's black-and-white wave stones (128 px: every stone reads at the 720-line picture).
+## Hand-laid stone: tone of the cell (x, y) sits in, darker towards its joints.
+static func _stone(x: int, y: int, cell: int) -> float:
+	var cx := x / cell
+	var cy := y / cell
+	var h := fposmod(sin(float(cx * 127 + cy * 311)) * 43758.5453, 1.0)
+	var fx := float(x % cell) / cell - 0.5
+	var fy := float(y % cell) / cell - 0.5
+	var edge := smoothstep(0.34, 0.5, maxf(absf(fx), absf(fy)))
+	return 1.0 + (h - 0.5) * 0.09 - edge * 0.07
+
+
+## Slab paving: 1 m slabs (2 per 2 m page), a soft grout joint, each slab a shade off.
+static func _paving(_r: RandomNumberGenerator) -> ImageTexture:
+	var s := 256
+	var base := Color(0.66, 0.64, 0.60)
+	return _bytes_tex(s, func(x: int, y: int) -> Color:
+		var sx := x / 128
+		var sy := y / 128
+		var tone := 1.0 + (fposmod(sin(float(sx * 17 + sy * 59 + 3)) * 43758.5453, 1.0) - 0.5) * 0.08
+		var fx := absf(float(x % 128) - 63.5)
+		var fy := absf(float(y % 128) - 63.5)
+		var joint := smoothstep(61.0, 63.5, maxf(fx, fy))
+		var speck := 1.0 + (fposmod(sin(float(x * 13 + y * 71)) * 9631.7, 1.0) - 0.5) * 0.035
+		return (base * tone * speck).lerp(Color(0.44, 0.42, 0.39), joint * 0.8))
+
+
+## Copacabana's calçadão: black and white bands running along the walk, undulating like
+## waves. Page = 4 m across x 4 m along, mapped along the path (u across, v along).
 static func _waves() -> ImageTexture:
-	var s := 128
-	var pp := PixelPaint.new(s, s, Color(0.92, 0.90, 0.84), 1.0, 5)
-	for y in s:
-		for x in s:
-			var w := sin(float(y) / float(s) * TAU) * 16.0
-			var band := int(floor((float(x) + w) / 32.0)) % 2
-			var c := Color(0.92, 0.90, 0.84) if band == 0 else Color(0.11, 0.11, 0.12)
-			# Hand-laid stones: a faint grout grid and a few stones a shade off.
-			if x % 4 == 0 or y % 4 == 0:
-				c = c.darkened(0.08) if band == 0 else c.lightened(0.05)
-			elif (x / 4 * 31 + y / 4 * 17) % 11 == 0:
-				c = c.darkened(0.1)
-			pp.px(x, y, c)
-	return pp.texture_hi()
+	var s := 512
+	var white := Color(0.92, 0.90, 0.84)
+	var black := Color(0.11, 0.11, 0.12)
+	var bw := 128.0                     # 1 m bands
+	var amp := 44.0                     # 0.35 m swing
+	return _bytes_tex(s, func(x: int, y: int) -> Color:
+		var ph := TAU * float(y) / float(s)
+		var xx := float(x) - amp * sin(ph)
+		var t := fposmod(xx, bw)
+		var slope := sqrt(1.0 + pow(amp * TAU / float(s) * cos(ph), 2.0))
+		var dist := minf(t, bw - t) / slope
+		var band := int(floor(xx / bw)) % 2
+		var c := white if band == 0 else black
+		c = c.lerp((white + black) * 0.5, 0.5 - 0.5 * clampf(dist / 1.2, 0.0, 1.0))
+		return c * _stone(x, y, 8))
 
 
-## Abstract black-and-white Portuguese-stone mosaic with a soft grey accent (the brick red read
-## as blood on the promenade; Daniel, playtest 2).
+## The Aterro promenade: an abstract black-and-white Portuguese-stone pattern of rounded,
+## interlocking shapes with a grey accent (after the 60s park promenades, invented), tileable,
+## page 4 m x 4 m along the path.
 static func _mosaic() -> ImageTexture:
-	var s := 96
-	var pp := PixelPaint.new(s, s, Color(0.90, 0.88, 0.82), 1.0, 1970)
-	var noise := FastNoiseLite.new()
-	noise.seed = 70
-	noise.frequency = 0.045
-	noise.noise_type = FastNoiseLite.TYPE_CELLULAR
-	noise.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE
-	for y in s:
-		for x in s:
-			var v := noise.get_noise_2d(x, y)
-			var c := Color(0.90, 0.88, 0.82)
-			if v > 0.05:
-				c = Color(0.10, 0.10, 0.11)
-			elif v < -0.45:
-				c = Color(0.52, 0.52, 0.50)
-			if (x * 7 + y * 13) % 5 == 0:
-				c = c.darkened(0.12)
-			pp.px(x, y, c)
-	return pp.texture_hi()
+	var s := 512
+	var white := Color(0.90, 0.88, 0.82)
+	var black := Color(0.11, 0.11, 0.12)
+	var grey := Color(0.54, 0.54, 0.52)
+	return _bytes_tex(s, func(x: int, y: int) -> Color:
+		var u := float(x) / s
+		var v := float(y) / s
+		var f := sin(TAU * u) * cos(TAU * v) + 0.55 * sin(TAU * (2.0 * u + v))
+		var gx := TAU * cos(TAU * u) * cos(TAU * v) + 0.55 * TAU * 2.0 * cos(TAU * (2.0 * u + v))
+		var gy := -TAU * sin(TAU * u) * sin(TAU * v) + 0.55 * TAU * cos(TAU * (2.0 * u + v))
+		var g := maxf(Vector2(gx, gy).length() / s, 1e-4)
+		var c := white
+		var d1 := (f - 0.45) / g          # pixels past the black edge
+		c = c.lerp(black, clampf(d1 / 1.2 + 0.5, 0.0, 1.0))
+		var d2 := (-0.95 - f) / g
+		c = c.lerp(grey, clampf(d2 / 1.2 + 0.5, 0.0, 1.0))
+		return c * _stone(x, y, 8))
 
 
 static func _noise_tex(base: Color, amount: float, r: RandomNumberGenerator) -> ImageTexture:

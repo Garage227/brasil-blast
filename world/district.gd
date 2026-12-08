@@ -507,10 +507,24 @@ func _strip(l0: float, l1: float, y: float, col: Color, s0 := 0.0, s1 := -1.0, d
 
 
 ## The same strip, painted with a kit texture mapped in world metres.
+const PATH_MAPPED := ["waves", "mosaic"]
+
+
 func _tstrip(key: String, l0: float, l1: float, y: float, s0 := 0.0, s1 := -1.0) -> void:
 	if s1 < 0.0:
 		s1 = length
 	var s := s0
+	if key in PATH_MAPPED:
+		# Calçadão pages follow the curve: u across the walk from the kerb, v along the road (4 m tiles).
+		var u0 := (absf(l0) - ROAD_HALF) / 4.0
+		var u1 := (absf(l1) - ROAD_HALF) / 4.0
+		while s < s1:
+			var e := minf(s + STEP, s1)
+			kit.quad_uv(key + "_path", [point_at(s, l0) + Vector3.UP * y, point_at(e, l0) + Vector3.UP * y,
+				point_at(e, l1) + Vector3.UP * y, point_at(s, l1) + Vector3.UP * y],
+				[Vector2(u0, s / 4.0), Vector2(u0, e / 4.0), Vector2(u1, e / 4.0), Vector2(u1, s / 4.0)])
+			s = e
+		return
 	while s < s1:
 		var e := minf(s + STEP, s1)
 		kit.quad(key, point_at(s, l0) + Vector3.UP * y, point_at(e, l0) + Vector3.UP * y,
