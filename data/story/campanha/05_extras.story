@@ -26,7 +26,7 @@ Ademar: Olha pra cima! O guindasteiro largou uma pilha no corredor!
 on: job_event porto_maua win
 kind: radio
 note: venceu
-Ademar: Nenhum uísque chegou. O pessoal do cais vai brindar com água.
+Ademar: Nenhum uísque chegou. Os estivadores vão brindar com água.
 
 === porto_maua_r_lose
 on: job_event porto_maua lose
@@ -40,7 +40,7 @@ Ademar: Chegou no galpão. Amanhã esse uísque tá na mesa do Major.
 on: job_start lapa_arcos
 kind: radio
 note: início
-Ademar: A Kombi saiu. Fica perto, que esse povo não respeita nem fantasia.
+Ademar: A Kombi saiu. Fica colado, que esses malandros não respeitam nem fantasia.
 
 === lapa_arcos_r_half
 on: job_event lapa_arcos half
@@ -58,7 +58,7 @@ Ademar: Tão furando a Kombi! Tira eles de lá!
 on: job_event lapa_arcos win
 kind: radio
 note: venceu
-Ademar: Chegou! O mestre-sala vai brilhar.
+Ademar: Chegou! O mestre-sala vai brilhar, e a bateria agradece.
 
 === lapa_arcos_r_lose
 on: job_event lapa_arcos lose
@@ -142,7 +142,7 @@ Ademar: A torcida tá cantando. Ninguém vai ouvir teu motor. Vai!
 on: job_event porto_maracana backup
 kind: radio
 note: reforço chegou
-Rádio PX: Viaturas do estádio, fastback suspeito na avenida!
+Rádio PX: QAP, viaturas do estádio, fastback suspeito na avenida!
 
 === porto_maracana_r_heat_down
 on: job_event porto_maracana heat_down
@@ -154,7 +154,7 @@ Ademar: Sumiu do rádio. Segue.
 on: job_event porto_maracana half
 kind: radio
 note: metade do caminho
-Ademar: Gol! Ouviu? É o estádio. Metade do caminho.
+Ademar: Gol! Ouviu? É a geral do Maracanã. Metade do caminho.
 
 === porto_maracana_r_win
 on: job_event porto_maracana win
@@ -268,7 +268,7 @@ Ademar: Serviço de gente grande. O dinheiro tá na oficina.
 on: job_event lapa_comboio lose
 kind: radio
 note: perdeu
-Ademar: Achei que tu era melhor que isso.
+Ademar: Achei que tu era mais bom de braço.
 
 # ---------------------------------------------------------------- Fuga pelo Aterro (aterro_fuga)
 
@@ -294,13 +294,13 @@ Rádio PX: Perdemos ele de vista na curva...
 on: job_event aterro_fuga half
 kind: radio
 note: metade do caminho
-Dona Zezé: Já tô vendo o túnel. Não me traz rabo.
+Dona Zezé: Já tô vendo o túnel. Não me traz rabo, nem cana.
 
 === aterro_fuga_r_win
 on: job_event aterro_fuga win
 kind: radio
 note: venceu
-Dona Zezé: Limpinho. Tu tá ficando famoso, menino.
+Dona Zezé: Limpinho. Tu tá ficando famoso, menino. Um pão.
 
 === aterro_fuga_r_lose
 on: job_event aterro_fuga lose
@@ -378,13 +378,13 @@ Bigode: Vinte segundos, garoto!
 on: job_event aterro_pancadaria win
 kind: radio
 note: venceu
-Bigode: Que festa! Passa aqui pra pegar o teu.
+Bigode: Que festa! Deu milhar. Passa na banca pra pegar o teu.
 
 === aterro_pancadaria_r_lose
 on: job_event aterro_pancadaria lose
 kind: radio
 note: perdeu
-Bigode: Fraquinho hoje, hein.
+Bigode: Fraquinho hoje, hein. Isso não vale nem uma centena.
 
 # ---------------------------------------------------------------- Pancadaria na Lapa (lapa_pancadaria)
 
@@ -416,7 +416,7 @@ Bigode: A Lapa vai falar disso uma semana.
 on: job_event lapa_pancadaria lose
 kind: radio
 note: perdeu
-Bigode: Na próxima, mais pé.
+Bigode: Na próxima, mais pé na tábua.
 
 
 # ---------------------------------------------------------------- Pancadaria no Pátio (porto_pancadaria)
@@ -437,7 +437,7 @@ Bigode: Vinte segundos! O vigia já tá olhando o relógio.
 on: job_event porto_pancadaria win
 kind: radio
 note: venceu
-Bigode: Parecia descarga de navio. Passa aqui pra pegar o teu.
+Bigode: Parecia descarga de navio. Vale o que está escrito: passa aqui pra pegar o teu.
 
 === porto_pancadaria_r_lose
 on: job_event porto_pancadaria lose
@@ -520,7 +520,7 @@ Ademar: Levaram os caixotes. E o carro do teu irmão quase foi junto.
 on: job_start porto_pedra_sal
 kind: radio
 note: start
-Zé Agulha: O disco tá rodando! Quatro esquinas, ordem tua.
+Zé Agulha: O disco tá na vitrola, rapaziada! Quatro esquinas, ordem tua.
 
 === porto_pedra_sal_r_hurry
 on: job_event porto_pedra_sal hurry
@@ -532,7 +532,7 @@ Zé Agulha: Último refrão, ouvinte! Corre!
 on: job_event porto_pedra_sal win
 kind: radio
 note: win
-Zé Agulha: Fechou antes do disco! A Pedra do Sal te saúda!
+Zé Agulha: Fechou antes do disco! É uma brasa, mora! A Pedra do Sal te saúda!
 
 === porto_pedra_sal_r_lose
 on: job_event porto_pedra_sal lose
@@ -604,13 +604,13 @@ Ademar: O dia tá clareando. Acaba logo com isso.
 on: job_event lapa_brasa win
 kind: radio
 note: win
-Ademar: O Rabecão virou sucata. O Brasa vai ter que explicar isso pro Major.
+Ademar: O Rabecão foi pro ferro-velho. O Brasa vai ter que explicar isso pro Major.
 
 === lapa_brasa_r_lose
 on: job_event lapa_brasa lose
 kind: radio
 note: lose
-Ademar: O Brasa ganhou essa. Vai pra casa e conserta esse carro.
+Ademar: O Brasa ganhou essa. Vai pra casa e dá um jeito nessa lata-velha.
 
 
 # ---------------------------------------------------------------- Motor Ligado (lapa_piloto)
@@ -623,10 +623,10 @@ on: job_accept lapa_piloto
 kind: scene
 title: Motor Ligado
 note: PLACEHOLDER. Primeiro serviço de piloto de fuga. Juca não sabe pra quem está dirigindo; o jogador também não.
-Ademar: Uma turma da pesada precisa de piloto. Não é contrabando, Juca. É banco.
+Ademar: Uma turma da pesada precisa de piloto bom de braço. Não é contrabando, Juca. É banco.
 Ademar: Tu para, espera, eles entram, eles saem. Tu não pergunta nada e não olha pra cara de ninguém.
 Juca: E se a polícia aparecer?
-Ademar: Aí tu faz o que tu sabe fazer.
+Ademar: Aí tu mete o pé. É o que tu sabe fazer.
 
 === lapa_piloto_r_start
 on: job_start lapa_piloto

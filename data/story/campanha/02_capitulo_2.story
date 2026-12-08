@@ -11,7 +11,7 @@ title: Fuga pela Lapa
 Dona Zezé: O irmão do Chico. Ele falava de ti. Dizia que tu dirigia melhor que ele, só não tinha coragem.
 Dona Zezé: Antes de eu te contar qualquer coisa, tu vai me provar que é de confiança. Tem um pacote no teu banco de trás.
 Dona Zezé: A polícia já sabe dele. Atravessa a Lapa e me entrega no galpão depois dos Arcos. Mas não me traz polícia na porta.
-Rádio PX: Atenção, unidades da Lapa: fastback laranja, placa encoberta, suspeito de transporte ilícito.
+Rádio PX: QAP, unidades da Lapa: fastback laranja, placa encoberta, elemento suspeito de transporte ilícito.
 
 === lapa_getaway_outro
 on: job_won lapa_getaway
@@ -36,7 +36,7 @@ Rádio PX: Mais uma viatura entrando na perseguição.
 on: job_event lapa_getaway heat_down
 kind: radio
 note: calor baixou
-Rádio PX: Perdemos o contato visual...
+Rádio PX: Perdemos o contato visual... QTH desconhecido.
 
 === lapa_getaway_r_half
 on: job_event lapa_getaway half
@@ -62,7 +62,7 @@ Dona Zezé: Esquece meu número.
 on: job_accept santa_escolta
 kind: scene
 title: Escolta no bondinho
-Dona Zezé: Eu dirijo devagar, que o Galaxie é velho e eu também. Tu fica perto e atira em quem chegar perto de mim.
+Dona Zezé: Eu dirijo devagar, que o Galaxie é velho e eu também. Tu fica colado e mete bala em quem chegar perto de mim.
 Ademar: Os sedãs vermelhos encostam do lado dela pra o carona atirar. A caçamba preta tenta entrar na frente e frear. Já conhece o jogo.
 Seu Dito: Ladeira, paralelepípedo e bonde. A traseira vai querer sair. Deixa ela sair um pouco e segura no volante.
 
@@ -107,7 +107,7 @@ Dona Zezé: Cheguei! Inteira. Quase.
 on: job_event santa_escolta lose
 kind: radio
 note: perdeu
-Rádio PX: Galaxie branco abatido na ladeira. Ninguém viu nada.
+Rádio PX: Galaxie branco abatido na ladeira. Ninguém viu nada. QSL.
 
 # ---------------------------------------------------------------- Pega com a Sônia Faísca (lapa_pega)
 
@@ -147,7 +147,7 @@ Sônia: Nas curvas da Lapa ninguém me pega.
 on: job_event lapa_pega win
 kind: radio
 note: venceu
-Sônia: Tá, tá. Cuida bem dele, que ele é bravo.
+Sônia: Tá limpo. Cuida bem dele, que ele é brabo.
 
 === lapa_pega_r_lose
 on: job_event lapa_pega lose

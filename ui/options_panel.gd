@@ -195,7 +195,7 @@ func _build() -> void:
 	vb.add_child(_sub("Sensação de impacto"))
 	_choice_row(vb, "shake", [[0.0, "Câmera parada"], [0.5, "Tremor leve"], [1.0, "Tremor cheio"]])
 	_choice_row(vb, "hitstop", [[true, "Pausa de impacto"], [false, "Sem pausa de impacto"]])
-	_choice_row(vb, "cinema", [[true, "Câmera lenta nos takedowns"], [false, "Sem câmera lenta"]])
+	_choice_row(vb, "cinema", [[true, "Câmera lenta nas batidas"], [false, "Sem câmera lenta"]])
 	vb.add_child(_sub("Tempo nos trampos (chuva deixa a pista lisa e paga adicional)"))
 	_choice_row(vb, "weather", [[true, "Clima variável: sol, nublado, chuva, temporal"], [false, "Sempre céu limpo"]])
 	_section("Interface")

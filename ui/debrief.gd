@@ -94,7 +94,7 @@ func _ready() -> void:
 	if r.scrap_cash > 0:
 		lines.append(["Sucata vendida na hora", Game.money(r.scrap_cash), true])
 	if int(r.get("takedown_cash", 0)) > 0:
-		lines.append(["Takedowns ×%d" % int(r.get("takedowns", 0)), Game.money(int(r.takedown_cash)), true])
+		lines.append(["Dançaram ×%d" % int(r.get("takedowns", 0)), Game.money(int(r.takedown_cash)), true])
 	if r.totalled:
 		lines.append(["Guincho", "- " + Game.money(Game.tow_fee()), false])
 	var grid := GridContainer.new()

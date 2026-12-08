@@ -15,7 +15,7 @@ Seu Dito: Olha o carimbo nesses caixotes. "Delegacia do Porto". Mercadoria apree
 Ademar: Coisa do Major Sousa. Segunda Seção, Comando Militar do Leste. Gente que não sai em foto.
 Ademar: Ele prende a muamba de manhã, carimba, e revende de noite. Pra mim, inclusive. O Chico sabia disso.
 Juca: E tu compra do homem que sumiu com meu irmão?
-Ademar: Eu compro de quem vende, garoto. Agora tu também vende. Bem-vindo ao Rio.
+Ademar: Eu compro de quem vende, meu chapa. Agora tu também vende. Isso é malandragem, não é pecado. Bem-vindo ao Rio.
 Ademar: Se tu quer saber do Chico, começa pelo Tião Cromado. Ele correu com o Chico na última noite.
 
 # ================================================================ Pega com o Tião: o que ele viu
@@ -26,12 +26,12 @@ replaces: aterro_pega_outro
 note: Tião é o alívio cômico que sabe mais do que parece. A primeira pista: o Chico ganhou do Major e isso não se faz.
 [shot: stage district=aterro tod=dusk cam=side move=pan at=3900 cars=hero_coupe,cometa_gt people=tiao,juca]
 [camera: cam=insert on=keys from=tiao to=juca]
-Tião Cromado: Tá bom, tá bom. O carro é teu. Mas escuta: o Chico não fugiu.
-Tião Cromado: Naquela noite ele correu com a Viúva Negra, o carro do Major. E ganhou. Ganhou feio, buzinando.
+Tião Cromado: Tá limpo, tá limpo, bicho. O carro é teu. Mas escuta: o Chico não fugiu.
+Tião Cromado: Naquela noite ele correu com a Viúva Negra, o carro do Major. E deixou ele comendo poeira, buzinando.
 [camera: cam=insert on=car car=1 move=push]
 Tião Cromado: Ninguém ganha do Major na frente dos outros. Na saída do túnel, viatura sem placa. Fim.
 Juca: E tu fez o quê?
-Tião Cromado (envergonhado): Eu fui pro bar chorar. É o que eu faço.
+Tião Cromado (envergonhado): Eu fui pro boteco chorar. É o que eu faço.
 Tião Cromado: Quem sabe o resto é a Dona Zezé, lá em Santa Teresa. O Chico levava umas coisas pra ela.
 
 # ================================================================ derrotas (debrief)
@@ -52,7 +52,7 @@ Ademar: As peruas chegaram no túnel e o uísque chegou no Major. Amanhã ele ve
 on: job_lost aterro_pega
 kind: scene
 once: no
-Tião Cromado: Volta quando tiver motor, laranjinha. E cabelo de piloto.
+Tião Cromado: Volta quando tiver motor, barbeiro. E cabelo de piloto.
 
 # ================================================================ a oficina: a Lia arma o carro (Gone in 60 Seconds)
 
@@ -104,7 +104,7 @@ on: tier 2
 kind: dj
 station: suingue
 note: Vanishing Point: o DJ cego que guia o Kowalski pelo rádio. Aqui o Zé Agulha ouve o scanner e começa a torcer. O nome vem só no capítulo 3 (arco/dj_nome_no_ar).
-Zé Agulha: Suingue noventa e quatro e um. O scanner da polícia tá falando de um fastback laranja que ganhou do Tião Cromado no Aterro.
+Zé Agulha: Alô, alô, rapaziada! Suingue noventa e quatro e um. A escuta da polícia fala de um fastback laranja que deixou o Tião Cromado comendo poeira no Aterro.
 Zé Agulha: Laranja, seis cilindros, faz curva de lado. Eu conheço esse carro. Ou conhecia.
-Zé Agulha: Laranjinha, se for tu, essa é tua.
+Zé Agulha: Laranjinha, se for tu, essa é tua. É uma brasa, mora!
 [music: alquimistas]

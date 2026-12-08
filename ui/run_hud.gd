@@ -294,7 +294,7 @@ func radio(who: String, text: String) -> void:
 const FLAIR_LIFE := 1.3
 var _flair: Array = []
 
-## A small stunt line under the callout ("RASPÃO!", "DERRAPADA!"); at most three at once.
+## A small stunt line under the callout ("TIROU FINO!", "NO FIO DA NAVALHA!"); at most three at once.
 func flair(text: String) -> void:
 	_flair.append({"text": text, "life": FLAIR_LIFE})
 	if _flair.size() > 3:

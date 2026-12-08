@@ -501,7 +501,7 @@ func _tick_brawl(pp: Vector3, delta: float) -> void:
 	var marks := def.medal_marks()
 	var medal := "OURO" if n >= marks[2] else ("PRATA" if n >= marks[1] else ("BRONZE" if n >= marks[0] else ""))
 	var next: int = marks[0] if n < marks[0] else (marks[1] if n < marks[1] else marks[2])
-	run.objective = "Takedowns: %d / %d%s" % [n, next, ("  ·  " + medal) if medal != "" else ""]
+	run.objective = "Dançaram: %d / %d%s" % [n, next, ("  ·  " + medal) if medal != "" else ""]
 	run.objective_sub = "%s  ·  sem armas: contêiner, guindaste, capotada" % _clock_text()
 	var alive: Array = run.enemies.filter(func(e): return not e.is_wrecked)
 	_spawn_t -= delta
@@ -559,9 +559,9 @@ func _tick_brawl(pp: Vector3, delta: float) -> void:
 			goal_point = e.global_position
 	if clock <= 0.0:
 		if n >= marks[0]:
-			_win("Tempo! %d takedowns: %s." % [n, medal.to_lower()])
+			_win("Tempo! %d dançaram: %s." % [n, medal.to_lower()])
 		else:
-			run._end(false, "Tempo! %d de %d takedowns." % [n, marks[0]])
+			run._end(false, "Tempo! %d de %d dançaram." % [n, marks[0]])
 
 
 ## True when no car (enemy, traffic or you) sits within 10 m of p: never spawn one car into another.

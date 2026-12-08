@@ -464,7 +464,7 @@ func _phone_tab() -> void:
 		rows.append(["PRÊMIO", "o documento do carro do rival", UIStyle.YELLOW])
 	if def.type == "pancadaria":
 		var m := def.medal_marks()
-		rows.append(["META", "%d takedowns · prata %d · ouro %d" % [m[0], m[1], m[2]], UIStyle.YELLOW])
+		rows.append(["META", "%d dançaram · prata %d · ouro %d" % [m[0], m[1], m[2]], UIStyle.YELLOW])
 	for r in rows:
 		grid.add_child(UIStyle.label(r[0], 13, UIStyle.DIM))
 		var v := UIStyle.label(r[1], 16, r[2])

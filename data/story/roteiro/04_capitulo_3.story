@@ -7,7 +7,7 @@
 on: job_start aterro_pega_marcao
 kind: radio
 if: major_desafiado
-Rádio PX: Recado do Major pro fastback laranja: ele continua ligando.
+Rádio PX: QTC pro fastback laranja, recado do Major: ele continua ligando.
 Juca: Que ligue. Hoje eu não tô em casa.
 
 # ================================================================ Pega com o Marcão
@@ -16,7 +16,7 @@ Juca: Que ligue. Hoje eu não tô em casa.
 on: job_accept aterro_pega_marcao
 replaces: aterro_pega_marcao_intro
 title: Pega com o Marcão Turbo
-Marcão Turbo: O Tião e a Sônia já eram, né? Que bonitinho. O Furacão V8 é outra conversa.
+Marcão Turbo: O Tião e a Sônia já dançaram, né? Que bonitinho. O Furacão V8 é outra conversa.
 Marcão Turbo: Avenida Atlântica de ponta a ponta, sem tiro. Se tu ganhar, eu te conto onde o Major guarda o teu irmãozinho.
 Marcão Turbo: Se perder, o Major me dá a tua carcaça de presente de Natal.
 Seu Dito: Retas longas, motor grande. Ele vai sumir na tua frente. Ganha dele nas curvas e na saída delas.
@@ -52,4 +52,4 @@ Ademar: Sei lá. O povo tava gritando pra ti.
 
 === porto_maua_outro
 on: job_won porto_maua
-Ademar: O uísque do navio não chegou no galpão. Chegou no meu bar. O Major que se vire com cerveja.
+Ademar: O uísque do navio não chegou no galpão. Chegou no meu boteco, na moita. O Major que se vire com cerveja.

@@ -15,10 +15,10 @@ extends Node
 
 const BIG_CALLOUTS := ["capotou", "explodiu", "pneu"]
 const CALLOUTS := {
-	"takedown_parede": ["TAKEDOWN!", "Jogou no muro"],
-	"takedown_trafego": ["TAKEDOWN!", "Jogou no trânsito"],
-	"takedown_capotou": ["TAKEDOWN!", "Capotou na pancada"],
-	"takedown_destruiu": ["TAKEDOWN!", "Na base da lataria"],
+	"takedown_parede": ["DANÇOU!", "Beijou a mureta"],
+	"takedown_trafego": ["DANÇOU!", "Mandou pro lotação"],
+	"takedown_capotou": ["CAPOTOU!", "Virou tartaruga"],
+	"takedown_destruiu": ["PRO FERRO-VELHO!", "Virou lata-velha"],
 	"takedown_aereo": ["VOADORA!", "Pegou ele no ar"],
 	"takedown_engavetamento": ["ENGAVETAMENTO!", "Um levou o outro"],
 	"pneu": ["PNEU ESTOURADO!", "Rodou na pista"],
@@ -26,7 +26,7 @@ const CALLOUTS := {
 	"motor": ["MOTOR FUNDIDO!", "Acertou o bloco"],
 	"tanque": ["TANQUE FURADO!", "Vai pelos ares..."],
 	"explodiu": ["BUUUM!", "Tanque estourado"],
-	"motorista": ["MOTORISTA ATINGIDO!", "Perdeu o controle"],
+	"motorista": ["PEGOU O BARBEIRO!", "Largou o volante"],
 	"municao": ["MUNIÇÃO!", "Arma do inimigo foi pro saco"],
 	"roda": ["RODA!", "Saiu rolando"],
 }
@@ -46,12 +46,12 @@ var event_cams := 0
 var _event_cam_next := 0.0
 ## A few lines per kind so repeats don't read the same.
 const SUBS := {
-	"takedown_parede": ["Jogou no muro", "Beijou a mureta", "Pregou na parede"],
-	"takedown_trafego": ["Jogou no trânsito", "Mandou pro ônibus", "Entregou pro tráfego"],
-	"takedown_capotou": ["Capotou na pancada", "Rodou de teto", "Virou tartaruga"],
-	"takedown_destruiu": ["Na base da lataria", "Desmontou no braço"],
+	"takedown_parede": ["Beijou a mureta", "Pregou no muro", "Tirou fino e não deu"],
+	"takedown_trafego": ["Mandou pro lotação", "Entregou pro ônibus", "Foi costurar e se enrolou"],
+	"takedown_capotou": ["Virou tartaruga", "Deu cambalhota", "Rodou de teto"],
+	"takedown_destruiu": ["Virou lata-velha", "Desmanche na hora", "Na base da lataria"],
 	"takedown_aereo": ["Pegou ele no ar", "Voou e não voltou"],
-	"takedown_engavetamento": ["Um levou o outro", "Strike!"],
+	"takedown_engavetamento": ["Um levou o outro", "Carambola!"],
 }
 
 
@@ -128,7 +128,7 @@ func _physics_process(delta: float) -> void:
 			if st.side >= NEAR_MIN and st.side <= NEAR_MAX and kmh > 70.0 and rel > 8.0:
 				near_misses += 1
 				add_nitro(0.08 + (0.04 if st.side < 2.4 else 0.0))
-				run.hud.flair("RASPÃO!" if st.side >= 2.4 else "NO FIO DA NAVALHA!")
+				run.hud.flair("TIROU FINO!" if st.side >= 2.4 else "NO FIO DA NAVALHA!")
 		_near[c] = st
 	for c in _near.keys():
 		if not seen.has(c):
@@ -210,10 +210,12 @@ func _on_event(kind: String, victim: Node, attacker: Node) -> void:
 		pay *= clampf(1.0 + (kmh - 50.0) / 100.0, 1.0, 2.0) * (1.5 if revenge else 1.0) * mini(chain, 5)
 		takedown_cash += int(pay)
 		var subs: Array = SUBS.get(kind, [c[1]])
-		var title: String = c[0] if chain < 2 else "%s x%d" % [c[0], chain]
+		var title: String = c[0] if chain < 2 else "%s x%d!" % [c[0].trim_suffix("!"), chain]
 		var sub: String = subs[randi() % subs.size()]
 		if revenge:
 			sub = "Revanche! " + sub
+		elif chain >= 3:
+			sub = ["Brabo! ", "Fera! ", "Uma brasa! "][randi() % 3] + sub
 		run.hud.callout(title, "%s  +%s" % [sub, Game.money(int(pay))], true)
 		add_nitro(0.4)
 		Sfx.ui("pickup", -2.0 + minf(chain, 4) )

@@ -66,8 +66,8 @@ const DEFAULTS := {"plate": "plate_stock", "charm": "charm_figa", "mascot": "mas
 	"aero_front": "front_none", "aero_rear": "rear_none", "aero_hood": "hood_none", "aero_window": "window_none"}
 
 const STAT_LINES := {"jobs": "Termine %d trampos", "pegas": "Ganhe %d pega(s)", "side_jobs": "Termine %d bicos (Pancadaria)",
-	"rain_jobs": "Termine %d trampos na chuva", "kills": "Destrua %d carros", "takedowns": "%d takedowns (todas as carreiras)",
-	"best_chain": "Corrente de %d takedowns", "crits": "%d acertos críticos", "near_misses": "%d raspões",
+	"rain_jobs": "Termine %d trampos na chuva", "kills": "Destrua %d carros", "takedowns": "%d carros dançaram (todas as carreiras)",
+	"best_chain": "Dançaram %d em sequência", "crits": "%d acertos críticos", "near_misses": "%d raspões",
 	"totalled": "Tenha o carro destruído %d vezes", "debt_paid": "Quite a conta do Seu Dito"}
 
 

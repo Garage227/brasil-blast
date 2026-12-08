@@ -35,7 +35,7 @@ Ademar: Uma a menos. Continua!
 on: job_event aterro_noturno win
 kind: radio
 note: venceu
-Ademar: Nenhuma vitrola chegou. Tá pago.
+Ademar: Nenhuma vitrola chegou. Dançaram. Tá pago.
 
 === aterro_noturno_r_lose
 on: job_event aterro_noturno lose
@@ -75,7 +75,7 @@ Marcão: Fogo!
 on: job_event aterro_pega_marcao half
 kind: radio
 note: metade do caminho
-Marcão: Isso é motor, moleque!
+Marcão: Isso é motor envenenado, moleque!
 
 === aterro_pega_marcao_r_win
 on: job_event aterro_pega_marcao win
