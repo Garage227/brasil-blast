@@ -6,7 +6,7 @@ extends Node
 ## Warnings: unknown speakers, flags read but never set, long subtitles, real-song slots without
 ## a file. Also prints VO coverage. The preview scene shows the same list (tools/story_preview.tscn).
 
-const EVENTS := ["half", "hurry", "win", "lose", "backup", "heat_down", "block", "target_down", "ally_hurt", "ambush",
+const EVENTS := ["wait", "wait_half", "alarm_early", "escape", "crew_hit", "half", "hurry", "win", "lose", "backup", "heat_down", "block", "target_down", "ally_hurt", "ambush",
 	"go", "heli_hover", "heli_rockets", "heli_phase2", "heli_phase3", "heli_down",
 	"boss_hidden", "boss_strike", "boss_weak", "boss_phase2", "boss_phase3", "boss_escape",
 	"pickup", "loaded", "alarm", "crane", "reveal"]   # zone jobs (mission/zone_job.gd)

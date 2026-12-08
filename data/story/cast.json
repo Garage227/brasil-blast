@@ -18,6 +18,7 @@
     "mestre_surdo": {"name": "Mestre Surdo", "colour": "#c05050", "build": 1.4, "role": "Leader of the Trovão Black sound crew."},
     "radio_px": {"name": "Rádio PX", "aka": ["Rádio da polícia"], "colour": "#80a0c0", "style": "radio", "role": "The police band."},
     "jornaleiro": {"name": "Jornaleiro", "colour": "#d8d0b0", "build": 0.8, "role": "Newspaper boy."},
-    "tonhao": {"name": "Tonhão", "colour": "#806050", "build": 1.6, "role": "Seu Dito's collector."}
+    "tonhao": {"name": "Tonhão", "colour": "#806050", "build": 1.6, "role": "Seu Dito's collector."},
+    "estela": {"name": "Estela", "aka": ["A companheira"], "colour": "#c0a060", "build": 0.9, "role": "PLACEHOLDER (2026-12-08): leader of the crew Juca drives for in the Assalto jobs. Name and story wait for Daniel's script."}
   }
 }

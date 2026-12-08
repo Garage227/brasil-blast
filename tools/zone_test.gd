@@ -4,7 +4,7 @@ extends Node
 ## Run: godot --headless --fixed-fps 120 res://tools/zone_test.tscn [-- --only=zona_teste_coleta,zona_teste_caca]
 
 var jobs: Array = ["zona_teste_coleta", "zona_teste_caca", "zona_teste_postos", "zona_teste_rabo", "zona_teste_cerco", "zona_teste_sobrevivencia",
-	"prologo_entrega", "porto_maua", "porto_pancadaria", "lapa_arcos", "lapa_comprador", "porto_furgao", "porto_cais", "porto_pedra_sal", "lapa_brasa"]
+	"prologo_entrega", "porto_maua", "porto_pancadaria", "lapa_arcos", "lapa_comprador", "porto_furgao", "porto_cais", "porto_pedra_sal", "lapa_brasa", "lapa_piloto"]
 var run: RunController
 var job_i := 0
 var t_log := 0.0

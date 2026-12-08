@@ -47,3 +47,10 @@ static func tick(run: RunController) -> void:
 		a.target = best
 	elif run.def.type != "sobrevivencia" and run.zone_job.goal_point != Vector3.INF:
 		a.nav_dest = run.zone_job.goal_point
+	if run.def.type == "piloto":
+		# The wheelman waits at the bank door: stop on it, then go when the crew is in.
+		var zj := run.zone_job
+		var gp := zj.goal_point
+		var near := Vector2(run.player.global_position.x - gp.x, run.player.global_position.z - gp.z).length() < 9.0
+		a.hold = near and zj.p_stage in ["approach", "wait", "board"]
+		run.autoplay_guns = zj.p_stage == "escape"

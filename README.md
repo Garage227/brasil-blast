@@ -249,6 +249,13 @@ Chapter 1 now meets the recipe: porto_furgao (Escolta in the Saúde grid), porto
 (Sobrevivência in the Cais yard, crane drop at 35 s) and the landmark porto_pedra_sal (Postos,
 new Pedra do Sal set piece in world/landmarks.gd) joined it. aterro_pega requires porto_cais.
 
+Assalto family (2026-12-08): ZoneJob kind `piloto` (MissionDef type "piloto", "Piloto de fuga"):
+stop at the bank marker, wait with the engine running while a patrol cruises, the alarm puts the
+crew in the car, then lose the heat and reach the swap marker clean. Hard hits hurt the crew
+(crew_hurt); all lost = fail. Objective {kind: piloto, bank, wait, board, crew, heat, swap, patrols}.
+First job: lapa_piloto "Motor Ligado" (Trampo avulso until chapter 2 is built). Crew leader
+Estela is a placeholder cast entry.
+
 ## Layout
 
 ```
