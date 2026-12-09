@@ -40,12 +40,12 @@ var _warm_busy: Array[String] = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for bus in ["Music", "SFX", "Score", "Cars", "UI", "Voice"]:
+	for bus in ["Music", "SFX", "Score", "Cars", "UI", "Voice", "Engines"]:
 		if AudioServer.get_bus_index(bus) < 0:
 			AudioServer.add_bus()
 			var i := AudioServer.bus_count - 1
 			AudioServer.set_bus_name(i, bus)
-			AudioServer.set_bus_send(i, "Music" if bus == "Score" else "Master")
+			AudioServer.set_bus_send(i, {"Score": "Music", "Engines": "Cars"}.get(bus, "Master"))
 	_mix_chain()
 	for i in 48:                       # 48 since twin barrels each fire their own report (2026-12-09)
 		var p := AudioStreamPlayer3D.new()
@@ -115,7 +115,7 @@ func _warm_step() -> void:
 ## Measured 2026-12-09 with tools/mix_probe.gd (sliders 100 %): raw, cars sat at -10.5 dBFS RMS
 ## and a gunfight at -7, while the score sat at -28. Targets into Master: cars -19 (player engine, cockpit), gunfight -16,
 ## score -24, UI and voices as recorded. "UI" and "Voice" follow the Efeitos slider.
-const TRIM := {"Master": 0.0, "Music": 4.0, "SFX": -9.0, "Cars": -7.5, "UI": 0.0, "Voice": 0.0}
+const TRIM := {"Master": 0.0, "Music": 4.0, "SFX": -9.0, "Cars": -7.0, "UI": 0.0, "Voice": 0.0, "Engines": 0.0}
 var trim := TRIM.duplicate()
 
 func _mix_chain() -> void:
@@ -129,11 +129,30 @@ func _mix_chain() -> void:
 		rv.dry = 1.0
 		rv.predelay_msec = 18.0
 		AudioServer.add_bus_effect(sfx, rv)
+	# Engines: the recorded loops carry almost all their energy under 320 Hz (mids 20 dB down), a
+	# rumble that guns and music mask and small speakers drop: "cars too low even at 150 %"
+	# (Daniel 2026-12-09). The EQ cuts the sub, lifts the 500 Hz-4 kHz snarl so the engine cuts
+	# through, and the trim puts the player's engine at ~-15 dBFS in the cockpit.
+	# Only the engine loops get it ("Engines" -> "Cars"): sirens, tyres and wind are bright already.
+	var eng := AudioServer.get_bus_index("Engines")
+	if AudioServer.get_bus_effect_count(eng) == 0:
+		var eq := AudioEffectEQ10.new()
+		for b in CARS_EQ.size():
+			eq.set_band_gain_db(b, CARS_EQ[b])
+		AudioServer.add_bus_effect(eng, eq)
+	# The score in a run steps out of the engine's way (set_run_mix): less sub, a dip at 1-3 kHz.
+	var music := AudioServer.get_bus_index("Music")
+	if AudioServer.get_bus_effect_count(music) == 0:
+		var meq := AudioEffectEQ6.new()
+		for b in MUSIC_RUN_EQ.size():
+			meq.set_band_gain_db(b, MUSIC_RUN_EQ[b])
+		AudioServer.add_bus_effect(music, meq)
+		AudioServer.set_bus_effect_enabled(music, 0, false)
 	var master := AudioServer.get_bus_index("Master")
 	if AudioServer.get_bus_effect_count(master) == 0:
 		var c := AudioEffectCompressor.new()
-		c.threshold = -10.0
-		c.ratio = 2.0
+		c.threshold = -8.0      # only the loudest moments; -10 pulled the whole run down ~4 dB
+		c.ratio = 2.5
 		c.attack_us = 10000.0
 		c.release_ms = 220.0
 		c.gain = 0.0
@@ -141,6 +160,19 @@ func _mix_chain() -> void:
 		var lim := AudioEffectHardLimiter.new()
 		lim.ceiling_db = -1.0
 		AudioServer.add_bus_effect(master, lim)
+
+
+## EQ10 bands 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz (dB).
+const CARS_EQ := [-6.0, -2.0, 0.0, 0.0, 5.0, 8.0, 8.0, 5.0, 2.0, 0.0]
+## EQ6 bands 32, 100, 320, 1k, 3.2k, 10k Hz (dB), on only during a run.
+const MUSIC_RUN_EQ := [-4.0, -2.0, 0.0, -3.0, -2.0, 0.0]
+
+
+## A run is on screen: the score makes room for the engines. Menus, hub and story get it whole.
+func set_run_mix(on: bool) -> void:
+	var m := AudioServer.get_bus_index("Music")
+	if m >= 0 and AudioServer.get_bus_effect_count(m) > 0:
+		AudioServer.set_bus_effect_enabled(m, 0, on)
 
 
 ## Radio chatter on screen: the band steps back for a moment, under a squelch.
@@ -161,6 +193,7 @@ func apply_volumes() -> void:
 	_set_bus("UI", float(s.get("sfx_volume", 1.0)))
 	_set_bus("Voice", float(s.get("sfx_volume", 1.0)))
 	_set_bus("Cars", float(s.get("car_volume", 1.0)))
+	_set_bus("Engines", 1.0)            # fixed: under Cars, so the Carros slider moves it
 
 
 ## A slider's fader in dB: the group's trim plus the slider (100 % = the designed mix).

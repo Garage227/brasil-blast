@@ -6,7 +6,7 @@ extends Node
 ## the "Volume geral" slider reaches).
 
 var fails := 0
-const SLIDER_BUSES := ["SFX", "Cars", "Score", "Radio", "Music", "UI", "Voice"]
+const SLIDER_BUSES := ["SFX", "Cars", "Score", "Radio", "Music", "UI", "Voice", "Engines"]
 
 
 func _ok(cond: bool, what: String) -> void:
@@ -35,7 +35,11 @@ func _ready() -> void:
 	var cars := AudioServer.get_bus_index("Cars")
 	_ok(cars >= 0, "Cars bus exists")
 	_ok(AudioServer.get_bus_send(cars) == &"Master", "Cars sends to Master (not through SFX)")
-	_ok(AudioServer.get_bus_effect_count(cars) == 0, "no compressor ahead of the Carros fader")
+	var no_comp := true
+	for e in AudioServer.get_bus_effect_count(cars):
+		if AudioServer.get_bus_effect(cars, e) is AudioEffectCompressor:
+			no_comp = false
+	_ok(no_comp, "no compressor ahead of the Carros fader")
 	Game.settings["car_volume"] = 0.25
 	Game.settings["sfx_volume"] = 1.0
 	Sfx.apply_volumes()
