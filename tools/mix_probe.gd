@@ -11,7 +11,7 @@ extends SceneTree
 ## 90th-percentile RMS of the windows where the bus was active (> -60 dBFS), max peak, and the
 ## share of Master windows whose peak hit the limiter ceiling (> -1.5 dBFS).
 
-const BUSES := ["Master", "Music", "Score", "Radio", "SFX", "Cars", "UI", "Voice"]
+const BUSES := ["Master", "Music", "Score", "Radio", "SFX", "Cars", "UI", "Voice", "Engines", "PlayerCar"]
 var caps := {}
 var acc := {}          ## bus -> [sum_sq, n, peak]
 var hist := {}         ## bus -> Array of [rms_db, peak_db]
@@ -38,12 +38,23 @@ func _setup(scene: String) -> void:
 				var p := kv.split("=")
 				if p.size() == 2:
 					root.get_node("Game").settings[p[0]] = float(p[1]) if p[1].is_valid_float() else p[1]
+		elif a.begins_with("--job="):        # the real flow: --scene=res://mission/run.tscn --job=id --autoplay
+			root.get_node("Game").reset_new_game()
+			root.get_node("Game").current_job = a.substr(6)
 		elif a.begins_with("--trim="):       # --trim=Cars=-6;Music=4: try a balance without editing sfx.gd
 			for kv in a.substr(7).split(";"):
 				var p := kv.split("=")
 				if p.size() == 2:
 					root.get_node("Sfx").trim[p[0]] = float(p[1])
 	root.get_node("Sfx").apply_volumes()
+	# Probe-only bus: the player's own engine loops are moved here (same EQ as Engines, sends to Cars),
+	# so the player's engine shows on its own line.
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(AudioServer.bus_count - 1, "PlayerCar")
+	AudioServer.set_bus_send(AudioServer.bus_count - 1, "Cars")
+	var eng := AudioServer.get_bus_index("Engines")
+	if eng >= 0 and AudioServer.get_bus_effect_count(eng) > 0:
+		AudioServer.add_bus_effect(AudioServer.bus_count - 1, AudioServer.get_bus_effect(eng, 0).duplicate())
 	for b in BUSES:
 		var i := AudioServer.get_bus_index(b)
 		if i < 0:
@@ -74,10 +85,17 @@ func _process(delta: float) -> bool:
 		a[1] += f.size()
 	if win >= 0.5:
 		win = 0.0
+		for ca in root.find_children("CarAudio", "", true, false):
+			if ca.get("vehicle") and ca.vehicle.team == 0:
+				for pl in ca.get_children():
+					if pl is AudioStreamPlayer3D and pl.bus == &"Engines":
+						pl.bus = &"PlayerCar"
 		var line := "MIX t=%5.1f" % t
 		for b in caps:
 			var a: Array = acc[b]
 			var g := 0.0 if b == "Master" else AudioServer.get_bus_volume_db(AudioServer.get_bus_index(b))
+			if b == "PlayerCar" or b == "Engines":
+				g += AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Cars"))
 			var rms := linear_to_db(sqrt(a[0] / maxf(a[1], 1))) + g if a[1] > 0 and a[0] > 0 else -99.0
 			var pk := linear_to_db(a[2]) + g if a[2] > 0 else -99.0
 			hist[b].append([rms, pk])

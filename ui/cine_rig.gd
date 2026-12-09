@@ -265,7 +265,7 @@ const MIX_LIFT := 5.0
 func _audio() -> void:
 	for i in mini(cars.size(), 6):
 		var name := _engine_loop(cars[i])
-		var p := _loop(name, -60.0, "Cars")
+		var p := _loop(name, -60.0, "Engines")
 		if p:
 			p.set_meta("single", not name.contains("rec_"))
 			p.seek(randf() * 2.0)
