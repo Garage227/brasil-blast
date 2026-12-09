@@ -77,6 +77,7 @@ static func plane(centre: Vector3, half: Vector2, y: float, preset: Dictionary) 
 				_v(st, Vector3(p.x, y, p.z), 400.0, p.x)
 	o.mesh = st.commit()
 	o.material_override = material(preset)
+	o.material_override.set_shader_parameter("open_grid", true)
 	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return o
 

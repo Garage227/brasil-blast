@@ -71,6 +71,8 @@ func _ready() -> void:
 			cam.look_at_from_position(Vector3(40, 60, -40), Vector3(80, 0, 20))
 		"sand":
 			cam.look_at_from_position(Vector3(40, 1.7, 0), Vector3(120, 1.0, 60))
+		"water":   # a car out on the water (Daniel's screenshot, 2026-12-09)
+			cam.look_at_from_position(Vector3(260, 3.2, -20), Vector3(420, 0.0, 60))
 		_:
 			cam.look_at_from_position(Vector3(40, 22, -70), Vector3(95, 0, 10))
 	cam.make_current()

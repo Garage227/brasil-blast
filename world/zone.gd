@@ -159,6 +159,22 @@ func nearest_edge(p: Vector3, skip_aisles := false) -> Array:
 	return best
 
 
+## Out of bounds in a city block (Daniel 2026-12-09): in the water past the quay, fallen under the
+## yard, or far from every street. See District.out_of_bounds.
+func out_of_bounds(p: Vector3) -> String:
+	var wet := quay_z < INF and p.z > quay_z + 2.0
+	if p.y < -4.0 or (wet and p.y < 0.5):
+		return "sea" if wet else "out"
+	if float(nearest_edge(p)[3]) > 60.0:
+		return "out"
+	return ""
+
+
+## Where the car goes back after leaving the map: the nearest open street, facing along it.
+func reset_frame(p: Vector3, face: Vector3) -> Transform3D:
+	return frame_near(p, face)
+
+
 ## A drivable frame at a marker: snapped onto its street, in the right lane, facing marker_dir
 ## (or along the street, a to b).
 func marker_frame(name: String, lane := NAN, height := 0.9) -> Transform3D:

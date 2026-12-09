@@ -684,6 +684,7 @@ func _physics_process(delta: float) -> void:
 	_music_heat(delta)
 	_pad_back(delta)
 	_pad_holds(delta)
+	_out_of_bounds(delta)
 	if _horn_next > 0.0:
 		_horn_next -= delta
 		if _horn_next <= 0.0:
@@ -1314,9 +1315,47 @@ func _pad_holds(delta: float) -> void:
 
 func reset_player() -> void:
 	if state == "live" and not player.is_wrecked:
-		var s := district.offset_of(player.global_position)
-		var lat := clampf(district.lateral_of(player.global_position, s), -6.0, 6.0)
-		player.teleport(district.frame_at(s, lat, 0.9))
+		_oob_t = -1.0
+		player.teleport(district.reset_frame(player.global_position, -player.global_transform.basis.z))
+		player.damage_part("chassis", 3.0)
+
+
+## Out of bounds (Daniel 2026-12-09: thrown off the road he drove out over the sea; "reposition
+## car back when out of bounds"). In the water the car splashes, drags to a stop and is put back
+## on the road after a beat; anywhere else off the map it is put back at once. Checked a few
+## times a second, live or not (a car can leave the map in the countdown or the end takeover too).
+const OOB_SEA_S := 1.2
+var _oob_t := -1.0
+var _oob_poll := 0.0
+
+func _out_of_bounds(delta: float) -> void:
+	if player == null or not is_instance_valid(player) or player.is_wrecked or district == null:
+		return
+	if _oob_t >= 0.0:
+		_oob_t += delta
+		player.linear_velocity *= pow(0.08, delta)          # the sea grabs the car
+		player.angular_velocity *= pow(0.2, delta)
+		if _oob_t >= OOB_SEA_S:
+			_oob_back()
+		return
+	_oob_poll -= delta
+	if _oob_poll > 0.0:
+		return
+	_oob_poll = 0.2
+	var why: String = district.out_of_bounds(player.global_position)
+	if why == "sea":
+		_oob_t = 0.0
+		Sfx.at("splash", player.global_position, 4.0, 0.1)
+		if hud and is_instance_valid(hud):
+			hud.toast("Caiu no mar!", 2.5)
+	elif why != "":
+		_oob_back()
+
+
+func _oob_back() -> void:
+	_oob_t = -1.0
+	player.teleport(district.reset_frame(player.global_position, -player.global_transform.basis.z))
+	if state == "live":
 		player.damage_part("chassis", 3.0)
 
 
