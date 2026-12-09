@@ -5,6 +5,8 @@ extends Control
 ## native size (Daniel 2026-12-07 locked it: no pixel scale, no Clássico, no dither, no grade switch).
 ## The one picture option is Escala 3D (settings.render_scale): below 100% the world renders smaller
 ## and FSR 1 upscales it, for slower PCs. HUD/telemetry always draw at window resolution.
+## Resolução dinâmica (settings.auto_res, render/res_governor.gd) trims below that only while the
+## GPU is over the 60 fps budget.
 
 const LOOK := 1                          ## Kodachrome 74 (Daniel's pick 2026-11-30), locked
 const RENDER_SCALES := [1.0, 0.85, 0.7, 0.5]
@@ -15,6 +17,8 @@ const RENDER_SCALES := [1.0, 0.85, 0.7, 0.5]
 var container: SubViewportContainer
 var viewport: SubViewport
 var world: Node
+var governor: Node        ## render/res_governor.gd: Resolução dinâmica (60 fps target)
+const _GOV := preload("res://render/res_governor.gd")
 
 
 func _ready() -> void:
@@ -41,6 +45,7 @@ func _ready() -> void:
 	# HUD layers render at full resolution: lift them out of the low-res viewport.
 	for cl in world.find_children("*", "CanvasLayer", true, false):
 		cl.reparent(self, false)
+	governor = _GOV.attach(viewport)
 	apply_picture()
 	Game.display_changed.connect(apply_picture)
 	get_viewport().size_changed.connect(_apply_scale)
@@ -95,8 +100,12 @@ func apply_picture() -> void:
 		viewport.msaa_3d = Viewport.MSAA_4X
 		viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 		var rs := render_scale()
-		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if rs >= 0.999 else Viewport.SCALING_3D_MODE_FSR
-		viewport.scaling_3d_scale = rs
+		if governor:
+			governor.scale = rs if not _GOV.enabled() else minf(governor.scale, rs)
+			governor._apply()
+		else:
+			viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if rs >= 0.999 else Viewport.SCALING_3D_MODE_FSR
+			viewport.scaling_3d_scale = rs
 	if container:
 		(container.material as ShaderMaterial).set_shader_parameter("classic", false)
 		(container.material as ShaderMaterial).set_shader_parameter("dither", 1 if Game.settings.get("dither_on", false) else 0)

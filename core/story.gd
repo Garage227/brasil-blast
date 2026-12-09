@@ -24,6 +24,7 @@ const VO_DIR := "res://audio/vo/"
 ## %APPDATA%\Godot\app_userdata\Brasil Blast\story_songs\<cue>.ogg|.mp3 (or res://audio/story_songs/).
 const SONG_USER_DIR := "user://story_songs/"
 const SONG_RES_DIR := "res://audio/story_songs/"
+const _DevMusic := preload("res://core/dev_music.gd")
 
 var beats := {}                  ## id -> beat
 var by_trigger := {}             ## trigger -> [beat ids]
@@ -472,6 +473,11 @@ func music_stream(cue: String) -> Dictionary:
 		if s:
 			out.stream = s
 			break
+	if out.stream == null and out.real:
+		# Daniel's own collection in Music_mp3/ (dev build only, core/dev_music.gd).
+		var dp := _DevMusic.path_for_cue(cue)
+		if dp != "":
+			out.stream = _DevMusic.load_stream(dp)
 	if out.stream == null and out.fallback != "":
 		out.stream = Sfx.stream(out.fallback)
 		if out.real:
