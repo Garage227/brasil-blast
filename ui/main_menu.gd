@@ -222,6 +222,10 @@ func _begin_career() -> void:
 		Game.start_prologue()
 		load("res://ui/loading_card.gd").go_run(get_tree())
 	if Story.has("prologue", Story.SCREEN_KINDS):
+		# Seamless: the cold open builds under the opening (behind its loading card) and the
+		# last cut goes straight to the cockpit (Daniel 2026-12-09).
+		Game.start_prologue()
+		load("res://ui/loading_card.gd").want_held = "res://mission/run.tscn"
 		Story.play("prologue", self, start)
 	else:
 		StoryScene.play(self, "Aterro do Flamengo, 1974", MissionDef.COLD_OPEN, start)

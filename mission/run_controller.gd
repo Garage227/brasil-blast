@@ -88,6 +88,11 @@ var _horn_next := -1.0         ## Porto: seconds to the next ship horn across th
 var embedded := false           ## test harness: don't change scenes at the end
 static var force_autoplay := false
 static var force_embedded := false
+## Seamless start (Daniel 2026-12-09: "load first level under the cutscene so we go seamlessly to
+## the cockpit"): a run built while `hold` is set stops after the build, hidden and switched off,
+## until release() starts it (radio, music, beds, mouse). ui/loading_card.gd drives it.
+static var hold := false
+var held := false
 var _radio_done := {}
 var traffic: Traffic
 var roadblocks := []               ## [s, [parked police], released]
@@ -114,7 +119,8 @@ const ENEMY_TYRES := {"van": "runflat", "patrol": "runflat", "blindado": "blinda
 
 
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_PAUSABLE
+	held = hold
+	process_mode = Node.PROCESS_MODE_DISABLED if held else Node.PROCESS_MODE_PAUSABLE
 	_rng.randomize()
 	add_child(_LOD.new())                 # distance culling for AI car detail and road props
 	civilians = _CIV.new()                # people dive clear; civilian tally for the feel log
@@ -258,6 +264,24 @@ func _ready() -> void:
 		state = "countdown"
 		countdown = 4.0
 		_hold_all(true)
+	if held:
+		return
+	_begin()
+
+
+## The held run goes live: same frame as the cut from the opening's last shot.
+func release() -> void:
+	if not held:
+		return
+	held = false
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+	_begin()
+
+
+## The start of play: radio call, score, the radio dial, street beds, the mouse.
+func _begin() -> void:
+	var night: bool = _tod() == "night"
+	var dens: int = traffic.target_count if traffic else 0
 	radio("start")
 	if def.type == "pega" and not Game.quick_mode:
 		# Engines only off the line (ch1 review v2): the pega cue comes in 6 s after the go.

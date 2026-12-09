@@ -19,6 +19,11 @@ const CALLERS := [["Marcão", "marcao"], ["Major", "major_sousa"], ["Seu Dito", 
 	["Tião", "tiao"], ["Sônia", "sonia"], ["Lia", "lia"]]
 const TOD_WORDS := {"noon": "de dia", "dusk": "fim de tarde", "night": "madrugada"}
 
+## Seamless start: a caller sets want_held before a cine cutscene; the cutscene's prebuild (behind
+## its own card) calls build_held(), which builds the run under the cutscene, hidden and on hold;
+## go_run() then swaps it in on the cut, with no card and no load.
+static var want_held := ""
+static var held: Node = null
 static var _last_file := ""
 static var _last_fact := -1
 
@@ -28,7 +33,57 @@ var _status: Label
 var _progress := 0.0
 
 
+static func build_held(tree: SceneTree) -> void:
+	if want_held == "" or (held and is_instance_valid(held)):
+		return
+	var path := want_held
+	want_held = ""
+	RunController.hold = true
+	var g: Node = (load(path) as PackedScene).instantiate()
+	if g is CanvasItem:
+		(g as CanvasItem).visible = false
+	g.process_mode = Node.PROCESS_MODE_DISABLED
+	tree.root.add_child(g)
+	RunController.hold = false
+	# The HUD layers GameRoot lifted out of the world: hidden until the swap.
+	for cl in g.find_children("*", "CanvasLayer", false, false):
+		cl.set_meta("held_vis", cl.visible)
+		cl.visible = false
+	var vp = g.get("viewport")
+	if vp is Viewport:
+		(vp as Viewport).audio_listener_enable_3d = false      # no engines under the cutscene
+	held = g
+
+
+## Swaps the held run in as the current scene and starts it. False when there is none.
+static func take_held(tree: SceneTree) -> bool:
+	if held == null or not is_instance_valid(held):
+		held = null
+		return false
+	var g := held
+	held = null
+	var old := tree.current_scene
+	g.process_mode = Node.PROCESS_MODE_INHERIT
+	if g is CanvasItem:
+		(g as CanvasItem).visible = true
+	for cl in g.find_children("*", "CanvasLayer", false, false):
+		cl.visible = bool(cl.get_meta("held_vis", true))
+	var vp = g.get("viewport")
+	if vp is Viewport:
+		(vp as Viewport).audio_listener_enable_3d = true
+	tree.current_scene = g
+	if old and old != g:
+		old.queue_free()
+	var w = g.get("world")
+	if w and w.has_method("release"):
+		w.release()
+	return true
+
+
 static func go_run(tree: SceneTree, path := RUN) -> void:
+	if path == RUN and take_held(tree):
+		return
+	want_held = ""       # a skipped opening never built it: load the normal way
 	var card: CanvasLayer = load("res://ui/loading_card.gd").new()
 	card.layer = 120
 	tree.root.add_child(card)
