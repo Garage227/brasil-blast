@@ -257,3 +257,21 @@ Loose parts: 24 in the world max, 14 s each.
 - Hardpoints: default hood 1 / roof 1 / side 1 / rear 2; viuva_negra and perua_brava rear 3; lebre_1600 rear 1; besouro_turbo side 0 rear 1.
 - Hardpoints per car (core/arsenal.gd HARDPOINTS): slots + max size class (L/M/P) per mount and a payload in kg. Lebre 130, Besouro 110, Cometa 170, hero 230, Furacão 250, Perua 300, Viúva 330. Reforço de chassi: T2 Cr$2500 +60 kg; T3 Cr$5000 +60 kg and +1 rear slot; each step +25 kg on the car.
 - Empty hardpoints show nothing (Daniel 2026-12-07). Bullet hits: damage_fx lays faceted impacts on the real skin instead of floating boxes.
+
+## 2026-12-09 — spectacle takedowns (Daniel: multi-car takedowns should trigger the cam more)
+- CombatDirector scores each takedown (`_spectacle`): +2 per other car the player took down within
+  3 s / 45 m (the pile), +0..2 for speed over 50 km/h, +1.5 voadora/capotou, +1 engavetamento,
+  +0.5 trânsito/ferro-velho, +0..1 spin, +1 on its side/roof, +1 bus/truck, +1 victim or player
+  airborne, +0.5 revenge. Plain shove into the wall at 50 km/h = 0.
+- Cam rules: the first takedown still gets the full cam whenever FULL_GAP (12 s) allows (unchanged).
+  Inside the gap (or as a later chain link) `_force_roll` may skip it: pile of 3+ always; pile of 2
+  at 50% + 12%/point (2.5 -> ~80%); a lone takedown only from score 3, 25%/point, max 85%.
+  Forced cams below 3 cars: one per 25 s; any forced cam at least 5 s after the last full cam start
+  (Feel.FORCE_MIN_GAP).
+- Pile-ups register more: a car the player took down chains others for 5 s (was 4) at dv 1.8 m/s
+  (was 2.5); a car still flying from the player's shove at takedown speed also takes down what it
+  hits (its own takedown can land on the same frame, after the struck car's contact).
+- Canon (feel review D2 / targets): full cams already skip the 60 s cut rule and the hostile <60 m
+  rule (the run holds the car and enemies hold fire), so piles can now add up to ~1 extra cut per
+  25 s on top of the 12 s full-cam gap. Bends "<=1 cut/min" further for big moments, per Daniel.
+- Test: `tools/pile_test.tscn` (headless, 13 checks).
