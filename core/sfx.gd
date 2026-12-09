@@ -217,6 +217,11 @@ func alt(name: String, fallback: String) -> String:
 	return name if _exists[name] else fallback
 
 
+## Beds were set 35+ dB under the engines (measured 2026-12-09: a night run had no street at all);
+## the lift puts the street at -34..-40 dBFS, 15-20 dB under the player's engine. Callers keep their
+## relative levels (city, traffic, sea, botequim, rain).
+const AMB_LIFT := 12.0
+
 ## Street ambience under a run: a flat stereo bed (city, traffic). Empty list stops it.
 func ambience(names: Array, volumes_db: Array = []) -> void:
 	for a in _amb:
@@ -235,7 +240,7 @@ func ambience(names: Array, volumes_db: Array = []) -> void:
 		add_child(a)
 		a.play(randf() * maxf(a.stream.get_length() - 1.0, 0.0))
 		var tw2 := create_tween()
-		tw2.tween_property(a, "volume_db", float(volumes_db[i]) if i < volumes_db.size() else -12.0, 2.0)
+		tw2.tween_property(a, "volume_db", (float(volumes_db[i]) if i < volumes_db.size() else -12.0) + AMB_LIFT, 2.0)
 		_amb.append(a)
 
 
