@@ -27,6 +27,7 @@ extends Node3D
 
 const _IDLE := preload("res://art/people/idle_motion.gd")
 const _CarFX := preload("res://art/car_fx.gd")
+const _CarAudio := preload("res://vehicle/car_audio.gd")
 const LANE := 3.5
 const RIGS := ["heli", "bumper", "track", "chase", "hood", "cockpit", "passenger", "passby", "across", "ground"]
 
@@ -47,9 +48,12 @@ var _look := Vector3.ZERO
 var _look_init := false
 var _pass_s := 0.0
 var _noise := FastNoiseLite.new()
-var _eng: AudioStreamPlayer
-var _eng2: AudioStreamPlayer
+var _engs: Array = []                ## [player, car index] per engine heard (one per car, up to 6)
 var _siren: AudioStreamPlayer
+var _tyre: AudioStreamPlayer         ## squeal on the hard lane changes (the smoke puffs)
+var _wind: AudioStreamPlayer         ## air past the car on the rigs that ride with it
+var _road: AudioStreamPlayer         ## cabin road roar inside the car (cockpit, passenger, hood)
+var _alat := {}                      ## car index -> lateral accel this frame
 var _prev_d := {}
 var _dt := 0.016
 
@@ -249,28 +253,50 @@ func _beacon(node: Node3D, i: int) -> OmniLight3D:
 	return b
 
 
+## Full chase sound (Daniel 2026-12-09: the opening had only the siren). Every car gets its own
+## recorded engine (the same loops the game drives, CarAudio maps, Game.CARS engine for the named
+## cars), tyres squeal on the hard lane changes, wind and road roar on the rigs riding with a car.
+## Engines and tyres play on the Cars bus, the siren on SFX, so the Options sliders hold here too.
 func _audio() -> void:
-	_eng = _loop("sixrec_on_3800", -6.0)
-	var other := ""
-	var police := false
-	for i in range(1, cars.size()):
-		if str(cars[i].id) == "viuva_negra":
-			other = "v8rec_on_3800"
-		if cars[i].beacon != null:
-			police = true
-	if other != "":
-		_eng2 = _loop(other, -9.0)
-	if police:
-		_siren = _loop("siren", -18.0)
+	for i in mini(cars.size(), 6):
+		var name := _engine_loop(cars[i])
+		var p := _loop(name, -60.0, "Cars")
+		if p:
+			p.set_meta("single", not name.contains("rec_"))
+			p.seek(randf() * 2.0)
+			_engs.append([p, i])
+	_tyre = _loop("tyre_squeal", -60.0, "Cars")
+	if rig in ["bumper", "hood", "chase", "cockpit", "passenger", "track"]:
+		_wind = _loop("wind", -60.0, "SFX")
+	if rig in ["hood", "cockpit", "passenger"]:
+		_road = _loop("cabin_road", -60.0, "Cars")
+	for c in cars:
+		if c.beacon != null:
+			_siren = _loop("siren", -60.0, "SFX")
+			break
 
 
-func _loop(name: String, db: float) -> AudioStreamPlayer:
+## The loop a chase car's engine plays: its recorded layer at high revs where it has one.
+func _engine_loop(c: Dictionary) -> String:
+	var id := str(c.id)
+	var kind := str(c.kind)
+	var eng := ""
+	if Game.CARS.has(id):
+		eng = str(Game.CARS[id].get("engine", ""))
+	if eng == "":
+		eng = str(_CarAudio.REC.get(kind, _CarAudio.ENGINE.get(kind, "engine")))
+	if eng.ends_with("rec"):
+		return eng + "_on_3800"
+	return eng + "_on"
+
+
+func _loop(name: String, db: float, bus := "SFX") -> AudioStreamPlayer:
 	var st := Sfx.stream(name)
 	if st == null:
 		return null
 	var p := AudioStreamPlayer.new()
 	p.stream = st
-	p.bus = "SFX"
+	p.bus = bus
 	p.volume_db = db
 	add_child(p)
 	p.play()
@@ -278,7 +304,10 @@ func _loop(name: String, db: float) -> AudioStreamPlayer:
 
 
 func stop_audio() -> void:
-	for p in [_eng, _eng2, _siren]:
+	var all: Array = [_siren, _tyre, _wind, _road]
+	for e in _engs:
+		all.append(e[0])
+	for p in all:
 		if p and is_instance_valid(p):
 			var tw := create_tween()
 			tw.tween_property(p, "volume_db", -60.0, 0.12)
@@ -361,6 +390,7 @@ func step(delta: float) -> void:
 		if not frozen:
 			for w in c.wheels:
 				(w as Node3D).rotate_x(-c.v * delta / c.r)
+		_alat[i] = float(fr[4])
 		if c.has("fx"):
 			(c.fx as RefCounted).update(float(c.v), float(fr[4]), frozen)
 		if c.beacon != null:
@@ -448,25 +478,43 @@ func _camera(delta: float) -> void:
 	cam.global_transform = Transform3D(Basis(), pos + sh).looking_at(look + sh * 0.5, Vector3.UP)
 
 
-## Engines and siren from where the cars actually are: loudness by distance, doppler by closing
-## speed, so a pass-by roars in and drops away, and a car-mounted rig holds a steady howl.
+## Engines, tyres and siren from where the cars actually are: loudness by distance, doppler by
+## closing speed, so a pass-by roars in and drops away, and a car-mounted rig holds a steady howl.
 func _sound(delta: float) -> void:
 	if cam == null:
 		return
 	var eye := cam.global_position
 	_dt = maxf(delta, 0.004)
-	_drive_player(_eng, eye, 0, -4.0)
-	if _eng2:
+	for e in _engs:
+		var i: int = e[1]
+		_drive_player(e[0], eye, i, 0.0 if i == on else -3.0)
+	var onboard := rig in ["bumper", "hood", "chase", "cockpit", "passenger"]
+	var v: float = cars[on].v if not cars.is_empty() else 30.0
+	# Tyres: the hardest-turning car near the lens.
+	if _tyre:
+		var best := -60.0
 		for i in cars.size():
-			if str(cars[i].id) == "viuva_negra":
-				_drive_player(_eng2, eye, i, -7.0)
-				break
+			if not is_instance_valid(cars[i].node):
+				continue
+			var a := absf(float(_alat.get(i, 0.0)))
+			if a < 1.6:
+				continue
+			var d := eye.distance_to((cars[i].node as Node3D).global_position)
+			var db := -16.0 + 6.0 * clampf((a - 1.6) / 2.5, 0.0, 1.0) - 18.0 * log(maxf(d, 4.0) / 4.0) / log(10.0)
+			best = maxf(best, db)
+		_tyre.volume_db = lerpf(_tyre.volume_db, clampf(best, -60.0, -10.0), 0.2)
+	if _wind:
+		_wind.volume_db = clampf(-30.0 + v * 0.35, -30.0, -12.0) if onboard or rig == "track" else -60.0
+		_wind.pitch_scale = Sfx.safe_pitch(clampf(0.8 + v / 120.0, 0.8, 1.3))
+	if _road:
+		_road.volume_db = -12.0
 	if _siren:
 		var best := 1e9
 		for c in cars:
 			if c.beacon != null and is_instance_valid(c.node):
 				best = minf(best, eye.distance_to((c.node as Node3D).global_position))
-		_siren.volume_db = clampf(-8.0 - 20.0 * log(maxf(best, 4.0) / 4.0) / log(10.0), -40.0, -8.0)
+		# Kept under the engines: a cue of who is chasing, not a lead instrument.
+		_siren.volume_db = clampf(-12.0 - 20.0 * log(maxf(best, 6.0) / 6.0) / log(10.0), -40.0, -12.0)
 
 
 func _drive_player(p: AudioStreamPlayer, eye: Vector3, i: int, top_db: float) -> void:
@@ -478,9 +526,14 @@ func _drive_player(p: AudioStreamPlayer, eye: Vector3, i: int, top_db: float) ->
 	var closing := (last - d) / _dt
 	_prev_d[i] = d
 	var onboard := rig in ["bumper", "hood", "chase", "cockpit", "passenger"] and i == on
-	var db := top_db - 20.0 * log(maxf(d, 3.0) / 3.0) / log(10.0)
+	# Gentler roll-off than the free field (the street's walls carry it): -16 dB per tenfold.
+	var db := top_db - 16.0 * log(maxf(d, 4.0) / 4.0) / log(10.0)
 	if onboard:
-		db = top_db - 2.0
-	p.volume_db = clampf(db, -48.0, top_db)
+		db = top_db - 1.0
+	p.volume_db = clampf(db, -50.0, top_db)
 	var dop := 1.0 if onboard else clampf(343.0 / (343.0 - clampf(closing, -60.0, 60.0)), 0.82, 1.2)
-	p.pitch_scale = Sfx.safe_pitch(lerpf(p.pitch_scale, dop, 0.35))
+	# Single-loop engines (flat four, four, diesel) are made at 2,000 rpm: chase revs are ~3,800.
+	var base := 1.0
+	if p.has_meta("single") and p.get_meta("single"):
+		base = 1.6
+	p.pitch_scale = Sfx.safe_pitch(lerpf(p.pitch_scale, base * dop, 0.35))
