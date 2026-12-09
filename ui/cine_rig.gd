@@ -131,6 +131,13 @@ func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionar
 			# Hands on the wheel, glances, breathing (idle_motion plays "drive" for a seated figure).
 			_IDLE.attach(fig)
 	on = clampi(on, 0, maxi(0, cars.size() - 1))
+	# A lens riding on the car turns every lane change into a swing of the whole frame: the filmed
+	# car holds its line there (weave= overrides), the pack behind still weaves.
+	if not cars.is_empty():
+		if kv.has("weave"):
+			cars[on].weave = float(kv.weave)
+		elif rig in ["bumper", "chase", "hood", "cockpit", "passenger"]:
+			cars[on].weave = 0.3
 	# Locked-off rigs: where the lead car is halfway through the shot.
 	_pass_s = at + v * dur * float(kv.get("pass", 0.5))
 	match rig:
@@ -304,11 +311,14 @@ func _car_frame(c: Dictionary, tt: float) -> Array:
 	# Lane weave: a lead car changing lanes, the pack mirroring it a beat late.
 	var w: float = c.weave
 	var ph: float = c.phase
-	var lat: float = clampf(c.lat0 + w * sin(tt * 1.25 + ph) + 0.35 * sin(tt * 2.9 + ph * 2.0), 1.4, District.ROAD_HALF - 1.2)
+	# The quick second wiggle scales with the weave: at a fixed 0.35 m every 2.2 s it kept the car
+	# swinging side to side all through the final chase (Daniel 2026-12-09 playtest).
+	var j: float = 0.12 * clampf(w, 0.0, 1.0)
+	var lat: float = clampf(c.lat0 + w * sin(tt * 1.25 + ph) + j * sin(tt * 2.9 + ph * 2.0), 1.4, District.ROAD_HALF - 1.2)
 	# Out of closed lanes and off islands (narrows, branch and pier islands), eased in step().
 	lat += float(c.get("ofs", 0.0))
-	var dlat: float = w * 1.25 * cos(tt * 1.25 + ph) + 0.35 * 2.9 * cos(tt * 2.9 + ph * 2.0)
-	var alat: float = -w * 1.5625 * sin(tt * 1.25 + ph) - 0.35 * 8.41 * sin(tt * 2.9 + ph * 2.0)
+	var dlat: float = w * 1.25 * cos(tt * 1.25 + ph) + j * 2.9 * cos(tt * 2.9 + ph * 2.0)
+	var alat: float = -w * 1.5625 * sin(tt * 1.25 + ph) - j * 8.41 * sin(tt * 2.9 + ph * 2.0)
 	var f := district.frame_at(s, lat, 0.0)
 	var yaw := -atan2(dlat, c.v)
 	var b := f.basis * Basis(Vector3.UP, yaw)
@@ -378,13 +388,16 @@ func _camera(delta: float) -> void:
 	var road := district.frame_at(cars[on].s0 + cars[on].v * t, 0.0, 0.0)
 	var fwd := -road.basis.z
 	var right := road.basis.x
+	# Bumper and chase mounts take only part of the car's yaw: hard-mounted, every heading change
+	# swung the whole frame (2026-12-09 playtest). The car still visibly turns in the frame.
+	var Tm := Transform3D(road.basis.orthonormalized().slerp(T.basis.orthonormalized(), 0.35), T.origin)
 	match rig:
 		"heli":
 			pos = T.origin - fwd * lerpf(34.0, 22.0, k) + right * lerpf(16.0, 8.0, k) + Vector3.UP * lerpf(30.0, 14.0, k)
 			look = T.origin + fwd * 14.0
 		"bumper":
-			pos = T * Vector3(0.35, 0.7, -6.5)
-			look = T * Vector3(0.0, 0.85, 10.0)
+			pos = Tm * Vector3(0.35, 0.7, -6.5)
+			look = Tm * Vector3(0.0, 0.85, 10.0)
 		"track":
 			# A camera car on the shoulder at the same speed (Bullitt), long lens, drifting back.
 			var side := 1.0 if float(cars[on].lat0) > 0.0 else -1.0
@@ -393,8 +406,8 @@ func _camera(delta: float) -> void:
 			pos = district.point_at(hs + lerpf(1.5, -1.5, k), tl) + Vector3.UP * 0.9
 			look = T.origin + Vector3.UP * 0.7 + fwd * 0.6
 		"chase":
-			pos = T * Vector3(0.0, 1.25, 7.0)
-			look = T * Vector3(0.0, 0.9, -14.0)
+			pos = Tm * Vector3(0.0, 1.25, 7.0)
+			look = Tm * Vector3(0.0, 0.9, -14.0)
 		"hood":
 			pos = T * Vector3(0.2, 1.22, -2.0)
 			look = T * Vector3(-0.36, 1.05, 0.35)

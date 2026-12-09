@@ -134,7 +134,9 @@ func _ready() -> void:
 	else:
 		def = MissionDef.load_id(jid)
 	Game.current_job = jid
-	BBVehicle.takedown_kmh = 28.0 if def.type == "pancadaria" and def.layout != "" else BBVehicle.TAKEDOWN_KMH
+	# Brawls and the cold open take a lighter shove into the wall (playtest 2026-12-09: one
+	# takedown in the whole cold open, "too easy").
+	BBVehicle.takedown_kmh = 28.0 if (def.type == "pancadaria" and def.layout != "") or def.type == "ambush" else BBVehicle.TAKEDOWN_KMH
 	# The test driver plays a brawl the only way it can be won: no guns, so it hunts takedowns.
 	if autoplay and def.type == "pancadaria":
 		autoplay_ram = true
@@ -501,9 +503,12 @@ func _spawn_enemy(kind: String, offset: float, lane: float, role: String, model 
 			a.pass_slack = 7.0      # getaways: traffic slows the police more than you (loop_test 2026-12-08)
 		"chaser":
 			# Cold open: the Major's men. Those placed down the road wait until you're close.
+			# Playtest 2026-12-09: at 150 km/h they fell behind Chico's car and the cold open had
+			# one takedown; now they close up alongside, where a shove puts them in the wall.
 			a.mode = "pursue"
-			a.top_kmh = 150.0
-			a.corner_grip = 0.8
+			a.top_kmh = 172.0
+			a.corner_grip = 0.82
+			a.aggression = 1.15
 			a.can_shoot = true
 			a.tactic = {"sedan": "flank", "pickup": "block"}.get(kind, "ram")
 			a.hold = offset > def.start_offset + 60.0
@@ -682,9 +687,9 @@ func _tick_ambush(delta: float) -> void:
 			ai[e].hold = false
 			e.set_lights(true)
 	_ambush_wave -= delta
-	if _ambush_wave <= 0.0 and _alive("chaser").size() < 4 and ps > 200.0 and goal - ps > 500.0:
-		_ambush_wave = 22.0
-		var e := _spawn_enemy(["sedan", "pickup"][_rng.randi() % 2], ps - 160.0, [-5.25, 5.25][_rng.randi() % 2], "chaser")
+	if _ambush_wave <= 0.0 and _alive("chaser").size() < 5 and ps > 200.0 and goal - ps > 500.0:
+		_ambush_wave = 13.0
+		var e := _spawn_enemy(["sedan", "pickup"][_rng.randi() % 2], ps - 110.0, [-5.25, 5.25][_rng.randi() % 2], "chaser")
 		ai[e].hold = false
 		e.set_lights(true)
 		radio("backup")

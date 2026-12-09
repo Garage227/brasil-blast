@@ -13,6 +13,7 @@ extends RefCounted
 ##    needs one, and only within FX_RANGE of the camera.
 ##  - CineWheels: the same puffs for the cutscene chase cars (ui/cine_rig.gd), which are art,
 ##    not physics: a light road-dust wake at speed and smoke on the hard lane changes.
+## Toned down after the 2026-12-09 playtest ("tyre VFX too strong"): fainter, smaller, later.
 ## Puffs are soft round billboards (Effects.puff), never shards: cars never shard (canon).
 ## Loaded by path (no class_name): const CarFX := preload("res://art/car_fx.gd").
 
@@ -85,7 +86,7 @@ class Lib extends RefCounted:
 		if not _ramps.has(kind):
 			var c: Color = {"smoke": Color(0.86, 0.86, 0.84), "dust": Color(0.66, 0.58, 0.46),
 				"spray": Color(0.78, 0.82, 0.86), "wake": Color(0.62, 0.6, 0.56)}.get(kind, Color(0.8, 0.8, 0.8))
-			var a0: float = {"smoke": 0.62, "dust": 0.5, "spray": 0.38, "wake": 0.08}.get(kind, 0.5)
+			var a0: float = {"smoke": 0.30, "dust": 0.28, "spray": 0.22, "wake": 0.06}.get(kind, 0.5)
 			var g := Gradient.new()
 			g.set_color(0, Color(c, 0.0))
 			g.set_color(1, Color(c, 0.0))
@@ -140,23 +141,23 @@ class Lib extends RefCounted:
 		p.color_ramp = _ramp(kind)
 		match kind:
 			"smoke":
-				p.amount = 28
-				p.lifetime = 1.8
+				p.amount = 16
+				p.lifetime = 1.3
 				p.gravity = Vector3(0, 0.45, 0)
 				p.initial_velocity_min = 0.6
 				p.initial_velocity_max = 2.0
-				p.scale_amount_min = 1.0
-				p.scale_amount_max = 2.1
+				p.scale_amount_min = 0.7
+				p.scale_amount_max = 1.4
 			"dust":
-				p.amount = 20
+				p.amount = 12
 				p.lifetime = 1.2
 				p.gravity = Vector3(0, 0.15, 0)
 				p.initial_velocity_min = 0.8
 				p.initial_velocity_max = 2.6
 				p.scale_amount_min = 0.8
-				p.scale_amount_max = 1.7
+				p.scale_amount_max = 1.3
 			"spray":
-				p.amount = 22
+				p.amount = 14
 				p.lifetime = 0.55
 				p.gravity = Vector3(0, -7.0, 0)
 				p.initial_velocity_min = 2.0
@@ -279,7 +280,7 @@ class VehicleFX extends Node3D:
 			var kind := ""
 			if w.grounded and not w.lost:
 				var spin := absf(w.omega * w.radius - car.speed)
-				var slide := (absf(w.slip_angle) > 9.0 and v > 3.0) or (absf(w.slip_ratio) > 0.25 and (v > 1.5 or spin > 3.0))
+				var slide := (absf(w.slip_angle) > 13.0 and v > 4.0) or (absf(w.slip_ratio) > 0.4 and (v > 2.0 or spin > 5.0))
 				match w.surface_name:
 					"dirt", "grass", "gravel":
 						if v > 4.0 or slide:
@@ -338,7 +339,7 @@ class CineWheels extends RefCounted:
 		for p in wake:
 			p.emitting = not frozen and v > 12.0
 			p.speed_scale = 0.0 if frozen else 1.0
-		var hard := absf(alat) > 2.4 and v > 8.0 and not frozen
+		var hard := absf(alat) > 2.2 and v > 8.0 and not frozen
 		for p in smoke:
 			p.emitting = hard
 			p.speed_scale = 0.0 if frozen else 1.0

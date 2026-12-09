@@ -117,7 +117,7 @@ func _ready() -> void:
 	_check("wreck cam cuts", cut2)
 	_check("wreck cam holds through the tank blast", tank_seen_on_cam)
 	_check("wreck cam lets go once the wreck settles (<20 km/h)", end_kmh < 20.0, "%.0f km/h, %.2f s" % [end_kmh, f2 / 120.0])
-	# Skip: the handbrake ends the crash part straight away.
+	# Skip: the camera button ends the crash part straight away.
 	var v3 := run._spawn_enemy("sedan", d.offset_of(p.global_position) + 22.0, -5.25, "target")
 	run.ai[v3].process_mode = Node.PROCESS_MODE_DISABLED
 	await _frames(3)
@@ -125,10 +125,18 @@ func _ready() -> void:
 	Feel._full_next = 0.0
 	Feel._cine_next = 0.0
 	Feel.cinema(v3, 1.4, 0.25, true, true)
+	# The handbrake no longer skips it (playtest 2026-12-09: tapped in a fight, it cut takedowns
+	# short); only the camera button does, after SKIP_AFTER.
 	await _frames(90)
 	Input.action_press("handbrake")
 	await _frames(2)
 	Input.action_release("handbrake")
+	await _frames(3)
+	_check("handbrake does not skip the crash cam", run.cams._cine_crash)
+	await _frames(60)
+	Input.action_press("camera_toggle")
+	await _frames(2)
+	Input.action_release("camera_toggle")
 	var f3 := 0
 	while run.cams.in_cinematic() and f3 < 120 * 4:
 		await get_tree().physics_frame
