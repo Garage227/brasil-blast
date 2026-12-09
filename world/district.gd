@@ -233,6 +233,41 @@ func lateral_of(world_pos: Vector3, s: float) -> float:
 	return (world_pos - point_at(s)).dot(right_at(s))
 
 
+## Out of bounds (Daniel 2026-12-09: "reposition car back when out of bounds"; he was thrown off
+## the road and drove out over the sea). sea_lat is the waterline's lateral (0 = no sea beside
+## the route), set by _add_ocean. Returns "" when the car is fine, "sea" when it is in the water
+## past the swash, "out" when it is far off the route or has fallen below it.
+var sea_lat := 0.0
+const OOB_LATERAL := ROAD_HALF + WALK + 60.0   ## past the facades on a street with no sea
+const OOB_DROP := 12.0                         ## metres under the road: fell off a ledge or the bridge
+
+func out_of_bounds(world_pos: Vector3) -> String:
+	var s := offset_of(world_pos)
+	var road := point_at(s)
+	var lat := lateral_of(world_pos, s)
+	if sea_lat != 0.0 and lat * signf(sea_lat) > absf(sea_lat) + 6.0:
+		return "sea" if world_pos.y < 3.0 else ""      # still falling off a ledge: wait for the splash
+	if district_id == "ponte" and world_pos.y < 0.5:
+		return "sea"
+	if world_pos.y < road.y - OOB_DROP and district_id != "ponte":   # off the bridge: fall to the water
+		return "out"
+	var seaward := sea_lat != 0.0 and lat * signf(sea_lat) > 0.0
+	if absf(lat) > OOB_LATERAL and not seaward:
+		return "out"
+	# Past either end of the route (beyond the run-out tunnels).
+	var past := (world_pos - road).dot(forward_at(s))
+	if (s <= 0.5 and past < -40.0) or (s >= length - 0.5 and past > 40.0):
+		return "out"
+	return ""
+
+
+## Where the car goes back after leaving the map: on the road abreast of where it left, facing
+## along the route (Zone overrides this with the nearest street).
+func reset_frame(p: Vector3, _face: Vector3) -> Transform3D:
+	var s := clampf(offset_of(p), 2.0, length - 2.0)
+	var lat := clampf(lateral_of(p, s), -6.0, 6.0)
+	return frame_at(s, lat, 0.9)
+
 ## Where an AI wanting lateral `lat` at path offset `s` should actually drive: out of closed
 ## lanes and off the median kerb.
 func steer_clear(s: float, lat: float) -> float:
@@ -1227,6 +1262,7 @@ func _ponte_water() -> void:
 ## The sea beside the route (cityscape pass 2026-12-08): render/ocean.gdshader via world/ocean.gd.
 ## It sits just above the ground plane (the old "sea" strips sat under it and never showed).
 func _add_ocean(shore_lat: float, preset: Dictionary) -> void:
+	sea_lat = shore_lat
 	var o := _OCEAN.along(self, shore_lat, 0.04, preset)
 	o.top_level = true
 	add_child(o)

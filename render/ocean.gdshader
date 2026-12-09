@@ -8,8 +8,15 @@
 // and sliding back over the wet sand, the sky mirrored at grazing angles and a broken sun path.
 // Bay (surf ~0.1): greener, flat, a thin wash line. Every light term is capped below 1.0, so
 // nothing here can bloom; the cars stay the shiniest thing on screen.
+//
+// Body rebuilt 2026-12-09 evening on Daniel's DeepCity water (E:\Dev\DeepCity,
+// view3d/shaders/sea_surface.gdshader + waves.gdshaderinc): unshaded, it carries its own light.
+// Gerstner-style crests shade the body (lighter on the crest, darker in the trough, foam on the
+// tops), a fixed share of sky light lies on it, and the night darkens it toward a cool tint. No
+// per-pixel mirror of the sky: the old ripple normals fed a reflection that read as a grey
+// checkerboard up close at night (Daniel's screenshot, 2026-12-09 18:11 UTC).
 shader_type spatial;
-render_mode cull_disabled, specular_disabled, fog_disabled;
+render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
 
 global uniform vec3 bb_sky;
 global uniform vec3 bb_horizon;
@@ -28,6 +35,7 @@ uniform float surf = 1.0;           // 0 calm bay, 1 open beach with breaker row
 uniform float glitter = 1.0;
 uniform float break_out = 52.0;     // the outer bar: breakers start this far out
 uniform float wavelength = 13.0;    // metres between breaker rows
+uniform bool open_grid = false;     // Ocean.plane: open water, no shore to roll toward
 
 varying vec3 wpos;
 varying vec2 sh;                    // x metres out, y metres along
@@ -98,31 +106,37 @@ void fragment() {
 		discard;          // dry of the swash: the wet-sand band of the beach strip shows through
 	}
 
-	// ---- normal: a few long swells plus wind ripple, ripple fading with distance (no shimmer).
+	// ---- waves (DeepCity): two long Gerstner trains rolling toward the shore plus one crossing
+	// train, as a crest value in -1..1. Detail fades with distance, so far water never shimmers.
 	vec2 q = wpos.xz;
-	float fade = 1.0 - smoothstep(60.0, 420.0, d);
-	vec2 g = vec2(0.0);
-	g += vec2(0.020, 0.071) * cos(dot(q, vec2(0.020, 0.071)) + t * 0.90) * 0.50;
-	g += vec2(-0.043, 0.052) * cos(dot(q, vec2(-0.043, 0.052)) + t * 1.30) * 0.30;
-	g += vec2(0.090, 0.031) * cos(dot(q, vec2(0.090, 0.031)) + t * 1.90) * 0.20;
-	g *= swell * 2.0 * mix(1.0, 0.35, smoothstep(300.0, 1500.0, d));
-	g += vec2(cos(q.x * 0.61 + q.y * 0.23 + t * 2.3), cos(q.y * 0.53 - q.x * 0.19 + t * 1.9)) * 0.045 * fade;
-	g += vec2(cos(q.x * 1.70 - q.y * 0.90 + t * 3.1), cos(q.y * 1.45 + q.x * 0.70 + t * 2.7)) * 0.025 * fade * fade;
-	vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
+	float fade = 1.0 - smoothstep(80.0, 700.0, d);
+	float wl = mix(7.0, 11.0, clamp(swell, 0.0, 1.0));
+	float kx = 6.2831853 / wl;
+	float ws = 1.1;
+	float cr = sin(kx * out_m + ws * t + 0.03 * along) + 0.45 * sin(2.3 * kx * out_m + 1.4 * ws * t - 0.05 * along + 1.7);
+	cr += 0.35 * sin(dot(q, vec2(0.31, -0.22)) + t * 0.9);
+	if (open_grid) {
+		// Open water grid (the bay under the bridge): no shore to roll toward, use world axes.
+		cr = sin(kx * q.y + ws * t + 0.03 * q.x) + 0.45 * sin(2.3 * kx * q.y + 1.4 * ws * t - 0.05 * q.x + 1.7) + 0.35 * sin(dot(q, vec2(0.31, -0.22)) + t * 0.9);
+	}
+	float crest = clamp(cr / 1.8, -1.0, 1.0) * fade;
+	vec3 n = vec3(0.0, 1.0, 0.0);
 
 	// ---- body colour: turbid inshore, blue-green over the bar, deep blue offshore.
 	float k1 = smoothstep(0.0, break_out * 1.3, out_m);
 	float k2 = smoothstep(break_out, shallow_m * 2.5, out_m);
 	vec3 water = mix(mix(shallow, mid, k1), deep, k2);
-	// Patchy colour (sand bars, cloud shadow) breaks the flat fill.
-	water *= 0.92 + 0.16 * noise(q * 0.012 + vec2(t * 0.004, 0.0));
+	// Broad patches (sand bars, cloud shadow) so the open water is never one flat fill.
+	water *= 0.90 + 0.18 * fbm(q * 0.006 + vec2(t * 0.003, 0.0));
 
-	// ---- sky mirrored: horizon colour at grazing angles, sky above; a Schlick fresnel.
+	// ---- light it carries (DeepCity: a share of sky light on top, more at a grazing look).
+	vec3 sky = mix(bb_horizon, bb_sky, 0.55);
+	float graze = 1.0 - clamp(v.y, 0.0, 1.0);
+	float fres = 0.05 + 0.40 * pow(graze, 4.0);
+	vec3 c = mix(water, sky, fres);
+	c = mix(c * 0.78, c * 1.16 + sky * 0.06, crest * 0.5 + 0.5);
+	c = mix(c, foam_col, smoothstep(0.62, 0.95, crest) * 0.22 * (0.4 + 0.6 * swell));
 	vec3 r = reflect(-v, n);
-	vec3 sky = mix(bb_horizon, bb_sky, smoothstep(0.0, 0.35, r.y));
-	float cosv = clamp(dot(n, v), 0.0, 1.0);
-	float fres = 0.02 + 0.98 * pow(1.0 - cosv, 5.0);
-	vec3 c = mix(water, sky, clamp(fres, 0.0, 0.85));
 
 	// ---- breakers: rows rolling in toward the beach, each crest a white line with a broken
 	// top, the whitewater spilling shoreward of it and lace foam decaying behind.
@@ -166,21 +180,19 @@ void fragment() {
 
 	// ---- aerial haze toward the horizon colour (scene fog is off here).
 	float hz = 1.0 - exp(-max(d - 150.0, 0.0) * 0.00042);
-	// Lit share split: albedo takes the sun on the swell, emission keeps the colour in shade.
-	ALBEDO = c * (1.0 - hz) * 0.55;
-	NORMAL = (VIEW_MATRIX * vec4(n, 0.0)).xyz;
-	ROUGHNESS = 1.0;
-	float amb = clamp(dot(bb_sky, vec3(0.33)), 0.05, 1.0);
-	vec3 em = c * (1.0 - hz) * 0.42 * mix(0.35, 1.0, amb);
-	// Sun path: broken glints, capped so the water never outshines the chrome.
+	// Time of day: full colour by day, a cool dark tint at night (DeepCity's night mix).
+	float lum = dot(bb_sky, vec3(0.333));
+	float day = smoothstep(0.05, 0.30, lum);
+	vec3 lit = c * mix(vec3(0.30, 0.36, 0.48), vec3(1.0), day);
+	// Sun path: a soft broad band lit on the crests, capped, never a sparkle field.
 	if (length(bb_sun_dir) > 0.5) {
 		float s = max(dot(r, normalize(bb_sun_dir)), 0.0);
-		float spark = pow(s, 400.0) * 0.55 * step(0.45, noise(q * 1.3 + t * 0.6)) + pow(s, 40.0) * 0.12;
-		em += min(bb_horizon * 1.1, vec3(0.9)) * spark * glitter * (1.0 - foam) * (1.0 - hz * 0.6);
+		float path = pow(s, 24.0) * (0.35 + 0.65 * smoothstep(0.1, 0.8, crest));
+		lit += min(bb_horizon, vec3(0.9)) * path * 0.22 * glitter * day * (1.0 - foam) * (1.0 - hz * 0.6);
 	}
-	// Night: street light on the water near the shore, stretched into streaks by the ripple.
-	float streak = 0.5 + 0.5 * sin(q.x * 0.9 + t * 1.4) * cos(q.y * 0.7 - t * 1.1);
-	em += bb_lamp_tint * bb_lamp_glow * 0.035 * (1.0 - smoothstep(0.0, 140.0, out_m)) * streak * fres * 4.0;
-	em += bb_horizon * hz * 0.70;
-	EMISSION = min(em, vec3(0.95));
+	// Night: street light on the water near the shore, broken by the crests.
+	float near_shore = 1.0 - smoothstep(0.0, 160.0, out_m);
+	lit += bb_lamp_tint * bb_lamp_glow * 0.06 * near_shore * (0.5 + 0.5 * smoothstep(-0.2, 0.9, crest)) * (1.0 - day);
+	lit = mix(lit, bb_horizon * mix(0.55, 1.0, day), hz * 0.85);
+	ALBEDO = min(lit, vec3(0.95));
 }
