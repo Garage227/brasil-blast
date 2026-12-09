@@ -25,6 +25,13 @@ var _heat_target := 0.0
 var _last_play := {}
 var _takes := {}                     ## name -> [name, name_2, ...] that exist
 var _amb: Array[AudioStreamPlayer] = []
+## Freeze-frame fix (perf 2026-12-09): the first play of a sound loaded it from disk on the spot
+## (a 10 MB ambience bed or a music cue stalled a frame by 60-230 ms). Every file under audio/ and
+## audio/radio/ now loads on background threads from boot; _warm keeps them in the resource cache,
+## so load() in stream() and the car radio returns at once.
+var _warm := {}
+var _warm_queue: Array[String] = []
+var _warm_busy: Array[String] = []
 
 
 func _ready() -> void:
@@ -54,6 +61,38 @@ func _ready() -> void:
 		m.bus = "Score"           # the score; the car radio plays on "Radio" (core/car_radio.gd)
 		add_child(m)
 	apply_volumes()
+	_warm_queue = _audio_files(DIR) + _audio_files(DIR + "radio/")
+
+
+## Every .ogg/.wav under dir (exported builds list "x.wav.import" / ".remap": strip those).
+static func _audio_files(dir: String) -> Array[String]:
+	var out: Array[String] = []
+	var d := DirAccess.open(dir)
+	if d == null:
+		return out
+	for f in d.get_files():
+		var n := f.trim_suffix(".remap").trim_suffix(".import")
+		if (n.ends_with(".ogg") or n.ends_with(".wav")) and not out.has(dir + n):
+			out.append(dir + n)
+	return out
+
+
+## A few background loads at a time; finished ones are parked in _warm.
+func _warm_step() -> void:
+	for i in range(_warm_busy.size() - 1, -1, -1):
+		var p := _warm_busy[i]
+		var st := ResourceLoader.load_threaded_get_status(p)
+		if st == ResourceLoader.THREAD_LOAD_LOADED:
+			_warm[p] = ResourceLoader.load_threaded_get(p)
+			_warm_busy.remove_at(i)
+		elif st != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_warm_busy.remove_at(i)
+	while _warm_busy.size() < 3 and not _warm_queue.is_empty():
+		var p: String = _warm_queue.pop_front()
+		if _warm.has(p) or ResourceLoader.has_cached(p):
+			continue
+		if ResourceLoader.load_threaded_request(p, "", false) == OK:
+			_warm_busy.append(p)
 
 
 ## The late-90s card's mix: a short street slap on effects, a gentle glue compressor and a
@@ -260,6 +299,8 @@ func set_music_heat(h: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if not _warm_queue.is_empty() or not _warm_busy.is_empty():
+		_warm_step()
 	if not _layered:
 		return
 	var rate := 0.9 if _heat_target > _heat else 0.18

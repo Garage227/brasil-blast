@@ -78,7 +78,7 @@ func _choice(title: String, opts: Array, cur: String, cb: Callable) -> HBoxConta
 
 func _ride(dist: String) -> void:
 	Game.start_joyride(dist, _tod, _wx, from_hub)
-	get_tree().change_scene_to_file("res://mission/run.tscn")
+	load("res://ui/loading_card.gd").go_run(get_tree())
 
 
 func _show(it: Dictionary) -> void:

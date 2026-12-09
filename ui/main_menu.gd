@@ -220,7 +220,7 @@ func _begin_career() -> void:
 	# (and the junkyard, broke, in the stripped car) starts when it ends.
 	var start := func():
 		Game.start_prologue()
-		get_tree().change_scene_to_file("res://mission/run.tscn")
+		load("res://ui/loading_card.gd").go_run(get_tree())
 	if Story.has("prologue", Story.SCREEN_KINDS):
 		Story.play("prologue", self, start)
 	else:
@@ -274,7 +274,7 @@ func _quick_page() -> void:
 
 func _start_quick(id: String) -> void:
 	Game.start_quick(id)
-	get_tree().change_scene_to_file("res://mission/run.tscn")
+	load("res://ui/loading_card.gd").go_run(get_tree())
 
 
 # ---------------------------------------------------------------- options, credits

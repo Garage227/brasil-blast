@@ -158,6 +158,7 @@ func _ready() -> void:
 	if def.type == "ambush" and def.goal_offset <= 0.0:
 		goal = district.length - District.TUNNEL_DEPTH     # the cold open ends at the tunnel mouth itself
 	_spawn_player()
+	_prewarm()
 	if def.landmark != "":
 		var lm := Landmarks.new()
 		lm.district = district
@@ -429,6 +430,62 @@ func _spawn_player() -> void:
 	gunner.cams = cams
 	gunner.enabled = not autoplay
 	add_child(gunner)
+
+
+## Freeze-frame fix (perf 2026-12-09): the first car of each kind built its body, underbody and
+## driver mid-drive (40-180 ms). While the job loads, build one of every traffic and enemy kind
+## (with the tuning they spawn with) out of sight, plus the traffic driver pool, then drop them:
+## the caches (CarArt, CarUnder, Occupants) keep the parts for the session.
+static var _warmed := {}
+
+func _prewarm() -> void:
+	Occupants.warm()
+	var holder := Node3D.new()
+	holder.name = "Prewarm"
+	holder.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(holder)
+	var jobs := []
+	for k in Traffic.KINDS:
+		jobs.append([Traffic.KINDS[k].model, Traffic.scaled_tuning(Traffic.KINDS[k]), (Traffic.KINDS[k].colours as Array)[0], 4])
+	for k in ENEMY:
+		var spec: Dictionary = ENEMY[k]
+		var tune: VehicleTuning
+		if spec.has("body"):
+			tune = Traffic.scaled_tuning(Traffic.KINDS[spec.body])
+		else:
+			tune = load("res://data/tuning/hero_coupe.tres")
+		jobs.append([spec.model, tune, spec.get("colour", Color.GRAY), int(spec.get("team", 1))])
+	for j in jobs:
+		var key := "%s|%.3f|%.3f" % [j[0], (j[1] as VehicleTuning).size.x, (j[1] as VehicleTuning).wheel_radius]
+		if _warmed.has(key):
+			continue
+		_warmed[key] = true
+		var v := BBVehicle.new()
+		v.tuning = j[1]
+		v.model_kind = j[0]
+		v.body_color = j[2]
+		v.team = j[3]
+		v.freeze = true
+		v.position = Vector3(0.0, -4000.0 - 20.0 * holder.get_child_count(), 0.0)
+		holder.add_child(v)
+	# Effects: their textures/meshes are built on first use, and adding them to the tree here
+	# lets the renderer compile their pipelines during the load instead of at the first blast.
+	if not _warmed.has("fx"):
+		_warmed["fx"] = true
+		var at := Vector3(0.0, -3000.0, 0.0)
+		Effects.soft_smoke_mat()
+		Effects.fireball(holder, at)
+		Effects.embers(holder, at)
+		Effects.billow(holder, at)
+		Effects.billow(holder, at, 1.0, false)
+		Effects.sparks(holder, at)
+		Effects.sparks(holder, at, false)
+		Effects.tyre_puff(holder, at)
+		Effects.crash_debris(holder, at, 30.0)
+		Effects.glass_burst(holder, at)
+		holder.add_child(Effects.smoke_column())
+		holder.add_child(Effects.engine_fire())
+	holder.queue_free()
 
 
 func _spawn_enemy(kind: String, offset: float, lane: float, role: String, model := "", colour: Variant = null, xf: Variant = null) -> BBVehicle:

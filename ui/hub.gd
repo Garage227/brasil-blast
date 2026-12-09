@@ -634,7 +634,7 @@ func _select_job(id: String) -> void:
 func _start_job(id: String) -> void:
 	Game.current_job = id
 	var def := MissionDef.load_id(id)
-	var go := func(): get_tree().change_scene_to_file("res://mission/run.tscn")
+	var go := func(): load("res://ui/loading_card.gd").go_run(get_tree())
 	# Story beat first: the chapter card on a chapter's first job, then the job's own scene.
 	# Replays of a finished job skip it.
 	if id in Game.completed_jobs:

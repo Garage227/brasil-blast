@@ -256,7 +256,7 @@ func _retry(job_id: String) -> void:
 		Game.start_quick(job_id)
 	else:
 		Game.current_job = job_id
-	get_tree().change_scene_to_file("res://mission/run.tscn")
+	load("res://ui/loading_card.gd").go_run(get_tree())
 
 
 func _back() -> void:

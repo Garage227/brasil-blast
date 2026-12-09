@@ -38,9 +38,40 @@ static func driver_spec(v: BBVehicle) -> Dictionary:
 			if id != "" and PeopleCast.IDS.has(id):
 				return PeopleCast.by_id(id)
 			return PeopleCast.by_name("Homem do Major (driver)")
-	var street: Array = PeopleCast.street().filter(func(s: Dictionary) -> bool:
-		return not str(s.get("top", "")) in ["bikini"] and str(s.get("bottom", "")) != "trunks")
-	return street[absi(v.get_instance_id()) % street.size()]
+	var pool := _street_pool()
+	return pool[absi(v.get_instance_id()) % pool.size()]
+
+
+## Freeze-frame fix (perf 2026-12-09): every traffic car built its driver's skinned mesh the first
+## time that street figure came up (40-75 ms per car, mid-drive). Traffic now draws its drivers
+## from a fixed pool of STREET_POOL figures spread over the street cast, and warm() builds their
+## meshes (plus the Major's men and the patrol) while the job loads.
+const STREET_POOL := 8
+static var _pool: Array = []
+
+
+static func _street_pool() -> Array:
+	if _pool.is_empty():
+		var street: Array = PeopleCast.street().filter(func(s: Dictionary) -> bool:
+			return not str(s.get("top", "")) in ["bikini"] and str(s.get("bottom", "")) != "trunks")
+		var step := maxf(1.0, float(street.size()) / STREET_POOL)
+		var i := 0.0
+		while i < street.size() and _pool.size() < STREET_POOL:
+			_pool.append(street[int(i)])
+			i += step
+	return _pool
+
+
+## Build every driver mesh a job can need (cached for the session).
+static func warm() -> void:
+	if not enabled:
+		return
+	var specs: Array = _street_pool().duplicate()
+	specs.append(PeopleCast.by_name("Homem do Major (driver)"))
+	specs.append(PeopleCast.by_name("Rádio Patrulha cop"))
+	for sp: Dictionary in specs:
+		if not sp.is_empty():
+			_person_dims(_mesh(sp, "drive"))
 
 
 ## Seats fitted per car model (2026-12-06, after the playtest): the body mesh is sampled for the
