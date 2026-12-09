@@ -167,7 +167,7 @@ func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionar
 	cam.fov = float(kv.get("fov", {"heli": 44.0, "bumper": 60.0, "track": 38.0, "chase": 62.0, "hood": 52.0,
 		"cockpit": 72.0, "passenger": 58.0, "passby": 46.0, "across": 16.0, "ground": 70.0}.get(rig, 50.0)))
 	# The cabin shell (layer 2) hides in the cockpit, as in the game; mirrors (8) never show here.
-	cam.cull_mask = (0xFFFFF & ~(2 | 8)) if rig in ["cockpit", "passenger"] else (0xFFFFF & ~(4 | 8))
+	cam.cull_mask = ((0xFFFFF & ~(2 | 8)) if rig in ["cockpit", "passenger"] else (0xFFFFF & ~(4 | 8))) & ~(1 << 18)   # never the mirrors' sun
 	_audio()
 	step(0.0)
 
