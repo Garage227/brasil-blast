@@ -1325,6 +1325,10 @@ func reset_player() -> void:
 ## on the road after a beat; anywhere else off the map it is put back at once. Checked a few
 ## times a second, live or not (a car can leave the map in the countdown or the end takeover too).
 const OOB_SEA_S := 1.2
+const OFF_ROAD_S := 6.0        ## off the road this long: back on it, even while moving
+const STUCK_S := 2.0           ## off the road and stopped this long: back on it
+var _off_t := 0.0
+var _stuck_t := 0.0
 var _oob_t := -1.0
 var _oob_poll := 0.0
 
@@ -1343,6 +1347,18 @@ func _out_of_bounds(delta: float) -> void:
 		return
 	_oob_poll = 0.2
 	var why: String = district.out_of_bounds(player.global_position)
+	if why == "" and district.off_road(player.global_position):
+		# Off the road: put back after OFF_ROAD_S, or sooner if it has stopped (stuck, wedged,
+		# under a ledge). Back on the road clears both clocks.
+		_off_t += 0.2
+		_stuck_t = _stuck_t + 0.2 if player.linear_velocity.length() < 2.5 else 0.0
+		if _off_t >= OFF_ROAD_S or _stuck_t >= STUCK_S:
+			if hud and is_instance_valid(hud):
+				hud.toast("De volta à pista", 2.0)
+			_oob_back()
+		return
+	_off_t = 0.0
+	_stuck_t = 0.0
 	if why == "sea":
 		_oob_t = 0.0
 		Sfx.at("splash", player.global_position, 4.0, 0.1)
@@ -1354,6 +1370,8 @@ func _out_of_bounds(delta: float) -> void:
 
 func _oob_back() -> void:
 	_oob_t = -1.0
+	_off_t = 0.0
+	_stuck_t = 0.0
 	player.teleport(district.reset_frame(player.global_position, -player.global_transform.basis.z))
 	if state == "live":
 		player.damage_part("chassis", 3.0)
