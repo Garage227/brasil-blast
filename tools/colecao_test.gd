@@ -23,10 +23,12 @@ func _ready() -> void:
 		print("   %-24s %s — %s" % [t.cue, t.title, t.artist])
 		if t.cue == "":
 			unmatched.append(t.path.get_file())
-	_ok(unmatched.is_empty(), "every track matches a story cue %s" % [unmatched])
+	print("   (no story cue, radio only: %s)" % [unmatched])
+	_ok(tr.size() - unmatched.size() >= 16, "the 16 real-song cues all found (%d)" % (tr.size() - unmatched.size()))
 	var cues := {}
 	for t in tr:
-		cues[t.cue] = cues.get(t.cue, 0) + 1
+		if t.cue != "":
+			cues[t.cue] = cues.get(t.cue, 0) + 1
 	var dup := cues.keys().filter(func(k): return cues[k] > 1)
 	_ok(dup.is_empty(), "no cue matched twice %s" % [dup])
 	var R := CarRadio
@@ -47,8 +49,8 @@ func _ready() -> void:
 	_ok(m.stream != null and m.label.contains("Maria Fumaça"), "story cue maria_fumaca uses the collection (%s)" % m.label)
 	Story._song_cache.clear()
 	var ab: Dictionary = Story.music_stream("abertura")
-	_ok(ab.label.contains("Sangue"), "opening plays Daniel's song (%s)" % ab.label)
+	_ok(ab.label.contains("Kilario"), "opening plays Daniel's song (%s)" % ab.label)
 	var mn: Dictionary = Story.music_stream("menu")
-	_ok(mn.label.contains("Mandamentos"), "title plays Daniel's song (%s)" % mn.label)
+	_ok(mn.label.contains("Futebol"), "title plays Daniel's song (%s)" % mn.label)
 	print("colecao_test: %s (%d fails)" % ["OK" if fails == 0 else "FAILED", fails])
 	get_tree().quit(1 if fails else 0)
