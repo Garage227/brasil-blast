@@ -170,6 +170,10 @@ func out_of_bounds(p: Vector3) -> String:
 	return ""
 
 
+## Off every street (see District.off_road): yards are covered by their aisles.
+func off_road(p: Vector3) -> bool:
+	return float(nearest_edge(p)[3]) > 22.0
+
 ## Where the car goes back after leaving the map: the nearest open street, facing along it.
 func reset_frame(p: Vector3, face: Vector3) -> Transform3D:
 	return frame_near(p, face)

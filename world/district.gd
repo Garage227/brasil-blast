@@ -261,6 +261,20 @@ func out_of_bounds(world_pos: Vector3) -> String:
 	return ""
 
 
+## Off the drivable road (Daniel 2026-12-09: "off the road? can't get back anyways, so it should
+## just spawn back"): past the sidewalk and a little verge, and not at a Mirante balcony. The run
+## puts a car back when it stays off the road (RunController._out_of_bounds).
+const OFF_ROAD_LAT := ROAD_HALF + WALK + 3.0
+
+func off_road(world_pos: Vector3) -> bool:
+	var s := offset_of(world_pos)
+	if absf(lateral_of(world_pos, s)) <= OFF_ROAD_LAT:
+		return false
+	for m in mirantes:
+		if world_pos.distance_to(m) < 40.0:
+			return false
+	return true
+
 ## Where the car goes back after leaving the map: on the road abreast of where it left, facing
 ## along the route (Zone overrides this with the nearest street).
 func reset_frame(p: Vector3, _face: Vector3) -> Transform3D:
