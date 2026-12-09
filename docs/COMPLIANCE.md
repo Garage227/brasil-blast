@@ -77,6 +77,17 @@ Real commercial songs used as temp tracks in Daniel's dev build. The game loads 
 | fe_cega | Fé Cega, Faca Amolada (1975) | Milton Nascimento e Beto Guedes | dev only, needs licence or replacement |
 | aquele_abraco | Aquele Abraço (1969) | Gilberto Gil | dev only, needs licence or replacement |
 
+## Daniel's music collection (Music_mp3/, added 2026-12-09)
+
+Daniel's personal copies of the 16 real songs listed above (mp3, plus .ogg copies we made of his
+four .aac files because Godot can't play AAC). **Dev build only, never shipped, never in git.**
+They play on the car radio's "Sua coleção" spot (core/dev_music.gd, core/car_radio.gd) and as the
+story's real-song cues (core/story.gd). Guards: `Music_mp3/.gdignore` (the editor never imports
+or packs it), `Music_mp3/` in .gitignore, `Music_mp3/*` in the export preset's exclude_filter, and
+dev_music.gd reads nothing in a release template (OS feature "template").
+**Before any release build:** confirm the .exe has no "Sua coleção" on the dial and no file from
+Music_mp3 in the pack; the songs themselves still need a licence or replacement (table above).
+
 Story text and VO: all scene text is ours. Story VO (`audio/vo/`) is empty; when lines are recorded, keep the actor releases with the takes.
 
 Bodywork pass (2026-12-06): dents, loose parts, engine bays and door cards are built in code from
