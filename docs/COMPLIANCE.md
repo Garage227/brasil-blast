@@ -90,10 +90,10 @@ story's real-song cues (core/story.gd). Guards: `Music_mp3/.gdignore` (the edito
 or packs it), `Music_mp3/` in .gitignore, `Music_mp3/*` in the export preset's exclude_filter, and
 nothing from it is ever packed. Since 2026-12-09 Daniel's own .exe also reads the folder from disk
 (next to the .exe, or E:\Godot\BrasilBlast\Music_mp3 from build\windows\), and the title and the
-opening montage play his songs (music.json `dev_song`: menu = BR-3, abertura = Maria Fumaça).
-**Before any release build:** add the `release` feature tag to the export preset's custom_features
+opening montage play his songs (music.json `dev_song`, overridden at run time by Music_mp3/_escolhas.json: menu = Aqui é o País do Futebol (Simonal), abertura = Kilario (Di Melo)).
+**Before any release build:** add the custom `public` feature tag (not `release`, which every release template has) to the export preset's custom_features
 (dev_music.gd reads nothing when it is set), confirm the .exe has no "Sua coleção" on the dial and no
-file from Music_mp3 in the pack, and drop the `dev_song` keys or license the songs (table above).
+file from Music_mp3 in the pack, and drop the `dev_song` keys and _escolhas.json or license the songs (table above).
 
 Story text and VO: all scene text is ours. Story VO (`audio/vo/`) is empty; when lines are recorded, keep the actor releases with the takes.
 

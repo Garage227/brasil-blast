@@ -5,7 +5,8 @@ extends RefCounted
 ## .aac, so those get an .ogg copy beside them). The folder has a .gdignore, so the editor never
 ## imports it and an export can't pack it; .gitignore keeps it out of the repo, and the export
 ## preset excludes it too. This reads the files straight from disk at run time, and never in a
-## build exported with the "release" feature tag. Daniel's own .exe (2026-12-09) reads the
+## build exported with the custom "public" feature tag (the public Steam build; not "release",
+## which Godot sets on every release template). Daniel's own .exe (2026-12-09) reads the
 ## folder from disk too (see folder()); nothing from it is ever packed into the .pck.
 ##
 ## Used by CarRadio (the "Sua coleção" spot on the dial) and Story.music_stream() (a real-song
@@ -25,7 +26,7 @@ static func tracks() -> Array:
 		return _tracks
 	_scanned = true
 	_tracks = []
-	if OS.has_feature("release"):
+	if OS.has_feature("public"):
 		return _tracks
 	var dir := folder()
 	if dir == "":
@@ -65,6 +66,33 @@ static func folder() -> String:
 		if str(d) != "" and not str(d).begins_with("res://") and DirAccess.dir_exists_absolute(d):
 			return d
 	return ""
+
+
+## Daniel's own picks, read from <folder>/_escolhas.json at run time so a swap needs no new
+## .exe: {"menu": "mandamentos_black", "abertura": "Carango"}. A value is a real cue id or any
+## part of a file name in the folder (find()).
+## Wins over music.json's dev_song. "" when the file doesn't name this cue.
+static func pick_for(cue: String) -> String:
+	var dir := folder()
+	if dir == "":
+		return ""
+	var p := dir.path_join("_escolhas.json")
+	if not FileAccess.file_exists(p):
+		return ""
+	var d = JSON.parse_string(FileAccess.get_file_as_string(p))
+	return str(d.get(cue, "")) if d is Dictionary else ""
+
+
+## A track by real cue id, or by a piece of its file name (case-insensitive). {} if none.
+static func find(name: String) -> Dictionary:
+	var low := name.to_lower()
+	for t in tracks():
+		if t.cue == name:
+			return t
+	for t in tracks():
+		if str(t.path).get_file().to_lower().contains(low):
+			return t
+	return {}
 
 
 ## The file for a story cue (e.g. "maria_fumaca"), or "".
