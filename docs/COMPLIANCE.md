@@ -67,7 +67,6 @@ Real commercial songs used as temp tracks in Daniel's dev build. The game loads 
 | maria_fumaca | Maria Fumaça (1977) | Banda Black Rio | dev only, needs licence or replacement |
 | curvas_santos | As Curvas da Estrada de Santos (1969) | Roberto Carlos | dev only, needs licence or replacement |
 | preciso_me_encontrar | Preciso Me Encontrar (1976) | Cartola | dev only, needs licence or replacement |
-| br3 | BR-3 (1970) | Tony Tornado | dev only, needs licence or replacement |
 | nem_vem | Nem Vem Que Não Tem (1967) | Wilson Simonal | dev only, needs licence or replacement |
 | som_sangue_raca | Som, Sangue e Raça (1971) | Dom Salvador e Abolição | dev only, needs licence or replacement |
 | imunizacao | Imunização Racional (Que Beleza) (1975) | Tim Maia | dev only, needs licence or replacement |

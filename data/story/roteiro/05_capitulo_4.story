@@ -115,7 +115,7 @@ station: suingue
 note: Vanishing Point: o DJ volta do sumiço e narra o final ao vivo. O Zé Agulha tinha saído do ar no capítulo 4 (paranoia).
 Zé Agulha: Voltei, Rio. Me tiraram do ar, mas esqueceram que eu tenho um transmissor no banheiro.
 Zé Agulha: O Ventania tá no Aterro com o carro preto do Major colado. Quem tiver janela pro Aterro, acende a luz.
-[music: br3]
+[music: mandamentos_black]
 
 === final_coronel_perdeu
 on: job_lost final_coronel
