@@ -1,0 +1,31 @@
+{
+	"fatos": [
+		{"text": "O Aterro do Flamengo foi feito com a terra do desmonte do Morro de Santo Antônio. Os jardins são de Burle Marx.", "district": "aterro"},
+		{"text": "O Museu de Arte Moderna, no Aterro, é obra de Affonso Eduardo Reidy.", "district": "aterro"},
+		{"text": "Os Arcos da Lapa eram um aqueduto do século XVIII. Desde 1896 levam o bonde de Santa Teresa lá em cima.", "district": "lapa"},
+		{"text": "O bonde de Santa Teresa sobe pelos Arcos desde o fim do século XIX. Pingente viaja de graça, segurando onde der.", "district": "santa_teresa"},
+		{"text": "O trem do Corcovado sobe a montanha na cremalheira desde 1884.", "district": "santa_teresa"},
+		{"text": "O Cristo Redentor foi inaugurado em 1931: são 30 metros de estátua, fora o pedestal.", "district": ""},
+		{"text": "O calçadão de Copacabana ganhou as ondas largas de Burle Marx em 1970.", "district": "copacabana"},
+		{"text": "O Bondinho do Pão de Açúcar trocou as cabines antigas pelas de vidro em 1972.", "district": "aterro"},
+		{"text": "A Ponte Rio-Niterói foi inaugurada em março de 1974, com mais de 13 km sobre a baía.", "district": "ponte"},
+		{"text": "A Perimetral corre em elevado sobre o porto, entre a Praça Mauá e o Caju.", "district": "porto"},
+		{"text": "A Pedra do Sal, na Saúde, é chamada de berço do samba carioca.", "district": "porto"},
+		{"text": "Na final da Copa de 1950, o Maracanã recebeu perto de 200 mil pessoas.", "district": "porto"},
+		{"text": "O orelhão, desenhado por Chu Ming Silveira, chegou às ruas do Rio em 1972.", "district": ""},
+		{"text": "Nos anos 70, os bailes Black Rio enchiam os clubes do subúrbio de soul e funk.", "district": ""},
+		{"text": "O Fusca era o carro mais vendido do Brasil nos anos 70.", "district": ""},
+		{"text": "O Túnel Rebouças, aberto entre 1965 e 1967, passa por baixo do Corcovado e liga a Lagoa ao Rio Comprido.", "district": ""}
+	],
+	"dicas": [
+		"O mouse mira as armas. Quem dirige é o teclado ou o controle.",
+		"Tudo o que você destrói vira peça. As melhores peças vêm da sucata, não da loja.",
+		"O dano não some entre um serviço e outro: conserte o carro na oficina antes do próximo.",
+		"Nenhum carro resolve tudo: blindagem para escolta, motor para a pega, curva para a Lapa.",
+		"Pega é sem tiro. Quem perde entrega o documento do carro.",
+		"Freio de mão para entrar de lado; acelerador para segurar a derrapada.",
+		"Mais motor pesa: cada peça nova muda o jeito do carro.",
+		"A mira fica azul em quem não é alvo. Tiro em civil chama a polícia.",
+		"A câmera do cockpit é a padrão. Dá para trocar a qualquer hora e escolher outra nas Opções."
+	]
+}
