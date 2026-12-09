@@ -297,7 +297,7 @@ func _physics_process(delta: float) -> void:
 				r.target = lock_target if lock_target and is_instance_valid(lock_target) else null
 				vehicle.get_parent().add_child(r)
 				r.global_position = rm + rd * 0.6
-				Sfx.at("backfire", rm, -2.0, 0.2)
+				Sfx.at(Sfx.alt("rocket_launch", "backfire"), rm, -2.0, 0.08)
 				w.ammo -= 1
 				w.cd = 1.0 / spec.rate
 				fired.emit(id)
@@ -354,8 +354,7 @@ func _shoot(id: String, spec: Dictionary, muzzle: Vector3, dir: Vector3) -> void
 	var d := dir.rotated(axis1, _rng.randfn(0.0, sp)).rotated(axis2, _rng.randfn(0.0, sp))
 	var world := vehicle.get_parent()
 	shots_fired += 1
-	Sfx.at({"mg": "mg_shot", "ponto50": "turret_shot", "turret": "turret_shot", "cannon": "explosion", "bed_gun": "mg_shot"}.get(id, "smg_shot"), muzzle,
-		-3.0 if id != "smg" else -6.0, 0.06 if id != "cannon" else 0.02)
+	Sfx.at(_shot_sound(id), muzzle, -3.0 if id != "smg" else -6.0, 0.06 if id != "cannon" else 0.02)
 	var spd: float = spec.get("speed", 400.0)
 	var b := {"id": id, "pos": muzzle, "vel": d * spd + vehicle.linear_velocity, "life": spec.range / spd,
 		"dmg": spec.damage * damage_mult * (0.7 if id == "cannon" and vehicle.team != 0 else 1.0), "dir": d, "mesh": _bullet_mesh(world, id)}
@@ -366,6 +365,23 @@ func _shoot(id: String, spec: Dictionary, muzzle: Vector3, dir: Vector3) -> void
 		Effects.muzzle_flash(vehicle, vehicle.global_transform.affine_inverse() * muzzle)
 	elif id != "smg":
 		Effects.muzzle_flash(vehicle, vehicle.global_transform.affine_inverse() * muzzle)
+
+
+## Each gun its own report (Gun Art Bible / feel review D2: the gun is the loudest moment). New
+## library sounds (cannon_shot, ponto50_shot, bedgun_shot) take over when their files exist.
+static func _shot_sound(id: String) -> String:
+	match id:
+		"mg":
+			return "mg_shot"
+		"ponto50":
+			return Sfx.alt("ponto50_shot", "turret_shot")
+		"turret":
+			return "turret_shot"
+		"cannon":
+			return Sfx.alt("cannon_shot", "explosion")
+		"bed_gun":
+			return Sfx.alt("bedgun_shot", "mg_shot")
+	return "smg_shot"
 
 
 func _bullet_mesh(world: Node, id: String) -> MeshInstance3D:
@@ -452,6 +468,8 @@ func _impact(b: Dictionary, hit: Dictionary, world: Node) -> void:
 				Effects.explosion(world, hit.position, 0.5)
 			shots_hit += 1
 			Sfx.at("bullet_hit", hit.position, -8.0 if armoured else -5.0, 0.2 if armoured else 0.05, 0.06)
+			if armoured and id != "cannon" and randf() < 0.3:
+				Sfx.at(Sfx.alt("ricochet", "bullet_hit"), hit.position, -10.0, 0.12, 0.12)
 			hit_confirmed.emit(armoured, car.is_wrecked)
 			Effects.sparks(world, hit.position, armoured)
 		else:
@@ -462,6 +480,10 @@ func _impact(b: Dictionary, hit: Dictionary, world: Node) -> void:
 		Effects.sparks(world, hit.position, false)
 		if id == "cannon":
 			Effects.explosion(world, hit.position, 0.4)
+		elif mine and Feel.is_player(vehicle):
+			# Misses that hit the street or a wall used to land silent: a chip of concrete, now and then a whine.
+			Sfx.at(Sfx.alt("ricochet", "bullet_hit") if randf() < 0.25 else Sfx.alt("bullet_world", "bullet_hit"),
+				hit.position, -12.0, 0.15, 0.07)
 
 
 ## Wheels are hit zones without collision shapes: test the bullet's step against each nearby

@@ -24,6 +24,8 @@ var _heat := 0.0
 var _heat_target := 0.0
 var _last_play := {}
 var _takes := {}                     ## name -> [name, name_2, ...] that exist
+var _last_take := {}                 ## name -> index of the take played last
+var _exists := {}                    ## alt(): name -> file exists
 var _amb: Array[AudioStreamPlayer] = []
 ## Freeze-frame fix (perf 2026-12-09): the first play of a sound loaded it from disk on the spot
 ## (a 10 MB ambience bed or a music cue stalled a frame by 60-230 ms). Every file under audio/ and
@@ -166,12 +168,26 @@ func stream(name: String) -> AudioStream:
 func _take(name: String) -> String:
 	if not _takes.has(name):
 		var t: Array[String] = [name]
-		for i in range(2, 6):
+		for i in range(2, 9):
 			if ResourceLoader.exists(DIR + name + "_%d.wav" % i):
 				t.append(name + "_%d" % i)
 		_takes[name] = t
 	var list: Array = _takes[name]
-	return list[randi() % list.size()]
+	if list.size() == 1:
+		return list[0]
+	# Never the same take twice in a row: a burst or a pile-up shouldn't sound looped.
+	var i := randi() % list.size()
+	if i == int(_last_take.get(name, -1)):
+		i = (i + 1 + randi() % (list.size() - 1)) % list.size()
+	_last_take[name] = i
+	return list[i]
+
+
+## `name` if that sound exists, else `fallback` (lets new library sounds drop in without code edits).
+func alt(name: String, fallback: String) -> String:
+	if not _exists.has(name):
+		_exists[name] = ResourceLoader.exists(DIR + name + ".wav") or ResourceLoader.exists(DIR + name + ".ogg")
+	return name if _exists[name] else fallback
 
 
 ## Street ambience under a run: a flat stereo bed (city, traffic). Empty list stops it.
