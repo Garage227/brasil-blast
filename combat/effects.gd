@@ -61,28 +61,42 @@ static func muzzle_flash(parent: Node3D, local_pos: Vector3) -> void:
 	_free_after(mi, 0.035)
 
 
-## Small spark burst where a bullet lands.
+## Small spark burst where a bullet lands. Pooled (2026-12-09, twin barrels doubled the hits):
+## a ring of one-shot emitters is reused with restart() instead of a new node + mesh per hit.
+const SPARK_POOL := 64
+static var _spark_pool: Array = []
+static var _spark_i := 0
+static var _spark_mesh: BoxMesh
+
+
 static func sparks(parent: Node, pos: Vector3, metal := true) -> void:
-	if parent == null:
+	if parent == null or not parent.is_inside_tree() or not pos.is_finite():
 		return
-	var p := CPUParticles3D.new()
-	p.one_shot = true
-	p.emitting = true
-	p.amount = 6
-	p.lifetime = 0.25
-	p.explosiveness = 1.0
-	p.direction = Vector3.UP
-	p.spread = 70.0
-	p.initial_velocity_min = 3.0
-	p.initial_velocity_max = 7.0
-	p.gravity = Vector3(0, -12, 0)
-	var bm := BoxMesh.new()
-	bm.size = Vector3.ONE * 0.06
-	p.mesh = bm
+	if _spark_mesh == null:
+		_spark_mesh = BoxMesh.new()
+		_spark_mesh.size = Vector3.ONE * 0.06
+	if _spark_pool.size() < SPARK_POOL:
+		_spark_pool.resize(SPARK_POOL)
+	_spark_i = (_spark_i + 1) % SPARK_POOL
+	var p := _spark_pool[_spark_i] as CPUParticles3D if is_instance_valid(_spark_pool[_spark_i]) else null
+	if p == null or not p.is_inside_tree() or p.is_queued_for_deletion():
+		p = CPUParticles3D.new()
+		p.one_shot = true
+		p.amount = 6
+		p.lifetime = 0.25
+		p.explosiveness = 1.0
+		p.direction = Vector3.UP
+		p.spread = 70.0
+		p.initial_velocity_min = 3.0
+		p.initial_velocity_max = 7.0
+		p.gravity = Vector3(0, -12, 0)
+		p.mesh = _spark_mesh
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(p)
+		_spark_pool[_spark_i] = p
 	p.material_override = glow(Color(1.0, 0.75, 0.3) if metal else Color(0.55, 0.5, 0.42))
-	parent.add_child(p)
 	p.global_position = pos
-	_free_after(p, 0.6)
+	p.restart()
 
 
 ## Fireball: an expanding low-poly ball plus a flash of orange light.
