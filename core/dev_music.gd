@@ -34,6 +34,7 @@ static func tracks() -> Array:
 	var files := Array(DirAccess.get_files_at(dir))
 	files.sort()
 	var cues := _real_cues()
+	var fora: Array = escolhas().get("fora", FORA)
 	var have := {}
 	for f in files:
 		have[str(f).to_lower()] = true
@@ -43,6 +44,8 @@ static func tracks() -> Array:
 			continue
 		# An .ogg made from an .aac sits beside it; an mp3 and an ogg of the same song: keep one.
 		if ext != "mp3" and have.has(str(f).get_basename().to_lower() + ".mp3"):
+			continue
+		if fora.any(func(x): return str(f).to_lower().contains(str(x).to_lower())):
 			continue
 		var t := _parse(str(f).get_basename())
 		t["path"] = dir.path_join(f)
@@ -73,14 +76,31 @@ static func folder() -> String:
 ## part of a file name in the folder (find()).
 ## Wins over music.json's dev_song. "" when the file doesn't name this cue.
 static func pick_for(cue: String) -> String:
+	return str(escolhas().get(cue, ""))
+
+
+## The first song of a job on "Sua coleção" (Daniel 2026-12-09: the first missions open on an
+## action track, not a random shuffle). _escolhas.json "missoes" wins over these defaults.
+const JOB_PICKS := {"prologo_chico": "Aqui_o_Pais_do_Futebol", "prologo_entrega": "Mandamentos_Black"}
+## Songs kept off the radio (Daniel cut BR-3). _escolhas.json "fora" wins.
+const FORA := ["BR-3"]
+
+
+static func job_pick(job: String) -> String:
+	var m = escolhas().get("missoes", JOB_PICKS)
+	return str(m.get(job, "")) if m is Dictionary else ""
+
+
+## <folder>/_escolhas.json as a Dictionary ({} if absent or broken). Read fresh each call.
+static func escolhas() -> Dictionary:
 	var dir := folder()
 	if dir == "":
-		return ""
+		return {}
 	var p := dir.path_join("_escolhas.json")
 	if not FileAccess.file_exists(p):
-		return ""
+		return {}
 	var d = JSON.parse_string(FileAccess.get_file_as_string(p))
-	return str(d.get(cue, "")) if d is Dictionary else ""
+	return d if d is Dictionary else {}
 
 
 ## A track by real cue id, or by a piece of its file name (case-insensitive). {} if none.

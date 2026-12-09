@@ -152,7 +152,7 @@ Juca: Chico?
 [wait: 2.0]
 Zé Agulha: Dizem que um dos irmãos ficou na ponte. Ninguém sabe qual. Eu só sei de uma coisa:
 Zé Agulha: o Ventania vive. Essa vai pros dois.
-[music: br3]
+[music: gostava_tanto]
 [wait: 3.0]
 [fade: out t=1.2]
 [shot: stage district=oficina tod=night cam=wide move=push cars=hero_coupe wear=0.9 people=seu_dito,juca]

@@ -84,7 +84,7 @@ station: suingue
 Zé Agulha: Suingue noventa e quatro e um, a rádio que não dorme. Recado pra escuta da polícia:
 Zé Agulha: o laranjinha ganhou do Tião e ganhou da Sônia. Laranjinha, não. De hoje em diante é Juca Ventania.
 Zé Agulha: É uma brasa, mora! Essa vai pro Juca Ventania!
-[music: br3]
+[music: mandamentos_black]
 [set: juca_ventania]
 
 # Na mesma noite, o rádio da polícia aprende o nome também.
@@ -219,7 +219,7 @@ Juca: Chico?
 [wait: 2.0]
 Zé Agulha: Dizem que um dos irmãos ficou na ponte. Ninguém sabe qual. Eu só sei de uma coisa:
 Zé Agulha: o Ventania vive. Essa vai pros dois.
-[music: br3]
+[music: gostava_tanto]
 [wait: 3.0]
 [fade: out t=1.2]
 [shot: heads left=seu_dito right=sonia]

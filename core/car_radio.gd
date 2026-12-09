@@ -292,6 +292,11 @@ func suspend() -> void:
 
 
 func resume() -> void:
+	# A job that opens on a chosen song: start it even if the radio is already playing.
+	if source == "colecao" and not suspended and Game.current_job != "" and Game.current_job != _col_job \
+			and _DevMusic.job_pick(Game.current_job) != "":
+		_start(false)
+		return
 	if not suspended and (_player.playing or source in ["trilha", "off"]):
 		_score(source == "trilha")
 		return
@@ -448,6 +453,7 @@ func _on_finished() -> void:
 var _col_tracks: Array = []
 var _col_order: Array = []
 var _col_pos := 0
+var _col_job := ""                        ## the job whose opening song already played
 var _col_ticket := 0                      ## bumps on every stop, so a late load is dropped
 
 
@@ -458,6 +464,15 @@ func _play_colecao() -> void:
 		_announce("Sua coleção", "pasta Music_mp3 vazia", "fm")
 		return
 	var t: Dictionary = _col_tracks[_col_order[_col_pos % _col_order.size()]]
+	# A job can open on a chosen song (dev_music JOB_PICKS / _escolhas.json "missoes"), once per run.
+	if Game.current_job != "" and Game.current_job != _col_job:
+		_col_job = Game.current_job
+		var pick := _DevMusic.job_pick(Game.current_job)
+		var pt: Dictionary = _DevMusic.find(pick) if pick != "" else {}
+		if not pt.is_empty():
+			t = pt
+	elif Game.current_job == "":
+		_col_job = ""
 	_item = _col_pos
 	_announce("Sua coleção", "“%s”%s" % [t.title, (" — " + t.artist) if t.artist != "" else ""], "fm")
 	var ticket := _col_ticket
