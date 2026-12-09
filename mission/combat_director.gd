@@ -44,6 +44,21 @@ var _clock := 0.0                   ## real seconds
 const EVENT_CAM_GAP := 14.0         ## real seconds between event cams (blowouts, driver hits)
 var event_cams := 0
 var _event_cam_next := 0.0
+## Spectacle (Daniel 2026-12-09): "takedown with two or more cars should have a higher chance to
+## trigger; the more spectacular, the more chance". Each takedown gets a score from the cars that
+## went down together (within PILE_SECONDS and PILE_M), speed, airtime, rolls, a heavy victim, the
+## player in the air, revenge. A pile-up of two may skip the full cam's gap (chance grows with the
+## score), three or more always does; a lone takedown wild enough (SOLO_FORCE) gets a chance too.
+## Forced cams are rationed to one per FORCE_GAP real seconds, unless three or more cars went down.
+const PILE_SECONDS := 3.0
+const PILE_M := 45.0
+const SOLO_FORCE := 3.0
+const FORCE_GAP := 25.0
+var _recent_td: Array = []          ## [real time, position] of the player's recent takedowns
+var _force_next := 0.0
+var last_spectacle := 0.0           ## tests and FeelLog read these
+var last_pile := 1
+var forced_cams := 0
 ## A few lines per kind so repeats don't read the same.
 const SUBS := {
 	"takedown_parede": ["Beijou a mureta", "Pregou no muro", "Tirou fino e não deu"],
@@ -151,6 +166,59 @@ func _physics_process(delta: float) -> void:
 	_air_was = air
 
 
+## How spectacular this takedown is (0 = a plain shove into the wall at 50 km/h). Also counts the
+## pile: this car plus the player's other takedowns within PILE_SECONDS and PILE_M of it.
+func _spectacle(kind: String, v: Node3D, kmh: float, revenge: bool) -> float:
+	var pos := v.global_position
+	var keep: Array = []
+	var pile := 1
+	for r in _recent_td:
+		if _clock - float(r[0]) <= PILE_SECONDS:
+			keep.append(r)
+			if (r[1] as Vector3).distance_to(pos) <= PILE_M:
+				pile += 1
+	keep.append([_clock, pos])
+	_recent_td = keep
+	var s := float(pile - 1) * 2.0
+	s += clampf((kmh - 50.0) / 40.0, 0.0, 2.0)
+	if kind == "takedown_aereo" or kind == "takedown_capotou":
+		s += 1.5
+	elif kind == "takedown_engavetamento":
+		s += 1.0
+	elif kind == "takedown_trafego" or kind == "takedown_destruiu":
+		s += 0.5
+	if v is RigidBody3D:
+		var rb := v as RigidBody3D
+		s += clampf((rb.angular_velocity.length() - 2.0) / 3.0, 0.0, 1.0)   # spinning or rolling
+		if rb.global_transform.basis.y.dot(Vector3.UP) < 0.5:
+			s += 1.0                                                          # on its side or roof
+		if rb.mass > 1900.0:
+			s += 1.0                                                          # a bus or a truck
+	if v is BBVehicle and kind != "takedown_aereo" and float((v as BBVehicle)._air_time) > 0.3:
+		s += 1.0
+	if run and run.player and is_instance_valid(run.player) and float(run.player._air_time) > 0.3:
+		s += 1.0                                                              # you were flying too
+	if revenge:
+		s += 0.5
+	last_spectacle = s
+	last_pile = pile
+	return s
+
+
+## Whether this takedown's cam may skip the full cam's gap. Pile of 3+: always. Pile of 2: from 50%
+## up with the score. Alone: only past SOLO_FORCE, up to 85%. Rationed by FORCE_GAP below 3 cars.
+func _force_roll(s: float, pile: int) -> bool:
+	if pile >= 3:
+		return true
+	if _clock < _force_next:
+		return false
+	if pile == 2:
+		return randf() < clampf(0.5 + 0.12 * s, 0.0, 1.0)
+	if s >= SOLO_FORCE:
+		return randf() < clampf((s - SOLO_FORCE + 1.0) * 0.25, 0.0, 0.85)
+	return false
+
+
 func _event_cam_ok(kind: String, kmh: float) -> bool:
 	if _clock < _event_cam_next:
 		return false
@@ -220,9 +288,18 @@ func _on_event(kind: String, victim: Node, attacker: Node) -> void:
 		add_nitro(0.4)
 		Sfx.ui("pickup", -2.0 + minf(chain, 4) )
 		Feel.add_trauma(0.35)
-		# First link gets the crash cam; links inside a chain get a slow-mo dip so you keep driving.
-		if Feel.cinema(v, 1.4 if chain < 2 else 0.8, 0.25, chain < 2, chain < 2):
+		# First link gets the crash cam; links inside a chain get a slow-mo dip so you keep driving,
+		# unless the moment is spectacular enough (pile-ups above all) to earn its own cam.
+		var spec := _spectacle(kind, v, kmh, revenge)
+		var force := _force_roll(spec, last_pile)
+		var full := chain < 2 or force
+		var gap_open: bool = Feel._t >= Feel._full_next
+		if Feel.cinema(v, 1.4 if full else 0.8, 0.25, full, full, force):
 			cinemas += 1
+			if not gap_open:
+				# Only the spectacle got this one past the full cam's gap: ration those.
+				forced_cams += 1
+				_force_next = _clock + FORCE_GAP
 		return
 	if kind != "explodiu":
 		crits += 1

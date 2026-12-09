@@ -99,6 +99,8 @@ const SHOVE_WOBBLE_DV := 1.2   ## side-shove strength (m/s) that makes an AI dri
 const TAKEDOWN_DV := 1.5         ## how hard (m/s) the shoved car must meet the wall or traffic
 const GRIND_S := 0.10             ## seconds scraping a wall at TAKEDOWN_KMH inside the window that also count
 const TAKEDOWN_KMH := 34.0       ## and the victim must hit the wall / traffic at least this fast
+const PILE_MS := 5000            ## a taken-down car still takes others down this long after the shove
+const PILE_DV := 1.8             ## and it must hit them at least this hard (m/s; was 2.5 and 4 s)
 ## The run can lower that for slow arenas: a container-yard brawl (pancadaria in a zone) runs
 ## at 40-60 km/h through tight aisles, where 34 km/h impacts were rare (polish 2026-12-08).
 static var takedown_kmh := TAKEDOWN_KMH
@@ -1495,8 +1497,12 @@ func _track_takedown(other: Object, dv: float) -> void:
 					_stun_hb = false
 					_stun_shove = true
 			return
-		if o._taken_down and o.shunt_by != null and is_instance_valid(o.shunt_by) and now - o.shunt_ms < 4000 \
-				and dv > 2.5 and not _taken_down:
+		# Pile-ups (Daniel 2026-12-09: multi-car takedowns should land more often). A car the
+		# player took down, or one still flying from the player's shove at takedown speed (its own
+		# takedown may land on the same frame, after this one), takes this one down with it.
+		var o_flying := o._shunt_live() and o._prev_local_vel.length() * 3.6 >= takedown_kmh and Feel.is_player(o.shunt_by)
+		if (o._taken_down or o_flying) and o.shunt_by != null and is_instance_valid(o.shunt_by) and now - o.shunt_ms < PILE_MS \
+				and dv > PILE_DV and not _taken_down:
 			shunt_by = o.shunt_by
 			shunt_ms = now
 			_td_kmh = maxf(v_kmh, o._td_kmh)
