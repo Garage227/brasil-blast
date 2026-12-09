@@ -186,7 +186,7 @@ func _volume(vb: Control, key: String, caption: String, hint: String, default: f
 	row.add_child(lab)
 	var vs := HSlider.new()
 	vs.min_value = 0.0
-	vs.max_value = 1.0
+	vs.max_value = 1.0 if key == "master_volume" else 1.5    # 100 % = the game's mix; up to +3.5 dB over it
 	vs.step = 0.05
 	vs.value = float(Game.settings.get(key, default))
 	vs.custom_minimum_size = Vector2(300, 26)
@@ -348,7 +348,7 @@ func _audio_tab(vb: Control) -> void:
 	_volume(vb, "music_volume", "Música", "Trilha sonora, rádio do carro e fitas.", 1.0)
 	_volume(vb, "sfx_volume", "Efeitos", "Tiros, batidas, explosões, lataria, rua, chuva, vozes e menus.", 1.0)
 	_volume(vb, "car_volume", "Carros", "Motores, pneus, vento, sirenes, marchas, escapamento e o ronco da cabine.", 1.0)
-	vb.add_child(UIStyle.label("100% é a mixagem do jogo; abaixe só o que incomodar. Setas ou analógico ajustam o volume selecionado.", 13, UIStyle.DIM))
+	vb.add_child(UIStyle.label("100% é a mixagem do jogo; dá pra subir até 150% ou abaixar o que incomodar. Setas ou analógico ajustam o volume selecionado.", 13, UIStyle.DIM))
 
 
 func _jogo_tab(vb: Control) -> void:
