@@ -598,10 +598,21 @@ func _drop_mine(pos: Vector3, dmg := 1.0) -> void:
 	m.damage_mult = dmg
 	m.mine_hit.connect(func(c): mine_hit.emit(c))
 	vehicle.get_parent().add_child(m)
+	# Cars sit on layer 1 too: a tailgater's bonnet must not hold the mine up in the air.
+	# Look through any car under the drop point to the road, and fuse that car (Mine.fuse_car).
 	var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP, pos + Vector3.DOWN * 4.0, 1)
-	q.exclude = [vehicle.get_rid()]
+	var skip: Array[RID] = [vehicle.get_rid()]
+	q.exclude = skip
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	m.global_position = hit.position if not hit.is_empty() else pos
+	for _i in 3:
+		if hit.is_empty() or not (hit.collider is BBVehicle):
+			break
+		if m.fuse_car == null and not (hit.collider as BBVehicle).is_wrecked:
+			m.fuse_car = hit.collider
+		skip.append((hit.collider as BBVehicle).get_rid())
+		q.exclude = skip
+		hit = get_world_3d().direct_space_state.intersect_ray(q)
+	m.global_position = hit.position if not hit.is_empty() and not (hit.collider is BBVehicle) else pos
 
 
 ## Estrepes: a chain of caltrops laid across the lane 4 m behind the car (Gun Art Bible v1).

@@ -18,6 +18,9 @@ func _ready() -> void:
 		get_tree().quit()
 		return
 	await _mines()
+	if "--mines" in OS.get_cmdline_user_args():
+		get_tree().quit()
+		return
 	Game.weapons_fitted = ["mg"]
 	await _cop_down()
 	Game.weapons_owned = ["mg", "oil", "smoke", "cannon", "rockets"]
