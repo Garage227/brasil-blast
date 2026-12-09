@@ -469,13 +469,16 @@ func music_stream(cue: String) -> Dictionary:
 	if c.has("file"):
 		tries.push_front(str(c.file))
 	# Dev build: a score cue can name one of Daniel's songs to play instead (music.json dev_song).
-	var ds := str(c.get("dev_song", ""))
-	if ds != "" and _DevMusic.path_for_cue(ds) != "":
-		var dc: Dictionary = music_cues.get(ds, {})
-		out.stream = _DevMusic.load_stream(_DevMusic.path_for_cue(ds))
-		out.label = "♪ %s — %s" % [dc.get("title", ds), dc.get("artist", "")]
-		_song_cache[cue] = out
-		return out
+	var ds := _DevMusic.pick_for(cue)
+	if ds == "":
+		ds = str(c.get("dev_song", ""))
+	var dt: Dictionary = _DevMusic.find(ds) if ds != "" else {}
+	if not dt.is_empty():
+		out.stream = _DevMusic.load_stream(dt.path)
+		out.label = "♪ %s%s" % [dt.title, (" — " + dt.artist) if dt.artist != "" else ""]
+		if out.stream:
+			_song_cache[cue] = out
+			return out
 	for p in tries:
 		var s := _load_audio(p)
 		if s:
