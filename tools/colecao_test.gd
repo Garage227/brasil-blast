@@ -30,7 +30,7 @@ func _ready() -> void:
 	var dup := cues.keys().filter(func(k): return cues[k] > 1)
 	_ok(dup.is_empty(), "no cue matched twice %s" % [dup])
 	var R := CarRadio
-	_ok("colecao" in R.DIAL and R.DIAL.find("colecao") < R.DIAL.find("fita"), "dial %s" % [R.DIAL])
+	_ok("colecao" in R.DIAL and R.DIAL.find("colecao") == 1, "dial %s" % [R.DIAL])
 	R.resume()
 	R.set_source("colecao", true)
 	await get_tree().create_timer(1.5).timeout

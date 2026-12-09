@@ -51,7 +51,7 @@ func _ready() -> void:
 	_load()
 	_col_tracks = _DevMusic.tracks()
 	if not _col_tracks.is_empty():
-		DIAL.insert(DIAL.find("fita"), "colecao")
+		DIAL.insert(1, "colecao")          # right after Trilha: one press of N
 		_col_order = range(_col_tracks.size())
 		_col_order.shuffle()
 	_player = AudioStreamPlayer.new()
@@ -67,6 +67,13 @@ func _ready() -> void:
 	source = str(Game.settings.get("radio_source", "trilha"))
 	if not source in DIAL:
 		source = "trilha"
+	# Daniel's collection is on: the first time it's found, tune the car to it (2026-12-09).
+	if "colecao" in DIAL and not Game.settings.get("colecao_tuned", false):
+		Game.settings["colecao_tuned"] = true
+		source = "colecao"
+		Game.settings["radio_source"] = source
+		Game.save_settings()
+	print("CarRadio: Sua coleção, %d faixas em %s" % [_col_tracks.size(), ProjectSettings.globalize_path(_DevMusic.FOLDER)])
 
 
 ## "Score" carries the game's music (Sfx), "Radio" the radio and tapes; both feed Music, so the
