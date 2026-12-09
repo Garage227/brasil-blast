@@ -45,7 +45,7 @@ func _ready() -> void:
 			AudioServer.set_bus_name(i, bus)
 			AudioServer.set_bus_send(i, "Music" if bus == "Score" else "Master")
 	_mix_chain()
-	for i in 32:
+	for i in 48:                       # 48 since twin barrels each fire their own report (2026-12-09)
 		var p := AudioStreamPlayer3D.new()
 		p.bus = "SFX"
 		p.unit_size = 12.0
@@ -219,14 +219,16 @@ func _free_player(pool: Array) -> Node:
 	return pool[0]
 
 
-## Positional one-shot. min_gap stops machine-gun sounds from stacking into noise.
-func at(name: String, pos: Vector3, volume_db := 0.0, pitch_jitter := 0.06, min_gap := 0.0, pitch := 1.0) -> void:
+## Positional one-shot. min_gap stops machine-gun sounds from stacking into noise; gap_key
+## (default: the name) lets each barrel of a twin gun keep its own gap, so both hits are heard.
+func at(name: String, pos: Vector3, volume_db := 0.0, pitch_jitter := 0.06, min_gap := 0.0, pitch := 1.0, gap_key := "") -> void:
 	if not pos.is_finite():
 		return
 	var now := Time.get_ticks_msec() / 1000.0
-	if min_gap > 0.0 and now - float(_last_play.get(name, -10.0)) < min_gap:
+	var gk := gap_key if gap_key != "" else name
+	if min_gap > 0.0 and now - float(_last_play.get(gk, -10.0)) < min_gap:
 		return
-	_last_play[name] = now
+	_last_play[gk] = now
 	var p: AudioStreamPlayer3D = _free_player(_pool3d)
 	p.stream = stream(_take(name))
 	p.volume_db = volume_db
