@@ -74,6 +74,7 @@ var dived := 0                          ## people who got clear (for tests and t
 
 func _ready() -> void:
 	name = "Civilians"
+	add_to_group("civilians")           # Mayhem.blast() finds us here (combat/mayhem.gd)
 	_rng.randomize()
 
 
@@ -161,8 +162,10 @@ func _watch_paths() -> void:
 	var focus := _focus()
 	for v in get_tree().get_nodes_in_group("vehicles"):
 		var car := v as BBVehicle
-		if car == null or car.is_wrecked or not car.is_inside_tree():
+		if car == null or not car.is_inside_tree():
 			continue
+		if car.is_wrecked and car.linear_velocity.length() < 6.0:
+			continue                    # a wreck still sliding or tumbling ploughs through people too
 		var p := car.global_position
 		if focus != Vector3.INF and p.distance_squared_to(focus) > SCAN_RANGE * SCAN_RANGE:
 			continue
@@ -263,6 +266,42 @@ func _focus() -> Vector3:
 	return cam.global_position if cam else Vector3.INF
 
 
+## A blast (Mayhem.blast via Effects.explosion, 2026-12-09): people close in are thrown off their
+## feet away from it, the ring beyond them dives flat, arms over their heads.
+func blast(pos: Vector3, r: float) -> void:
+	if _pos.is_empty():
+		return
+	var reach := r * 2.2
+	var c0 := _cell(pos - Vector3(reach, 0, reach))
+	var c1 := _cell(pos + Vector3(reach, 0, reach))
+	for cx in range(c0.x, c1.x + 1):
+		for cz in range(c0.y, c1.y + 1):
+			for id in _grid.get(Vector2i(cx, cz), PackedInt32Array()):
+				var st := _state[id]
+				if st == DOWN:
+					continue
+				var rel := _pos[id] - pos
+				if absf(rel.y) > 3.0:
+					continue
+				rel.y = 0.0
+				var d := rel.length()
+				if d > reach:
+					continue
+				var out := rel / d if d > 0.05 else Vector3.RIGHT
+				if d < r:
+					_hi[id] = 1.0 + 1.4 * (1.0 - d / r)
+					_knock(id, out, 18.0 + 20.0 * (1.0 - d / r), false, null)
+				elif st == IDLE or st == ALERT:
+					_state[id] = ALERT
+					_timer[id] = _rng.randf_range(0.0, 0.12)
+					_dir[id] = out
+					_to[id] = _pos[id] + out * _rng.randf_range(2.0, 3.2)
+					_active[id] = true
+
+
+var _hi := {}                           ## ped id -> lift multiplier for a blast throw
+
+
 func _knock(id: int, fwd: Vector3, sp: float, by_player: bool, car: Node) -> void:
 	_state[id] = DOWN
 	_timer[id] = 0.0
@@ -326,9 +365,10 @@ func _animate(delta: float) -> void:
 				_timer[id] += delta
 				k = minf(_timer[id] / 0.5, 1.0)
 				_set_pos(id, _from[id].lerp(_to[id], 1.0 - pow(1.0 - k, 2.0)))
-				lift = sin(k * PI) * 1.1
+				lift = sin(k * PI) * 1.1 * float(_hi.get(id, 1.0))
 				tilt = minf(k * 1.4, 1.0) * PI * 0.5
 				if k >= 1.0:
+					_hi.erase(id)
 					done.append(id)
 		if _animated(id):
 			tilt = 0.0                # the clip lies them down

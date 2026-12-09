@@ -259,6 +259,25 @@ static func _clank_on_land(rb: RigidBody3D) -> void:
 			Effects.sparks(rb.get_parent(), rb.global_position, true))
 
 
+## Tear one panel off now (Mayhem: a driver thrown through the door; a takedown's struck side).
+## `what` is a part id ("door_l") or a facing ("front"): the first panel still on there goes.
+## A hanging panel leaves for free; one still on is cut on the next frame (keeps the hit frame light).
+func shed(what: String, push := Vector3.ZERO) -> bool:
+	var cands: Array = FACING_PARTS.get(what, [what])
+	for p in cands:
+		if not state.has(p) or int(state[p]) >= 2:
+			continue
+		var part: String = p
+		if int(state[part]) == 1:
+			_detach(part, false, push)
+		else:
+			_pending_ops.push_front(func() -> void:
+				if state.has(part) and int(state[part]) < 2:
+					_detach(part, false, push))
+		return true
+	return false
+
+
 ## The wreck goes up: whatever is still on flies off in the blast.
 func blow_apart(push: Vector3) -> void:
 	var order: Array[String] = ["bonnet", "boot", "door_l", "door_r", "bumper_f", "bumper_r"]
