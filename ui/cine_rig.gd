@@ -104,8 +104,9 @@ func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionar
 			for w in c.wheels:
 				if (w as Node3D).position.z > zmax - 0.1:
 					rear.append(w)
-			# No dust wake on the rigs riding with the car: the puffs it leaves stream through the lens.
-			c["fx"] = _CarFX.CineWheels.new(node, rear, rig not in ["chase", "bumper", "hood", "cockpit", "passenger"])
+			# No dust wake at night (lamp-lit specks read as fireflies) or on the rigs riding with the car
+			# (the puffs it leaves stream through the lens).
+			c["fx"] = _CarFX.CineWheels.new(node, rear, not night and rig not in ["chase", "bumper", "hood", "cockpit", "passenger"])
 		if night and i < 5:
 			# A lens in front of the lead looks straight down its beams: the fog glow washed the
 			# orange Ventania to cream (2026-12-08 review). Those rigs get dry beams on the lead.
