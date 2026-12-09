@@ -11,8 +11,9 @@ const ENGINE := {"coupe": "engine", "wagon": "engine", "sedan": "engine", "rival
 	"bus": "diesel", "truck": "diesel", "pickup": "diesel"}
 
 ## Recorded engines (tools/make_engine_rec.py): layers rebuilt pulse by pulse at fixed rpm,
-## crossfaded by rpm and pitched only a little around their own. Everything else stays synthesised.
-const REC := {"coupe": "v8rec", "rival": "v8rec", "cometa": "v8rec", "furacao": "v8rec", "viuva": "v8rec", "police_sedan": "v8rec"}
+## crossfaded by rpm and pitched only a little around their own. Flat four, four and diesel are
+## single recorded loops (tools/make_engine_loops.py); traffic sedans and wagons use the recorded six.
+const REC := {"sedan": "sixrec", "wagon": "sixrec", "coupe": "v8rec", "rival": "v8rec", "cometa": "v8rec", "furacao": "v8rec", "viuva": "v8rec", "police_sedan": "v8rec"}
 const REC_ON := [1000.0, 2200.0, 3800.0, 5600.0]
 const REC_OFF := [900.0, 2500.0, 4800.0]
 
