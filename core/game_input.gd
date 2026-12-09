@@ -31,6 +31,7 @@ const KEYS := {
 	"boost": [KEY_SHIFT],
 	"radio_next": [KEY_N],         ## car radio: next on the dial (core/car_radio.gd)
 	"radio_skip": [KEY_K],         ## tape deck: next song
+	"ui_style_cycle": [KEY_F10],   ## playtest: Faixa + Dossiê -> Faixa -> Dossiê (UIStyle, 2026-12-08)
 	"bug_report": [KEY_F2],        ## anywhere: screenshot + log + game state to user://relatorios/ (F8 would stop the editor's run)
 }
 
@@ -368,6 +369,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("bug_report"):
 		var path := save_bug_report()
 		_report_toast("Relatório salvo: " + path.get_file() if path != "" else "Não deu pra salvar o relatório")
+		return
+	if event.is_action_pressed("ui_style_cycle"):
+		var s := UIStyle.cycle_style()
+		UIStyle.restyle_screens()
+		_report_toast("Estilo da interface: " + str(UIStyle.STYLE_NAMES[s]))
 		return
 	if event.is_action_pressed("fullscreen"):
 		Game.settings.window_mode = "windowed" if Game.settings.get("window_mode", "borderless") != "windowed" else "borderless"

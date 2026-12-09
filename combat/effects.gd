@@ -4,6 +4,7 @@ extends RefCounted
 ## Everything frees itself. Callers pass a parent in the 3D world.
 
 static var _mats := {}
+const _PROPS := preload("res://world/street_props.gd")   ## blasts knock street props over (2026-12-08)
 
 
 static func glow(col: Color) -> StandardMaterial3D:
@@ -89,6 +90,7 @@ static func explosion(parent: Node, pos: Vector3, scale := 1.0) -> void:
 	if parent == null or not parent.is_inside_tree():
 		return
 	ReplayLog.explosion(pos, scale)
+	_PROPS.blast_all(parent.get_tree(), pos, 2.5 + 3.5 * scale)
 	var root := Node3D.new()
 	parent.add_child(root)
 	root.global_position = pos

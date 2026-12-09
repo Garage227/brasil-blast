@@ -57,6 +57,7 @@ var _grain: ColorRect
 var _logo_box: Control
 var _logo_until := 0.0
 var _auto_t := 0.0
+var _end_dip := false
 var _pieces := PackedStringArray()   ## the rest of a long stage line, shown piece by piece
 var _pieces_who := ""
 var _pieces_tw: Tween
@@ -399,6 +400,17 @@ func _process(delta: float) -> void:
 			var tw := create_tween()
 			tw.tween_property(lb, "modulate:a", 0.0, 0.25)
 			tw.tween_callback(lb.queue_free)
+		if _waiting == "cine_end" and not _end_dip and _now() >= _wait_until - 0.45:
+			# The edit dips to black on its last half second, so the hand-off to the run is a cut
+			# from black, not a jump from one moving picture to another (2026-12-09 playtest).
+			_end_dip = true
+			var dip := ColorRect.new()
+			dip.color = Color(0, 0, 0, 0)
+			dip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			dip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			dip.z_index = 6
+			add_child(dip)
+			create_tween().tween_property(dip, "color:a", 1.0, 0.4)
 		if _waiting in ["cine", "cine_end"] and _now() >= _wait_until:
 			if _waiting == "cine_end":
 				_finish()
@@ -840,6 +852,7 @@ func _title_card(t: String) -> void:
 	# Dossiê intro card: a manila file slides in with the beat's title typed on its label.
 	var card := FileCard.new()
 	card.title = t
+	card.faixa = not UIStyle.story_dossie()
 	card.anchor_left = 0.5
 	card.anchor_right = 0.5
 	card.anchor_top = 0.5
@@ -849,7 +862,7 @@ func _title_card(t: String) -> void:
 	card.offset_top = -200
 	card.offset_bottom = 200
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.rotation = deg_to_rad(-1.5)
+	card.rotation = 0.0 if card.faixa else deg_to_rad(-1.5)
 	card.pivot_offset = Vector2(330, 200)
 	_overlay.add_child(card)
 	card.modulate.a = 0.0
@@ -899,7 +912,11 @@ func _card(st: Dictionary) -> void:
 		# The dry line on a strip of typed paper, Dossiê style.
 		var strip := PanelContainer.new()
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = UIDossie.PAPER
+		var dz := UIStyle.story_dossie()
+		sb.bg_color = UIDossie.PAPER if dz else Color(0.07, 0.07, 0.08, 0.88)
+		if not dz:
+			sb.border_width_bottom = 4
+			sb.border_color = UIStyle.YELLOW
 		sb.set_content_margin_all(10)
 		sb.content_margin_left = 16
 		sb.content_margin_right = 16
@@ -907,9 +924,9 @@ func _card(st: Dictionary) -> void:
 		sb.shadow_size = 6
 		strip.add_theme_stylebox_override("panel", sb)
 		strip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		strip.rotation = deg_to_rad(-1.0)
-		var s := UIStyle.wrap(st.sub, 18, UIDossie.INK, 560)
-		s.add_theme_font_override("font", UIStyle.font("type"))
+		strip.rotation = deg_to_rad(-1.0) if dz else 0.0
+		var s := UIStyle.wrap(st.sub, 18, UIDossie.INK if dz else UIStyle.TEXT, 560)
+		s.add_theme_font_override("font", UIStyle.font("type") if dz else UIStyle.font("body"))
 		strip.add_child(s)
 		vb.add_child(strip)
 	t.scale = Vector2(1.25, 1.25)
@@ -921,6 +938,18 @@ func _card(st: Dictionary) -> void:
 func _news(f: Dictionary) -> void:
 	_waiting = "news"
 	Sfx.ui("tape_eject", -14.0)
+	if not UIStyle.story_dossie():
+		var np := NewsPlate.new()
+		np.fields = f
+		np.anchor_left = 0.20
+		np.anchor_right = 0.80
+		np.anchor_top = 0.30
+		np.anchor_bottom = 0.55
+		np.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_overlay.add_child(np)
+		np.modulate.a = 0.0
+		create_tween().tween_property(np, "modulate:a", 1.0, 0.25)
+		return
 	var page := DossieNews.new()
 	page.fields = f
 	page.anchor_left = 0.24
@@ -1052,11 +1081,24 @@ class PortraitCard extends Control:
 ## paper-clipped index card. Story beats with a title open on it.
 class FileCard extends Control:
 	var title := ""
+	var faixa := false   ## UI style "faixa": a Faixa title plate instead of the manila file
 
 	func _draw() -> void:
 		var w := size.x
 		var h := size.y
 		var k := h / 400.0
+		if faixa:
+			var pr := Rect2(Vector2(0, h * 0.30), Vector2(w, h * 0.40))
+			var s := 22.0 * k
+			draw_colored_polygon(PackedVector2Array([pr.position + Vector2(s, 0) + Vector2(8, 10) * k, Vector2(pr.end.x, pr.position.y) + Vector2(8, 10) * k,
+				pr.end - Vector2(s, 0) + Vector2(8, 10) * k, Vector2(pr.position.x, pr.end.y) + Vector2(8, 10) * k]), Color(0, 0, 0, 0.45))
+			draw_colored_polygon(PackedVector2Array([pr.position + Vector2(s, 0), Vector2(pr.end.x, pr.position.y),
+				pr.end - Vector2(s, 0), Vector2(pr.position.x, pr.end.y)]), Color(0.07, 0.07, 0.08, 0.92))
+			for i in 3:
+				draw_rect(Rect2(Vector2(pr.position.x, pr.end.y + i * 5 * k), Vector2(w, 5 * k)), UIStyle.STRIPE[i])
+			draw_string(UIStyle.font("head"), Vector2(0, pr.position.y + 36 * k), "RIO · 1974", HORIZONTAL_ALIGNMENT_CENTER, w, int(16 * k), UIStyle.YELLOW)
+			UIDossie.para(self, UIStyle.font("display"), title.to_upper(), Vector2(w * 0.06, pr.position.y + 92 * k), w * 0.88, int(46 * k), UIStyle.TEXT, 50 * k, HORIZONTAL_ALIGNMENT_CENTER)
+			return
 		draw_rect(Rect2(Vector2(10, 12) * k, size), Color(0, 0, 0, 0.5))
 		# Folder with its tab.
 		draw_rect(Rect2(Vector2(0, 28 * k), Vector2(w, h - 28 * k)), UIDossie.MANILA)
@@ -1278,3 +1320,22 @@ func _logo(st: Dictionary) -> void:
 	# It goes on the music's clock (see _process), not on a tween: a slow frame never holds it over.
 	_logo_box = box
 	_logo_until = minf(_now() + hold, _seg_end) - 0.3      # gone before the cut
+
+
+## UI style "faixa": the news beat as a Faixa plate (paper name, headline, sub), no newsprint.
+class NewsPlate extends Control:
+	var fields := {}
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var k := h / 230.0
+		draw_rect(Rect2(Vector2(8, 10) * k, size), Color(0, 0, 0, 0.45))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.07, 0.08, 0.92))
+		for i in 3:
+			draw_rect(Rect2(Vector2(0, i * 5 * k), Vector2(w, 5 * k)), UIStyle.STRIPE[i])
+		var kick := "%s  ·  %s" % [str(fields.get("jornal", "A Notícia")).to_upper(), str(fields.get("data", "Rio de Janeiro, 1974")).to_upper()]
+		draw_string(UIStyle.font("head"), Vector2(24 * k, 44 * k), kick, HORIZONTAL_ALIGNMENT_LEFT, w - 48 * k, int(15 * k), UIStyle.YELLOW)
+		var y := UIDossie.para(self, UIStyle.font("display"), str(fields.get("manchete", "")).to_upper(), Vector2(24 * k, 96 * k), w - 48 * k, int(38 * k), UIStyle.TEXT, 42 * k, HORIZONTAL_ALIGNMENT_LEFT)
+		if fields.has("sub"):
+			UIDossie.para(self, UIStyle.font("body"), str(fields.sub), Vector2(24 * k, y + 8 * k), w - 48 * k, int(19 * k), UIStyle.DIM, 24 * k, HORIZONTAL_ALIGNMENT_LEFT)

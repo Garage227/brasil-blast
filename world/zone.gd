@@ -40,8 +40,7 @@ func _ready() -> void:
 	_rng.seed = hash(zone_id)
 	_deco.seed = hash(zone_id) + 5
 	_index()
-	_st = SurfaceTool.new()
-	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_begin_chunks()
 	_gst = SurfaceTool.new()
 	_gst.begin(Mesh.PRIMITIVE_TRIANGLES)
 	kit = CityKit.new(hash(zone_id) + 11)
@@ -68,11 +67,9 @@ func _ready() -> void:
 		var crowd := Node3D.new()
 		crowd.name = "Pedestrians"
 		add_child(crowd)
-		CrowdKit.populate(crowd, _ped, [] as Array[Vector3], SHIRTS_INNER, _night, hash(zone_id) % 997)
-		_tile_crowd(crowd)
+		CrowdKit.populate(crowd, _ped, [] as Array[Vector3], SHIRTS_INNER, _night, hash(zone_id) % 997, "street", CrowdKit.STREET_CELL, CrowdKit.STREET_VIS)
 	_use_spine()
-	_st.generate_normals()
-	_tile_scenery(_st.commit())
+	_commit_chunks()
 	_gst.generate_normals()
 	var gm := MeshInstance3D.new()
 	gm.name = "SceneryGlow"

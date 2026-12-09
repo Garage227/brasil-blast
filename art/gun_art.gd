@@ -12,6 +12,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------- palette (bible "Look rules")
 
+const _GPU := preload("res://art/people/people_gpu.gd")
 const GUNMETAL := Color(0.15, 0.15, 0.14)
 const PARK := Color(0.08, 0.08, 0.08)
 const EDGE := Color(0.54, 0.54, 0.52)
@@ -550,7 +551,8 @@ static func bed_gunner() -> ArrayMesh:
 			return null
 		var sp := spec.duplicate()
 		sp.erase("prop")
-		_gunner = PeopleKit.merged(sp, "D", "gun", true)
+		# GPU-skinned with the gunner clips (people_gpu.gd); weapon_system plays them.
+		_gunner = _GPU.mesh(sp, "gun", true, _GPU.GUNNER)
 	return _gunner
 
 

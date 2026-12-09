@@ -101,6 +101,10 @@ func _ready() -> void:
 	else:
 		bcar.grab_focus.call_deferred()
 	_intro_page()
+	# Back from a UI style switch made on the Options page: land on Options again.
+	if UIStyle.reopen_page == "options":
+		UIStyle.reopen_page = ""
+		_options_page()
 
 
 var _panel: PanelContainer

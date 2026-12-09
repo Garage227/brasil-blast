@@ -6,6 +6,8 @@ extends RefCounted
 ## cockpit camera hides like the cabin shell.
 
 static var _meshes := {}            ## "name|pose" -> ArrayMesh
+const _GPU := preload("res://art/people/people_gpu.gd")
+const _DRIVER_ANIM := preload("res://art/people/driver_anim.gd")
 
 
 static func _mesh(spec: Dictionary, pose: String) -> ArrayMesh:
@@ -13,7 +15,8 @@ static func _mesh(spec: Dictionary, pose: String) -> ArrayMesh:
 	if not _meshes.has(key):
 		var sp := spec.duplicate()
 		sp.erase("prop")
-		_meshes[key] = PeopleKit.merged(sp, "D", pose, true)
+		# GPU-skinned (people_gpu.gd): the driver turns the wheel with the car (driver_anim.gd).
+		_meshes[key] = _GPU.mesh(sp, pose, true, _GPU.DRIVER)
 	return _meshes[key]
 
 
@@ -143,17 +146,21 @@ static func fill(v: BBVehicle, model: MeshInstance3D) -> void:
 	var spec := driver_spec(v)
 	if spec.is_empty():
 		return
-	var mi := MeshInstance3D.new()
+	var dmesh := _mesh(spec, "drive")
+	var mi := _GPU.single(dmesh, _GPU.strip_data(dmesh, "drive_steer", 4.0))
 	mi.name = "Driver"
-	mi.mesh = _mesh(spec, "drive")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var dims := _person_dims(mi.mesh as ArrayMesh)
+	var dims := _person_dims(dmesh)
 	var fit := _fit(v, model, dims)
 	mi.position = fit.pos
 	mi.scale = Vector3.ONE * float(fit.scale)
 	if v.team == 0:
 		mi.layers = 2
 	v.add_child(mi)
+	var anim := _DRIVER_ANIM.new()
+	anim.car = v
+	anim.driver = mi
+	v.add_child(anim)
 	var cab := MeshInstance3D.new()
 	cab.name = "Cabin"
 	cab.mesh = _cabin_mesh(v, model, fit, dims)

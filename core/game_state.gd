@@ -302,6 +302,7 @@ func _ready() -> void:
 	reset_new_game()
 	_migrate_old_save()
 	load_settings()
+	UIStyle.apply_style()
 	apply_display.call_deferred()
 
 

@@ -19,6 +19,7 @@ const MAX_W := 1240.0
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = UIStyle.theme()
+	add_to_group("restyle")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = false
 	Game.changed.connect(_rebuild)
@@ -30,6 +31,13 @@ func _ready() -> void:
 	if selected_job != "" and not selected_job in Game.completed_jobs:
 		Sfx.ui("phone_ring", -10.0)
 	_play_pending()
+
+
+## UI style picker (F10 / Options): rebuild in the new look, same tab.
+func restyle() -> void:
+	UIStyle.reopen_page = ""
+	theme = UIStyle.theme()
+	_rebuild()
 
 
 ## LB / RB (Q / E on the keyboard) flip through the tabs.
@@ -546,7 +554,13 @@ func _job_card(title: String, price: String, sub: String, note: String, cb: Call
 	sl.clip_text = true
 	r2.add_child(sl)
 	if note != "":
-		r2.add_child(UIStyle.label(("✓ " if note == "feito" else "liberado ") + note, 13, UIStyle.GOOD if note == "feito" else UIStyle.DIM))
+		var nl := UIStyle.label(("✓ " if note == "feito" else "liberado ") + note, 13, UIStyle.GOOD if note == "feito" else UIStyle.DIM)
+		# Dossiê's typewriter is wide: the lock note gets its own line instead of covering the sub-line.
+		if UIStyle.is_dossie() and note != "feito":
+			nl.clip_text = true
+			v.add_child(nl)
+		else:
+			r2.add_child(nl)
 	# On the yellow focus/hover plate the text turns ink.
 	var ink := func(on: bool):
 		for l in [tl, pl, sl]:

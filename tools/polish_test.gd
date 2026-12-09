@@ -172,8 +172,6 @@ func _idle() -> void:
 	var fig := PeopleKit.build(spec, "D", "stand")
 	add_child(fig)
 	var m := _IDLE.attach(fig)
-	m._look_t = 3.0
-	m._look_to = Vector2(12.0, -3.0)   # a known glance, so the check is not luck
 	await get_tree().process_frame
 	var chest := PeopleKit.joint(fig, "chest")
 	var head := PeopleKit.joint(fig, "head")
