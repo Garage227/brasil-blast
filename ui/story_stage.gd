@@ -199,11 +199,14 @@ func _key_light(tod: String, subject: Node3D = null) -> void:
 
 
 ## Switch to a built stage, building it (and keeping it) the first time. A cut back to a
-## district already seen is instant: no hitch on the music.
+## district already seen is instant: no hitch on the music. Built stages all stay in the tree:
+## the one not on screen is hidden with its processing and physics off. Taking a district out of
+## the tree and back in re-entered ~3,000 nodes and bodies on the cut (0.4 s cloud CPU, 1-1.6 s
+## on Daniel's opening, 2026-12-09). Each stage's camera carries its own Environment.
 func _use(key: String, did: String, tod: String, wx: String, landmark: String) -> void:
 	if root and is_instance_valid(root):
 		if _cache.values().any(func(e): return e.root == root):
-			viewport.remove_child(root)
+			_park(root)
 		else:
 			root.queue_free()
 	if _cache.has(key):
@@ -215,13 +218,24 @@ func _use(key: String, did: String, tod: String, wx: String, landmark: String) -
 		cam = e.cam
 		oficina = e.oficina
 		set_root = e.set_root
-		viewport.add_child(root)
+		_unpark(root)
 		cam.current = true
 		_cars.clear()
 		_people.clear()
 		return
 	_build(did, tod, wx, landmark)
+	cam.environment = env
 	_cache[key] = {"root": root, "district": district, "env": env, "sun": sun, "cam": cam, "oficina": oficina, "set_root": set_root}
+
+
+static func _park(r: Node3D) -> void:
+	r.visible = false
+	r.process_mode = Node.PROCESS_MODE_DISABLED     # no scripts, and its bodies leave the physics space
+
+
+static func _unpark(r: Node3D) -> void:
+	r.process_mode = Node.PROCESS_MODE_INHERIT
+	r.visible = true
 
 
 ## Build stages ahead (cine mode, behind the opening title): "aterro:night,lapa:night".
@@ -245,6 +259,88 @@ func prebuild(list: String) -> void:
 			_park_cockpits()
 	if root and keep == "":
 		pass
+	warm_draw()
+
+
+## Cine mode, behind the title: loads every cast member and builds every parked car the coming
+## shots name, so a cut to a shot with people or a paredão truck doesn't load them on the bar
+## (0.2-0.5 s cloud CPU per such cut in the opening, 2026-12-09). Car templates stay cached in
+## CarArt; character scenes stay referenced here for the stage's life.
+var _warm_refs: Array = []
+func prewarm_shots(steps: Array) -> void:
+	var seen := {}
+	for st in steps:
+		if not (st is Dictionary) or str(st.get("op", "")) != "shot":
+			continue
+		var kv: Dictionary = st.get("kv", {})
+		for id in str(kv.get("people", "")).split(",", false):
+			var path := "res://art/characters/%s.tscn" % id
+			if not seen.has(path) and ResourceLoader.exists(path):
+				seen[path] = true
+				_warm_refs.append(load(path))
+		for entry in str(kv.get("park", "")).split(",", false):
+			var id: String = entry.get_slice(":", 0)
+			var model: String = Game.CARS[id].model if Game.CARS.has(id) else id
+			var colour: Color = Game.CARS[id].colour if Game.CARS.has(id) else KIND_COLOURS.get(id, Color(0.5, 0.5, 0.5))
+			if ":" in entry:
+				colour = Color.from_string(entry.get_slice(":", 1), colour)
+			var k := "%s|%s" % [model, colour.to_html()]
+			if not seen.has(k):
+				seen[k] = true
+				CarArt.display(model, colour).free()
+
+
+## Draws every cached stage once, off screen, right after a prebuild: the first frame of a stage
+## (and of a parked cockpit car's cabin) compiles its pipelines and fills its shadow maps, which
+## landed as a 1-1.6 s freeze on the cut that first showed it (opening, 2026-12-09). Done here,
+## behind the title, the cuts are instant. RenderingServer.force_draw renders synchronously.
+func warm_draw() -> void:
+	if DisplayServer.get_name() == "headless" or _cache.is_empty():
+		return
+	var live := root
+	var mode := viewport.render_target_update_mode
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	if live and is_instance_valid(live):
+		_park(live)
+	for e in _cache.values():
+		var r: Node3D = e.root
+		var c: Camera3D = e.cam
+		if not is_instance_valid(r) or not is_instance_valid(c):
+			continue
+		_unpark(r)
+		c.current = true
+		var keep_xf := c.global_transform
+		var keep_fov := c.fov
+		var d: District = e.district
+		var f := d.frame_at(200.0, 3.6, 0.0) if d else Transform3D(Basis(), Vector3.ZERO)
+		# A wide look down the road from a little above it: most of the kit's materials in frame.
+		c.fov = 80.0
+		c.global_transform = Transform3D(f.basis, f.origin + Vector3.UP * 6.0)
+		RenderingServer.force_draw(false)
+		# The parked cockpit cars: once from the driver's seat, cabin and dash in view.
+		for k in r.get_meta_list():
+			if not str(k).begins_with("cockpit_"):
+				continue
+			var car = r.get_meta(k)
+			if not is_instance_valid(car):
+				continue
+			var cn := car as Node3D
+			var was := cn.global_transform
+			cn.visible = true
+			cn.global_transform = Transform3D(f.basis, f.origin + Vector3.UP * 0.6)
+			c.global_transform = Transform3D(f.basis, f.origin + f.basis * Vector3(-0.35, 1.15, 0.2))
+			RenderingServer.force_draw(false)
+			c.global_transform = Transform3D(f.basis, f.origin + f.basis * Vector3(0.0, 2.0, 7.0))
+			RenderingServer.force_draw(false)
+			cn.global_transform = was
+			cn.visible = false
+		c.global_transform = keep_xf
+		c.fov = keep_fov
+		_park(r)
+	if live and is_instance_valid(live):
+		_unpark(live)
+		cam.current = true
+	viewport.render_target_update_mode = mode
 
 
 func _exit_tree() -> void:
@@ -257,7 +353,6 @@ func _build(did: String, tod: String, wx: String, landmark: String) -> void:
 	root = Node3D.new()
 	root.name = "Stage"
 	viewport.add_child(root)
-	var we := WorldEnvironment.new()
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
@@ -267,8 +362,6 @@ func _build(did: String, tod: String, wx: String, landmark: String) -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
-	we.environment = env
-	root.add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 120.0
