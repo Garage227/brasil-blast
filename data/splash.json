@@ -1,0 +1,183 @@
+[
+	{
+		"caption": "Aterro do Flamengo · 1974",
+		"car": "hero_coupe",
+		"cast": [
+			"juca"
+		],
+		"district": "aterro",
+		"file": "res://art/splash/aterro_ventania_noon.jpg",
+		"time": "noon"
+	},
+	{
+		"caption": "Aterro do Flamengo · pôr do sol",
+		"car": "cometa_gt",
+		"cast": [
+			"tiao"
+		],
+		"district": "aterro",
+		"file": "res://art/splash/aterro_cometa_dusk.jpg",
+		"time": "dusk"
+	},
+	{
+		"caption": "O Major · Porto de madrugada",
+		"car": "viuva_negra",
+		"cast": [
+			"major_sousa"
+		],
+		"district": "porto",
+		"file": "res://art/splash/porto_viuva_night.jpg",
+		"time": "night"
+	},
+	{
+		"caption": "Arcos da Lapa · madrugada",
+		"car": "hero_coupe",
+		"cast": [
+			"ademar",
+			"juca"
+		],
+		"district": "lapa",
+		"file": "res://art/splash/lapa_ventania_night.jpg",
+		"time": "night"
+	},
+	{
+		"caption": "Sônia Faísca · Lapa",
+		"car": "besouro_turbo",
+		"cast": [
+			"sonia"
+		],
+		"district": "lapa",
+		"file": "res://art/splash/lapa_besouro_dusk.jpg",
+		"time": "dusk"
+	},
+	{
+		"caption": "Bigode · Rua do Riachuelo",
+		"car": "perua_brava",
+		"cast": [
+			"bigode"
+		],
+		"district": "lapa",
+		"file": "res://art/splash/lapa_bigode_night.jpg",
+		"time": "night"
+	},
+	{
+		"caption": "Praça Mauá · Porto do Rio",
+		"car": "hero_coupe",
+		"cast": [
+			"lia"
+		],
+		"district": "porto",
+		"file": "res://art/splash/porto_maua_noon.jpg",
+		"time": "noon"
+	},
+	{
+		"caption": "Cais do Porto · fim de tarde",
+		"car": "perua_brava",
+		"cast": [
+			"lia",
+			"seu_dito"
+		],
+		"district": "porto",
+		"file": "res://art/splash/porto_cais_dusk.jpg",
+		"time": "dusk"
+	},
+	{
+		"caption": "Zona Portuária · madrugada",
+		"car": "hero_coupe",
+		"cast": [
+			"juca"
+		],
+		"district": "porto",
+		"file": "res://art/splash/porto_cais_night.jpg",
+		"time": "night"
+	},
+	{
+		"caption": "Avenida Atlântica · Copacabana",
+		"car": "hero_coupe",
+		"cast": [
+			"juca",
+			"lia"
+		],
+		"district": "copacabana",
+		"file": "res://art/splash/copa_ventania_noon.jpg",
+		"time": "noon"
+	},
+	{
+		"caption": "Marcão Turbo · Copacabana de madrugada",
+		"car": "cometa_gt",
+		"cast": [
+			"marcao"
+		],
+		"district": "copacabana",
+		"file": "res://art/splash/copa_cometa_night.jpg",
+		"time": "night"
+	},
+	{
+		"caption": "Leme · pôr do sol",
+		"car": "besouro_turbo",
+		"cast": [],
+		"district": "copacabana",
+		"file": "res://art/splash/copa_besouro_dusk.jpg",
+		"time": "dusk"
+	},
+	{
+		"caption": "Dona Zezé · Santa Teresa",
+		"car": "besouro_turbo",
+		"cast": [
+			"zeze"
+		],
+		"district": "santa_teresa",
+		"file": "res://art/splash/santa_besouro_dusk.jpg",
+		"time": "dusk"
+	},
+	{
+		"caption": "Ladeiras de Santa Teresa",
+		"car": "hero_coupe",
+		"cast": [
+			"juca"
+		],
+		"district": "santa_teresa",
+		"file": "res://art/splash/santa_ventania_noon.jpg",
+		"time": "noon"
+	},
+	{
+		"caption": "Ponte Rio-Niterói · em obras",
+		"car": "viuva_negra",
+		"cast": [
+			"major_sousa"
+		],
+		"district": "ponte",
+		"file": "res://art/splash/ponte_viuva_noon.jpg",
+		"time": "noon"
+	},
+	{
+		"caption": "Tião Cromado · sobre a baía",
+		"car": "cometa_gt",
+		"cast": [
+			"tiao"
+		],
+		"district": "ponte",
+		"file": "res://art/splash/ponte_cometa_dusk.jpg",
+		"time": "dusk"
+	},
+	{
+		"caption": "Mestre Surdo · subúrbio",
+		"car": "perua_brava",
+		"cast": [
+			"mestre_surdo"
+		],
+		"district": "porto",
+		"file": "res://art/splash/madureira_perua_night.jpg",
+		"time": "night"
+	},
+	{
+		"caption": "Chico · a última noite",
+		"car": "hero_coupe",
+		"cast": [
+			"chico"
+		],
+		"district": "aterro",
+		"file": "res://art/splash/prologo_chico_night.jpg",
+		"time": "night"
+	}
+]
