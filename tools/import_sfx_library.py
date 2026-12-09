@@ -538,10 +538,12 @@ RECIPES.update({
         {"file": METAL_DROP, "at": [0.05], "align": "peak", "search": 0.05, "len": 0.7, "hp": 60, "pitch": [0.6, 0.8]},
         {"file": CHASSIS, "thr": -24, "gap": 0.3, "loud": -7, "pick": [5, 6, 7, 8], "search": 0.1, "cut_next": True, "len": 1.1, "hp": 30, "gain": -3, "pitch": [0.8, 0.95]},
     ]},
-    # Bodywork scraping along a wall: screeching metal rub (real) over the box drag.
-    "scrape": {"takes": 4, "len": 1.1, "layers": [
-        {"file": METAL_RUB, "at": [0.5, 1.0, 1.6, 2.1], "len": 1.1, "hp": 200, "lp": 9000, "fin": 0.02, "fout": 0.25, "pitch": [0.8, 1.0]},
-        {"file": BOXDRAG, "at": [2.0, 9.5, 17.0, 26.0], "len": 1.1, "hp": 180, "lp": 6000, "gain": -6, "fin": 0.02, "fout": 0.25},
+    # Bodywork scraping along a wall. Daniel 2026-12-09: the screeching rub was "HORRIBLE on the ears".
+    # Now a dark, short grind: the metal box drag and the rub's low body only (lowpassed hard, no
+    # screech), 0.55 s with soft ends, 6 dB under the old level (it re-fires every 0.35 s while rubbing).
+    "scrape": {"takes": 5, "len": 0.55, "rms": -14.0, "fout": 0.2, "layers": [
+        {"file": BOXDRAG, "at": [2.0, 9.5, 17.0, 26.0, 13.0], "len": 0.55, "hp": 90, "lp": 3000, "order": 4, "fin": 0.06, "fout": 0.2},
+        {"file": METAL_RUB, "at": [0.5, 1.0, 1.6, 2.1, 2.5], "len": 0.55, "hp": 120, "lp": 1400, "order": 4, "gain": -10, "pitch": [0.6, 0.7], "fin": 0.06, "fout": 0.2},
     ]},
     # Hardpoints / loose parts: hub caps rattling on the road + small metal hits.
     "clank": {"takes": 5, "len": 0.5, "fout": 0.2, "layers": [

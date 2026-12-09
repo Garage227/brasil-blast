@@ -104,6 +104,11 @@ func setup(v: BBVehicle, ids: Array) -> void:
 				var ln := 0.70 if id == "mg" else 1.05
 				w.muzzle = hood + Vector3(0, h, -ln)
 				w.barrel = ln
+				# GunArt.mg: twin jackets at x ±0.055, muzzles at z -0.69. Ponto 50: one brake.
+				if id == "mg":
+					_fit_barrels(w, w.pivot, [Vector3(-0.055, 0, -0.69), Vector3(0.055, 0, -0.69)], 0.09)
+				else:
+					_fit_barrels(w, w.pivot, [Vector3(0, 0, -(1.08 if level < 3 else 1.13))], 0.15)
 			"turret":
 				var roof: Vector3 = mp.roof
 				_static(GunArt.turret_ring(), roof, "Mount_turret")
@@ -112,6 +117,9 @@ func setup(v: BBVehicle, ids: Array) -> void:
 				w.pitch = pitch
 				w.muzzle = roof + Vector3(0, 0.19, -0.95)
 				w.barrel = 0.95
+				# GunArt.turret_guns: twin short guns at x ±0.06, flash hiders end at ln + 0.05.
+				var tz := -((0.55 if level < 3 else 0.68) + 0.05)
+				_fit_barrels(w, pitch, [Vector3(-0.06, 0, tz), Vector3(0.06, 0, tz)], 0.10)
 			"bed_gun":
 				var bz := v.tuning.size.z * 0.22
 				var base := Vector3(0.0, g + 0.62, bz)
@@ -119,6 +127,7 @@ func setup(v: BBVehicle, ids: Array) -> void:
 				w.pivot = _pivot(base + Vector3(0, 1.06, 0), GunArt.bed_gun())
 				w.muzzle = base + Vector3(0, 1.06, -0.9)
 				w.barrel = 0.9
+				_fit_barrels(w, w.pivot, [Vector3(0, 0, -0.88)], 0.11)
 				# The gunner standing in the bed behind the gun, turning with it.
 				var gm := GunArt.bed_gunner()
 				if gm:
@@ -188,6 +197,129 @@ func _pivot(pos: Vector3, mesh: Mesh, parent: Node3D = null) -> Node3D:
 	return p
 
 
+## Barrels (2026-12-09, Daniel: "two barrels, two projectiles, two tracers"): every barrel of a
+## gun fires its own round on each cycle, from its own muzzle, with its own flash and smoke.
+## `tips` are muzzle points in `node`'s frame (the moving part the barrels sit on). Flash and
+## smoke live on that node for the gun's life and are only shown/emitted: no per-shot nodes.
+func _fit_barrels(w: Dictionary, node: Node3D, tips: Array, flash_r: float) -> void:
+	w.bnode = node
+	w.tips = tips
+	w.flashes = []
+	w.smokes = []
+	w.flash_t = 0.0
+	w.smoke_t = 0.0
+	for t: Vector3 in tips:
+		var f := MeshInstance3D.new()
+		f.name = "MuzzleFlash"
+		f.mesh = _flash_mesh()
+		f.material_override = Effects.glow(Color(1.0, 0.8, 0.3))
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		f.position = t + Vector3(0, 0, -flash_r * 1.1)
+		f.scale = Vector3(flash_r, flash_r, flash_r * 2.4)
+		f.visible = false
+		node.add_child(f)
+		w.flashes.append(f)
+		var sm := _barrel_smoke()
+		sm.position = t
+		node.add_child(sm)
+		w.smokes.append(sm)
+
+
+static var _flash_m: ArrayMesh
+
+
+## The flash: a six-point star (two crossed diamonds and a front cone), unit size, along -Z.
+## Reads as a muzzle burst from the cockpit and the chase cam; scaled per gun.
+static func _flash_mesh() -> ArrayMesh:
+	if _flash_m:
+		return _flash_m
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tip := Vector3(0, 0, -1.0)
+	var back := Vector3(0, 0, 0.35)
+	for k in 6:
+		var a0 := TAU * k / 6.0
+		var a1 := TAU * (k + 1) / 6.0
+		var r := 0.55 if k % 2 == 0 else 0.3
+		var p0 := Vector3(cos(a0), sin(a0), 0) * r
+		var p1 := Vector3(cos(a1), sin(a1), 0) * (0.3 if k % 2 == 0 else 0.55)
+		for tri in [[back, p0, p1], [p0, tip, p1]]:
+			for v: Vector3 in tri:
+				st.add_vertex(v)
+	_flash_m = st.commit()
+	return _flash_m
+
+
+## Gun smoke off one muzzle: a thin grey wisp while the gun runs, drifting up and back.
+func _barrel_smoke() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = "MuzzleSmoke"
+	p.emitting = false
+	p.amount = 10
+	p.lifetime = 0.7
+	p.local_coords = false
+	p.mesh = Effects.puff()
+	p.material_override = Effects.soft_smoke_mat()
+	p.direction = Vector3(0, 0, -1)
+	p.spread = 18.0
+	p.initial_velocity_min = 0.6
+	p.initial_velocity_max = 1.6
+	p.gravity = Vector3(0, 0.7, 0)
+	p.damping_min = 1.5
+	p.damping_max = 2.5
+	p.scale_amount_min = 0.12
+	p.scale_amount_max = 0.22
+	p.scale_amount_curve = Effects._curve([[0.0, 0.5], [1.0, 1.6]])
+	p.color_ramp = Effects.ramp([[0.0, Color(0.78, 0.76, 0.72, 0.38)], [0.5, Color(0.62, 0.61, 0.58, 0.18)], [1.0, Color(0.6, 0.6, 0.58, 0.0)]])
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
+## World muzzle of each barrel, in barrel order. Empty when the gun has no barrel list.
+func _barrel_tips(w: Dictionary) -> Array:
+	if not w.has("tips") or not is_instance_valid(w.get("bnode")):
+		return []
+	var nx: Transform3D = (w.bnode as Node3D).global_transform
+	var out := []
+	for t: Vector3 in w.tips:
+		out.append(nx * t)
+	return out
+
+
+## Flash every barrel for a frame or two and keep the smoke going (called on each shot cycle).
+func _barrels_fired(w: Dictionary) -> void:
+	w.flash_t = 0.035
+	w.smoke_t = 0.12
+	for f in w.flashes:
+		if is_instance_valid(f):
+			var fm := f as MeshInstance3D
+			fm.visible = true
+			fm.rotation.z = randf() * TAU
+	for sm in w.smokes:
+		if is_instance_valid(sm) and not (sm as CPUParticles3D).emitting:
+			(sm as CPUParticles3D).emitting = true
+
+
+## Flash and smoke timers, every tick (also when the car is wrecked, so nothing sticks on).
+func _tick_barrels(delta: float) -> void:
+	for id in weapons:
+		var w: Dictionary = weapons[id]
+		if not w.has("tips"):
+			continue
+		if w.flash_t > 0.0:
+			w.flash_t -= delta
+			if w.flash_t <= 0.0:
+				for f in w.flashes:
+					if is_instance_valid(f):
+						(f as MeshInstance3D).visible = false
+		if w.smoke_t > 0.0:
+			w.smoke_t -= delta
+			if w.smoke_t <= 0.0:
+				for sm in w.smokes:
+					if is_instance_valid(sm):
+						(sm as CPUParticles3D).emitting = false
+
+
 ## Kept for old callers (lookdev tools): the welded roof pod as one mesh.
 static func pod_mesh() -> ArrayMesh:
 	return GunArt.rocket_pod(1)
@@ -253,6 +385,7 @@ func ammo(id: String) -> int:
 func _physics_process(delta: float) -> void:
 	if not _bullets.is_empty():
 		_step_bullets(delta)
+	_tick_barrels(delta)
 	if vehicle == null or vehicle.is_wrecked:
 		return
 	var xf := vehicle.global_transform
@@ -321,7 +454,15 @@ func _physics_process(delta: float) -> void:
 		if id == "mg" or id == "ponto50":
 			gimbal_point = muzzle + w.dir * muzzle.distance_to(aim_point)
 		if fire_primary and w.cd <= 0.0 and w.ammo != 0:
-			_shoot(id, spec, muzzle, w.dir)
+			var tips := _barrel_tips(w)
+			if tips.is_empty():
+				_shoot(id, spec, muzzle, w.dir)
+			else:
+				# One round per barrel, same cycle; the gun's damage is split across them so the
+				# tuned time-to-kill holds (DPS per gun, not per barrel). One ammo = one cycle.
+				for i in tips.size():
+					_shoot(id, spec, tips[i], w.dir, 1.0 / tips.size(), i)
+				_barrels_fired(w)
 			if w.ammo > 0:
 				w.ammo -= 1
 			w.cd = 1.0 / spec.rate
@@ -345,7 +486,7 @@ func _aim_dir(xf: Transform3D, muzzle: Vector3, spec: Dictionary) -> Vector3:
 	return (xf.basis * local).normalized()
 
 
-func _shoot(id: String, spec: Dictionary, muzzle: Vector3, dir: Vector3) -> void:
+func _shoot(id: String, spec: Dictionary, muzzle: Vector3, dir: Vector3, share := 1.0, barrel := -1) -> void:
 	var sp := deg_to_rad(spec.spread * spread_mult)
 	var axis1 := dir.cross(Vector3.UP).normalized()
 	if axis1.length() < 0.1:
@@ -354,15 +495,20 @@ func _shoot(id: String, spec: Dictionary, muzzle: Vector3, dir: Vector3) -> void
 	var d := dir.rotated(axis1, _rng.randfn(0.0, sp)).rotated(axis2, _rng.randfn(0.0, sp))
 	var world := vehicle.get_parent()
 	shots_fired += 1
-	Sfx.at(_shot_sound(id), muzzle, -3.0 if id != "smg" else -6.0, 0.06 if id != "cannon" else 0.02)
+	# Twin guns: each barrel its own take (Sfx never plays the same take twice running), the
+	# second a touch lower and quieter, so the pair stacks into a thicker report, not a louder one.
+	var vol := -3.0 if id != "smg" else -6.0
+	Sfx.at(_shot_sound(id), muzzle, vol - (1.5 if barrel > 0 else 0.0), 0.06 if id != "cannon" else 0.02, 0.0,
+		0.96 if barrel > 0 else 1.0)
 	var spd: float = spec.get("speed", 400.0)
 	var b := {"id": id, "pos": muzzle, "vel": d * spd + vehicle.linear_velocity, "life": spec.range / spd,
-		"dmg": spec.damage * damage_mult * (0.7 if id == "cannon" and vehicle.team != 0 else 1.0), "dir": d, "mesh": _bullet_mesh(world, id)}
+		"dmg": spec.damage * damage_mult * share * (0.7 if id == "cannon" and vehicle.team != 0 else 1.0), "dir": d,
+		"mesh": _bullet_mesh(world, id), "barrel": maxi(barrel, 0)}
 	_bullets.append(b)
-	if Feel.is_player(vehicle):
+	if Feel.is_player(vehicle) and barrel <= 0:
 		Feel.recoil(id == "cannon")
-	if id == "cannon":
-		Effects.muzzle_flash(vehicle, vehicle.global_transform.affine_inverse() * muzzle)
+	if barrel >= 0:
+		pass                      # the barrel's own pooled flash (_barrels_fired)
 	elif id != "smg":
 		Effects.muzzle_flash(vehicle, vehicle.global_transform.affine_inverse() * muzzle)
 
@@ -384,20 +530,47 @@ static func _shot_sound(id: String) -> String:
 	return "smg_shot"
 
 
+## Tracer meshes are pooled per gun system (2026-12-09: twin barrels doubled them; 60 fps at
+## 3440x1440 rule): one shared BoxMesh per calibre, nodes reused, never freed mid-fight.
+static var _tracer_meshes := {}
+var _tracer_pool: Array[MeshInstance3D] = []
+
+
+static func _tracer_mesh(id: String) -> BoxMesh:
+	var k := "cannon" if id == "cannon" else ("ponto50" if id == "ponto50" else "mg")
+	if not _tracer_meshes.has(k):
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.22, 0.22, 1.2) if k == "cannon" else (Vector3(0.08, 0.08, 3.6) if k == "ponto50" else Vector3(0.05, 0.05, 3.2))
+		_tracer_meshes[k] = bm
+	return _tracer_meshes[k]
+
+
+func _release_tracer(mi: Variant) -> void:
+	if is_instance_valid(mi):
+		(mi as MeshInstance3D).visible = false
+		_tracer_pool.append(mi)
+
+
 func _bullet_mesh(world: Node, id: String) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
+	var mi: MeshInstance3D = null
+	while not _tracer_pool.is_empty() and mi == null:
+		var c = _tracer_pool.pop_back()
+		if is_instance_valid(c) and c.is_inside_tree() and c.get_parent() == world:
+			mi = c
+		elif is_instance_valid(c):
+			c.queue_free()
+	if mi == null:
+		mi = MeshInstance3D.new()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world.add_child(mi)
 	var heavy := id == "cannon"
-	bm.size = Vector3(0.22, 0.22, 1.2) if heavy else (Vector3(0.08, 0.08, 3.6) if id == "ponto50" else Vector3(0.05, 0.05, 3.2))
-	mi.mesh = bm
+	mi.mesh = _tracer_mesh(id)
 	var col := Color(1.0, 0.85, 0.35)
 	if vehicle.team != 0:
 		col = Color(1.0, 0.45, 0.3)       # enemy tracers run redder: you can read where fire comes from
 	if heavy:
 		col = Color(1.0, 0.6, 0.2)
 	mi.material_override = Effects.glow(col)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	world.add_child(mi)
 	mi.visible = false
 	return mi
 
@@ -418,8 +591,7 @@ func _step_bullets(delta: float) -> void:
 		b.life -= delta
 		var th := _tyre_on_path(from, to, hit)
 		if not th.is_empty():
-			if is_instance_valid(b.mesh):
-				(b.mesh as Node).queue_free()
+			_release_tracer(b.mesh)
 			_impact_tyre(b, th, world)
 			continue
 		var mi: MeshInstance3D = b.mesh
@@ -432,8 +604,7 @@ func _step_bullets(delta: float) -> void:
 				mi.look_at(to + dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
 			keep.append(b)
 			continue
-		if is_instance_valid(mi):
-			mi.queue_free()
+		_release_tracer(mi)
 		if hit.is_empty():
 			if b.id == "cannon":
 				Effects.explosion(world, to, 0.4)
@@ -467,7 +638,8 @@ func _impact(b: Dictionary, hit: Dictionary, world: Node) -> void:
 				car.apply_impulse(d * car.mass * 1.6, hit.position - car.global_position)
 				Effects.explosion(world, hit.position, 0.5)
 			shots_hit += 1
-			Sfx.at("bullet_hit", hit.position, -8.0 if armoured else -5.0, 0.2 if armoured else 0.05, 0.06)
+			Sfx.at("bullet_hit", hit.position, -8.0 if armoured else -5.0, 0.2 if armoured else 0.05, 0.06, 1.0,
+				"bullet_hit#%d" % int(b.get("barrel", 0)))
 			if armoured and id != "cannon" and randf() < 0.3:
 				Sfx.at(Sfx.alt("ricochet", "bullet_hit"), hit.position, -10.0, 0.12, 0.12)
 			hit_confirmed.emit(armoured, car.is_wrecked)
@@ -482,8 +654,8 @@ func _impact(b: Dictionary, hit: Dictionary, world: Node) -> void:
 			Effects.explosion(world, hit.position, 0.4)
 		elif mine and Feel.is_player(vehicle):
 			# Misses that hit the street or a wall used to land silent: a chip of concrete, now and then a whine.
-			Sfx.at(Sfx.alt("ricochet", "bullet_hit") if randf() < 0.25 else Sfx.alt("bullet_world", "bullet_hit"),
-				hit.position, -12.0, 0.15, 0.07)
+			var wn := Sfx.alt("ricochet", "bullet_hit") if randf() < 0.25 else Sfx.alt("bullet_world", "bullet_hit")
+			Sfx.at(wn, hit.position, -12.0, 0.15, 0.07, 1.0, wn + "#%d" % int(b.get("barrel", 0)))
 
 
 ## Wheels are hit zones without collision shapes: test the bullet's step against each nearby
@@ -556,6 +728,10 @@ func _exit_tree() -> void:
 		if is_instance_valid(b.mesh):
 			b.mesh.queue_free()
 	_bullets.clear()
+	for mi in _tracer_pool:
+		if is_instance_valid(mi):
+			mi.queue_free()
+	_tracer_pool.clear()
 
 
 static func vehicle_of(o: Variant) -> BBVehicle:

@@ -19,7 +19,7 @@ func _ready() -> void:
 	Game.quick_mode = false
 	Game.playtest = false
 	Sfx.ambience([])
-	Sfx.music("music_menu", -8.0)
+	Story.play_music("menu", -8.0)     # our theme, or Daniel's dev_song when his Music_mp3 is there
 	CarRadio.suspend()       # the title plays its own theme; the hub and the car resume the radio
 	var bg := ColorRect.new()
 	bg.color = UIStyle.BG

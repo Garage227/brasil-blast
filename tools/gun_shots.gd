@@ -19,7 +19,7 @@ func _ready() -> void:
 	Game.save_path = "user://save_shots.json"
 	Game.reset_new_game()
 	Game.tier = 4
-	for s in ["guns", "cockpit", "drops", "vanity", "mounts"]:
+	for s in ["guns", "cockpit", "drops", "vanity", "mounts", "barrels"]:
 		if only == "" or s in only.split(","):
 			await call("_" + s)
 	get_tree().quit()
@@ -166,6 +166,43 @@ func _cockpit() -> void:
 	r.cams.set_mode(CarCameras.Mode.CHASE)
 	await _frames(20)
 	await _shot("c02_chase_mg_rockets")
+	g.queue_free()
+	await _frames(3)
+
+
+## Multi-barrel guns (2026-12-09): every barrel fires its own round, tracer, flash and smoke.
+## Parked cars with the twin MG and the twin turret, triggers held, frozen mid-burst.
+func _barrels() -> void:
+	var g := await _run("aterro_intercept")
+	var r: RunController = g.world
+	var d := r.district
+	var s0 := d.offset_of(r.player.global_position) + 40.0
+	r.player.visible = false
+	var a := _car(r, "hero_coupe", d.frame_at(s0, -1.75, 0.0), ["mg"], {"mg": 1})
+	var b := _car(r, "hero_coupe", d.frame_at(s0 + 14.0, 1.75, 0.0), ["turret"], {"turret": 1})
+	await _frames(10)
+	var fwd := d.forward_at(s0)
+	var side := fwd.cross(Vector3.UP).normalized()
+	for v in [a, b]:
+		var ws: WeaponSystem = null
+		for c in v.get_children():
+			if c is WeaponSystem:
+				ws = c
+		ws.aim_point = v.global_position + fwd * 120.0 + Vector3.UP * 1.0
+		ws.fire_primary = true
+	await _frames(14)
+	var pa := a.global_position
+	_cam(r, pa - side * 2.4 + fwd * 0.2 + Vector3.UP * 1.6, pa + fwd * 3.0 + Vector3.UP * 0.6, 50.0)
+	await _frames(1)
+	get_tree().paused = false
+	await _shot("b01_twin_mg_burst")
+	var pb := b.global_position
+	_cam(r, pb + side * 3.2 + fwd * 1.0 + Vector3.UP * 2.6, pb + fwd * 3.0 + Vector3.UP * 1.2, 50.0)
+	await _frames(1)
+	await _shot("b02_twin_turret_burst")
+	_cam(r, pa - fwd * 5.5 + Vector3.UP * 1.9, pa + fwd * 40.0, 55.0)
+	await _frames(1)
+	await _shot("b03_twin_tracers_from_behind")
 	g.queue_free()
 	await _frames(3)
 
