@@ -11,7 +11,6 @@
     "maria_fumaca": {"title": "Maria Fumaça", "artist": "Banda Black Rio", "year": 1977, "real": true, "fallback": "music_pega", "use": "title, pegas, final win"},
     "curvas_santos": {"title": "As Curvas da Estrada de Santos", "artist": "Roberto Carlos", "year": 1969, "real": true, "fallback": "music_noturno_calm", "use": "Chico's tape: cold open and his death"},
     "preciso_me_encontrar": {"title": "Preciso Me Encontrar", "artist": "Cartola", "year": 1976, "real": true, "fallback": "music_oficina", "use": "Juca after Chico is taken"},
-    "br3": {"title": "BR-3", "artist": "Tony Tornado", "year": 1970, "real": true, "fallback": "music_menu", "use": "Juca's name on air, the final line"},
     "nem_vem": {"title": "Nem Vem Que Não Tem", "artist": "Wilson Simonal", "year": 1967, "real": true, "fallback": "music_oficina", "use": "Seu Dito"},
     "som_sangue_raca": {"title": "Som, Sangue e Raça", "artist": "Dom Salvador e Abolição", "year": 1971, "real": true, "fallback": "music_perseguicao", "use": "first job, getaways"},
     "imunizacao": {"title": "Imunização Racional (Que Beleza)", "artist": "Tim Maia", "year": 1975, "real": true, "fallback": "music_noturno", "use": "Aterro at night"},

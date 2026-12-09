@@ -24,7 +24,7 @@ func _ready() -> void:
 		if t.cue == "":
 			unmatched.append(t.path.get_file())
 	print("   (no story cue, radio only: %s)" % [unmatched])
-	_ok(tr.size() - unmatched.size() >= 16, "the 16 real-song cues all found (%d)" % (tr.size() - unmatched.size()))
+	_ok(tr.size() - unmatched.size() >= 15, "the 15 real-song cues all found (%d)" % (tr.size() - unmatched.size()))
 	var cues := {}
 	for t in tr:
 		if t.cue != "":
@@ -52,5 +52,12 @@ func _ready() -> void:
 	_ok(ab.label.contains("Kilario"), "opening plays Daniel's song (%s)" % ab.label)
 	var mn: Dictionary = Story.music_stream("menu")
 	_ok(mn.label.contains("Futebol"), "title plays Daniel's song (%s)" % mn.label)
+	_ok(DevMusic.find("BR-3").is_empty(), "BR-3 is off the radio")
+	R.set_source("colecao", true)
+	Game.current_job = "prologo_chico"
+	R.resume()
+	await get_tree().create_timer(1.5).timeout
+	_ok(R.info().get("line2", "").contains("Futebol") and R._player.playing, "first job opens on its song: %s" % [R.info()])
+	Game.current_job = ""
 	print("colecao_test: %s (%d fails)" % ["OK" if fails == 0 else "FAILED", fails])
 	get_tree().quit(1 if fails else 0)
