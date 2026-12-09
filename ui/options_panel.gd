@@ -160,6 +160,11 @@ func _build() -> void:
 	vb.add_child(_sub("Modo da janela"))
 	_choice_row(vb, "window_mode", [["borderless", "Tela cheia sem borda"], ["fullscreen", "Tela cheia exclusiva"], ["windowed", "Janela"]], "borderless")
 	vb.add_child(UIStyle.label("F11 alterna janela e tela cheia.", 13, UIStyle.DIM))
+	vb.add_child(_sub("Escala da interface (menus, oficina e HUD; 100% se ajusta sozinha ao tamanho da janela)"))
+	var ui_opts: Array = []
+	for f in Game.UI_SCALES:
+		ui_opts.append([f, "100% (auto)" if is_equal_approx(f, 1.0) else "%d%%" % roundi(f * 100.0)])
+	_choice_row(vb, "ui_scale", ui_opts, 1.0)
 	_section("Imagem e desempenho")
 	vb.add_child(_sub("Escala 3D (abaixo de 100%, o mundo é desenhado menor e ampliado com FSR; para PCs mais lentos)"))
 	_choice_row(vb, "render_scale", [[1.0, "100% (nativa)"], [0.85, "85%"], [0.7, "70%"], [0.5, "50%"]], 1.0)

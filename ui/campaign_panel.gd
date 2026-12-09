@@ -6,11 +6,12 @@ extends VBoxContainer
 
 signal done
 
+const CAPTION_W := 240.0        ## caption column of the one-line option rows
 var start_button := ""          ## non-empty: a "start" button at the bottom (the new-career page)
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 8)
+	add_theme_constant_override("separation", 10)
 	_build()
 
 
@@ -32,18 +33,28 @@ func _build() -> void:
 		pr.add_child(b)
 	if cur == "":
 		pr.add_child(UIStyle.label("Personalizado", 15, UIStyle.ORANGE))
+	# One line per option (UI scale pass 2026-12-09): caption + hint on the left, the steps on the
+	# right, so the whole page fits the screen without scrolling.
 	for key in Game.CAMPAIGN_OPTIONS:
 		var o: Array = Game.CAMPAIGN_OPTIONS[key]
-		var head := HBoxContainer.new()
-		head.add_theme_constant_override("separation", 12)
-		add_child(head)
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 14)
+		add_child(line)
+		var cap := VBoxContainer.new()
+		cap.add_theme_constant_override("separation", 0)
+		cap.custom_minimum_size.x = CAPTION_W
+		cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(cap)
 		var l := UIStyle.label(o[0], 16, UIStyle.YELLOW)
 		l.add_theme_font_override("font", UIStyle.font("semi"))
-		head.add_child(l)
-		head.add_child(UIStyle.label(o[1], 13, UIStyle.DIM))
+		cap.add_child(l)
+		cap.add_child(UIStyle.wrap(o[1], 12, UIStyle.DIM, CAPTION_W))
 		var row := HFlowContainer.new()
 		row.add_theme_constant_override("h_separation", 6)
-		add_child(row)
+		row.add_theme_constant_override("v_separation", 6)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(row)
 		var now: Variant = Game.campaign.get(key, Game.CAMPAIGN_PRESETS.normal[key])
 		for step in o[2]:
 			var b := UIStyle.button(step[1], func():

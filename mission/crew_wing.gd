@@ -654,7 +654,7 @@ func _draw() -> void:
 	if run == null or run.player == null or run.state == "done":
 		return
 	var vs := canvas.size
-	var k := vs.y / 720.0
+	var k := UIStyle.hud_k()
 	var cam: Camera3D = run.cams.current_camera() if run.cams else null
 	var cine: bool = run.cams != null and run.cams.in_cinematic()
 	var font := UIStyle.font("head")

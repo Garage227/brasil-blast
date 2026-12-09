@@ -164,7 +164,7 @@ var last_result := {}               ## filled by the run, read by the debrief
 ## only render_scale (Escala 3D), dither_on (Pontilhado, midpoint strength), vsync and fps_cap touch it. Options lists every key a player sets.
 var settings := {"radio_source": "trilha", "tape": "fita_do_chico", "weather": true, "camera": "cockpit", "chase_zoom": 0, "cam_orbit": true, "pad_glyphs": "auto",
 	"render_scale": 1.0, "dither_on": false, "vsync": true, "fps_cap": 0, "mouse_sensitivity": 0.12, "master_volume": 1.0, "music_volume": 0.7, "sfx_volume": 0.9, "mirror": true,
-	"window_mode": "borderless", "window_size": [1600, 900], "gearbox": "auto",
+	"window_mode": "borderless", "window_size": [1600, 900], "gearbox": "auto", "ui_scale": 1.0,
 	"shake": 1.0, "rumble": true, "hitstop": true, "cinema": true, "difficulty": "normal", "assists": "standard"}
 const SETTINGS_REV := 2
 ## Keys from older builds that nothing reads any more (2026-12-07 options lockdown): the pixel
@@ -555,6 +555,9 @@ func apply_display() -> void:
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	if not root.size_changed.is_connected(_on_window_resized):
 		root.size_changed.connect(_on_window_resized)
+	if not root.size_changed.is_connected(apply_ui_scale):
+		root.size_changed.connect(apply_ui_scale)
+	apply_ui_scale()
 	# Running inside the editor's Game tab: the editor owns the window, so modes and sizes wait
 	# for the standalone game (F5 with embedding off, or the exported .exe).
 	if is_embedded():
@@ -575,6 +578,38 @@ func apply_display() -> void:
 			DisplayServer.window_set_size(size)
 			DisplayServer.window_set_position(DisplayServer.screen_get_position() + (screen - size) / 2)
 			_applying_size = false
+
+
+## UI SCALE (Daniel 2026-12-09: "too big UI scale, huge buttons, too much scrolling").
+## The menus were laid out on a 1280x720 canvas stretched by the window height, so every screen
+## showed only ~720 units of height: x2 at 1440p, x1.5 at 1080p. Now the canvas grows with the window:
+## Auto targets ~960 units of height on 1080p and up (1.125 px/unit at 1080p, 1.5 at 1440p, ultrawide
+## too: height decides, the width just gets more room), never less than the old 1280x720 canvas.
+## Options > Interface > Escala da interface (ui_scale, 0.75..1.5) multiplies Auto; 1.5 is about the
+## old size. Applied live through the root window's content_scale_factor, so every menu, the hub,
+## the garage and the HUD follow, and the 3D views (GameRoot.native_fit) stay at native resolution.
+const UI_SCALES := [0.75, 0.85, 1.0, 1.15, 1.3, 1.5]
+const UI_BASE := Vector2(1280.0, 720.0)
+
+
+## Screen pixels per canvas unit for a window of this size and a ui_scale.
+static func ui_unit(win: Vector2, user_scale: float) -> float:
+	if win.x <= 0.0 or win.y <= 0.0:
+		return 1.0
+	var target_h := clampf(win.y / 1.125, UI_BASE.y, 960.0) / clampf(user_scale, 0.5, 2.0)
+	target_h = minf(target_h, 1600.0)
+	return minf(win.y / target_h, minf(win.x / UI_BASE.x, win.y / UI_BASE.y))
+
+
+func apply_ui_scale() -> void:
+	var root := get_tree().root
+	var win := Vector2(root.size)
+	if win.x <= 0.0 or win.y <= 0.0:
+		return
+	var s0 := minf(win.x / UI_BASE.x, win.y / UI_BASE.y)
+	var f := ui_unit(win, float(settings.get("ui_scale", 1.0))) / s0
+	if absf(root.content_scale_factor - f) > 0.0005:
+		root.content_scale_factor = f
 
 
 static func is_embedded() -> bool:

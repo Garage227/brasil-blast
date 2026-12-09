@@ -105,7 +105,7 @@ func _build_car() -> void:
 func _fit() -> void:
 	var root := get_tree().root
 	var vis := root.get_visible_rect().size.y
-	var k := 1.0 if vis <= 0.0 else maxf(1.0, float(root.size.y) / vis)
+	var k := 1.0 if vis <= 0.0 else maxf(0.25, float(root.size.y) / vis)
 	_vp.size = Vector2i(maxi(16, int(size.x * k)), maxi(16, int(size.y * k)))
 
 

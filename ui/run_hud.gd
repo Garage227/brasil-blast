@@ -130,7 +130,7 @@ func _process(delta: float) -> void:
 	_update_pop(delta)
 	_hitm = maxf(0.0, _hitm - delta)
 	if run and run.player and canvas:
-		_update_zones(run.cams.current_camera() if run.cams else null, canvas.size, canvas.size.y / 720.0)
+		_update_zones(run.cams.current_camera() if run.cams else null, canvas.size, UIStyle.hud_k())
 	if callout_covering() or flair_covering():
 		cover_s += delta / maxf(Engine.time_scale, 0.01)
 	if not _callout.is_empty():
@@ -295,7 +295,7 @@ func callout_covering() -> bool:
 	if _callout.is_empty():
 		return false
 	var vs := canvas.size
-	var k := vs.y / 720.0
+	var k := UIStyle.hud_k()
 	return not _slot_free(_band(_callout_y(vs, k, int(44 * k)), 44 * k * 0.85, 34 * k, vs))
 
 
@@ -333,7 +333,7 @@ func flair_covering() -> bool:
 	if _flair.is_empty():
 		return false
 	var vs := canvas.size
-	var k := vs.y / 720.0
+	var k := UIStyle.hud_k()
 	return not _slot_free(_band(_flair_y(vs, k), 22 * k, 26 * k * _flair.size(), vs))
 
 
@@ -444,7 +444,7 @@ func _draw_hud() -> void:
 	if run == null or run.player == null:
 		return
 	var vs := canvas.size
-	var k := vs.y / 720.0
+	var k := UIStyle.hud_k()
 	var v := run.player
 	var cam := run.cams.current_camera() if run.cams else null
 	_dz = UIStyle.is_dossie()
@@ -809,7 +809,7 @@ func _frame(vs: Vector2) -> Rect2:
 func _plate(r: Rect2, col: Color, slant: float) -> void:
 	if r.size.x <= 0.0:
 		return
-	var k := canvas.size.y / 720.0
+	var k := UIStyle.hud_k()
 	var light := UIStyle._near(Color(col, 1.0), UIStyle.YELLOW)
 	if _dz and col.a > 0.3 and r.size.y > 14.0 * k and (light or col.get_luminance() < 0.15):
 		# Dossiê: dark plates become paper slips, manila ones file cards with a stamp rule.

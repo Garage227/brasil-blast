@@ -193,7 +193,8 @@ static func _on_paper_ground(n: Node) -> bool:
 	return false
 
 
-## Text sizes in the 1280x720 canvas (x1.5 at 1080p, x2 at 1440p). Nothing smaller than MIN.
+## Text sizes in canvas units (the canvas is sized by Game.apply_ui_scale: ~960 units tall on 1080p
+## and up at Escala 100%). Nothing smaller than MIN.
 const MIN := 14
 const SCALE := 1.18                 ## Saira Condensed is narrower than the old default font
 const SCALE_DOSSIE := 0.98          ## Courier Prime is much wider
@@ -215,6 +216,13 @@ static func font(name: String) -> Font:
 			f = ThemeDB.fallback_font
 		_fonts[name] = f
 	return _fonts[name]
+
+
+## HUD drawing factor in canvas units. The HUD used to scale itself by canvas height / 720, which
+## kept it at the old size whatever the canvas did; since the UI scale pass (2026-12-09) the canvas
+## itself carries the scale (Game.apply_ui_scale), so the HUD draws 1:1 and follows Escala da interface.
+static func hud_k() -> float:
+	return 1.0
 
 
 ## Options > Interface > Texto (1.0 normal, 1.15 grande).

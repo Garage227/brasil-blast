@@ -58,7 +58,7 @@ var _k := 1.0     ## screen pixels per canvas unit (canvas_items stretch: 2.0 on
 static func native_fit(c: Control) -> float:
 	var root := c.get_tree().root
 	var vis := root.get_visible_rect().size.y
-	var k := 1.0 if vis <= 0.0 else maxf(1.0, float(root.size.y) / vis)
+	var k := 1.0 if vis <= 0.0 else maxf(0.25, float(root.size.y) / vis)
 	c.anchor_left = 0.0
 	c.anchor_top = 0.0
 	c.anchor_right = k

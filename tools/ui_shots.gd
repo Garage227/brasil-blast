@@ -29,7 +29,7 @@ func _ready() -> void:
 	Game.condition["armour_front"] = 64.0
 	await _frames(2)
 	var shots := [
-		["menu", "u01_title"], ["hub", "u02_hub_phone", 0], ["hub", "u03_hub_map", 1], ["hub", "u04_hub_garage", 2],
+		["menu", "u01_title"], ["menu_page", "u01b_menu_campaign", "_campaign_page"], ["menu_page", "u01c_menu_options", "_options_page"], ["hub", "u02_hub_phone", 0], ["hub", "u03_hub_map", 1], ["hub", "u04_hub_garage", 2],
 		["hub", "u05_hub_ferro", 3], ["hub", "u06_hub_radio", 4], ["hub", "u07_hub_extras", 5], ["hub", "u08_hub_options", 6],
 		["debrief", "u09_debrief"], ["pause", "u10_pause"], ["pause_menu", "u11_pause_confirm"], ["run", "u12_hud_cockpit", "cockpit"],
 		["run", "u13_hud_chase", "chase"], ["news", "u14_debrief_news"], ["filecard", "u15_story_filecard"],
@@ -45,6 +45,17 @@ func _ready() -> void:
 				await _frames(8)
 				await _shot(s[1])
 				m.queue_free()
+			"menu_page":
+				var mp: Control = load("res://ui/main_menu.tscn").instantiate()
+				add_child(mp)
+				await _frames(4)
+				if s[2] == "_campaign_page":
+					mp.call(s[2], 1)
+				else:
+					mp.call(s[2])
+				await _frames(8)
+				await _shot(s[1])
+				mp.queue_free()
 			"hub":
 				var h: Control = load("res://ui/hub.tscn").instantiate()
 				add_child(h)
