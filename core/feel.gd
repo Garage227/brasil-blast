@@ -34,6 +34,10 @@ const CUT_HOSTILE_M := 60.0
 ## and the threats hold fire while one plays; one every FULL_GAP real seconds.
 const FULL_GAP := 12.0
 var _full_next := 0.0
+## Spectacle (Daniel 2026-12-09): a big multi-car pile-up or a wild single crash may pass `force`
+## to skip FULL_GAP, but never closer than FORCE_MIN_GAP to the last full cam's start.
+const FORCE_MIN_GAP := 5.0
+var _full_last := -100.0
 ## True while a full crash cam holds the player's car (RunController sets it each frame).
 var holding := false
 ## Head movement for the cockpit: a knock (local direction the head is thrown, strength 0..1)
@@ -168,11 +172,12 @@ func slowmo(seconds: float, scale := 0.3) -> void:
 ## A cinematic beat: slow-mo that eases back to full speed by about two thirds of the way, and
 ## (cut) a crash cam on `focus` that blends back into the player's own camera for the last third.
 ## At most one cut every few seconds so they stay special. Returns whether the cut played.
-func cinema(focus: Node3D, seconds := 1.0, scale := 0.3, cut := true, full := false) -> bool:
+func cinema(focus: Node3D, seconds := 1.0, scale := 0.3, cut := true, full := false, force := false) -> bool:
 	if not Game.settings.get("cinema", true) or focus == null:
 		return false
-	if full and cut and _t >= _full_next and not holding:
+	if full and cut and not holding and (_t >= _full_next or (force and _t >= _full_last + FORCE_MIN_GAP)):
 		_full_next = _t + FULL_GAP
+		_full_last = _t
 		_ramp_t = -1.0
 		_stop_left = 0.0
 		_cine_next = maxf(_cine_next, _t + 8.0)
