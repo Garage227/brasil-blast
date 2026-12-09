@@ -481,8 +481,27 @@ func _prewarm() -> void:
 	holder.process_mode = Node.PROCESS_MODE_DISABLED
 	add_child(holder)
 	var jobs := []
+	# Every traffic colour: CarArt bakes a template per model and paint (~100-180 ms cloud each), so
+	# the first car of each new colour was a mid-drive stall (perf pass 2026-12-09).
 	for k in Traffic.KINDS:
-		jobs.append([Traffic.KINDS[k].model, Traffic.scaled_tuning(Traffic.KINDS[k]), (Traffic.KINDS[k].colours as Array)[0], 4])
+		for col in Traffic.KINDS[k].colours:
+			jobs.append([Traffic.KINDS[k].model, Traffic.scaled_tuning(Traffic.KINDS[k]), col, 4])
+	# Bosses (and their crews) named by the job's objectives: Turíbio's car came in at 180 ms.
+	for o in def.objectives:
+		var bid := str((o.get("chefe", {}) as Dictionary).get("boss", "")) if o.get("chefe", null) is Dictionary else str(o.get("boss", ""))
+		if bid == "":
+			continue
+		var bd = load("res://mission/boss_def.gd").load_id(bid)
+		if bd == null:
+			continue
+		var bspec: Dictionary = ENEMY.get(bd.kind, {})
+		var btune: VehicleTuning = Traffic.scaled_tuning(Traffic.KINDS[bspec.body]) if bspec.has("body") else load("res://data/tuning/hero_coupe.tres")
+		jobs.append([bd.model if bd.model != "" else str(bspec.get("model", "sedan")), btune, bd.colour, 1])
+		# His crew comes in any enemy kind, all in his crew colour.
+		for ek in ENEMY:
+			var es: Dictionary = ENEMY[ek]
+			var etune: VehicleTuning = Traffic.scaled_tuning(Traffic.KINDS[es.body]) if es.has("body") else load("res://data/tuning/hero_coupe.tres")
+			jobs.append([str(es.model), etune, bd.crew_colour, 1])
 	for k in ENEMY:
 		var spec: Dictionary = ENEMY[k]
 		var tune: VehicleTuning
@@ -502,7 +521,7 @@ func _prewarm() -> void:
 			var cc: Array = rs.get("colour", [0.8, 0.8, 0.8])
 			jobs.append([str(rs.get("model", "sedan")), ctune, Color(cc[0], cc[1], cc[2]), 4])
 	for j in jobs:
-		var key := "%s|%.3f|%.3f" % [j[0], (j[1] as VehicleTuning).size.x, (j[1] as VehicleTuning).wheel_radius]
+		var key := "%s|%.3f|%.3f|%s" % [j[0], (j[1] as VehicleTuning).size.x, (j[1] as VehicleTuning).wheel_radius, (j[2] as Color).to_html()]
 		if _warmed.has(key):
 			continue
 		_warmed[key] = true
