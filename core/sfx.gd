@@ -2,7 +2,8 @@ extends Node
 ## Autoload "Sfx": every sound in the game. Most is synthesised by tools/make_audio*.py; recorded
 ## sounds (explosions, metal, ambience, radio) are cut from the Sonniss bundle by tools/import_dev_audio.py.
 ## A sound with numbered takes (explosion, explosion_2, ...) plays a random take each time.
-## Buses: Music and SFX under Master (volumes in Opções). One-shots come from a small pool of
+## Buses (Opções > Áudio has a slider for each): Master <- Music (Score + Radio), SFX (guns, crashes,
+## world, UI), Cars (engines, tyres, wind, sirens, gear clunks, backfires, cabin noise, rotors). One-shots come from a small pool of
 ## 3D players (positional) and 2D players (UI, radio). Music crossfades between tracks.
 
 const DIR := "res://audio/"
@@ -11,6 +12,7 @@ const LOOPS := ["sixrec_on_1000", "sixrec_on_2200", "sixrec_on_3800", "sixrec_on
 var _streams := {}
 var _pool3d: Array[AudioStreamPlayer3D] = []
 var _pool2d: Array[AudioStreamPlayer] = []
+var _pool_car: Array[AudioStreamPlayer3D] = []   ## one-shots from a car's own drivetrain (Cars bus)
 var _music_a: AudioStreamPlayer
 var _music_b: AudioStreamPlayer
 var _music_now := ""
@@ -38,7 +40,7 @@ var _warm_busy: Array[String] = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for bus in ["Music", "SFX", "Score"]:
+	for bus in ["Music", "SFX", "Score", "Cars"]:
 		if AudioServer.get_bus_index(bus) < 0:
 			AudioServer.add_bus()
 			var i := AudioServer.bus_count - 1
@@ -52,6 +54,13 @@ func _ready() -> void:
 		p.max_distance = 400.0
 		add_child(p)
 		_pool3d.append(p)
+	for i in 10:
+		var p := AudioStreamPlayer3D.new()
+		p.bus = "Cars"
+		p.unit_size = 12.0
+		p.max_distance = 400.0
+		add_child(p)
+		_pool_car.append(p)
 	for i in 6:
 		var p := AudioStreamPlayer.new()
 		p.bus = "SFX"
@@ -97,8 +106,12 @@ func _warm_step() -> void:
 			_warm_busy.append(p)
 
 
-## The late-90s card's mix: a short street slap on effects, a gentle glue compressor and a
-## limiter on the master so guns, engines and the band sit together loud without clipping.
+## The late-90s card's mix: a short street slap on effects, a gentle glue compressor on the
+## effects and on the cars, and a limiter on the master so guns, engines and the band sit together
+## loud without clipping. The compressors sit on the group buses, ahead of their faders (a bus's
+## volume is applied after its effects), so each Opções slider changes its group by the full amount.
+## (On the master, the compressor squeezed a slider's cut back down to a third above -14 dB: the
+## car volume "did nothing", Daniel 2026-12-09.)
 func _mix_chain() -> void:
 	var sfx := AudioServer.get_bus_index("SFX")
 	if AudioServer.get_bus_effect_count(sfx) == 0:
@@ -110,18 +123,25 @@ func _mix_chain() -> void:
 		rv.dry = 1.0
 		rv.predelay_msec = 18.0
 		AudioServer.add_bus_effect(sfx, rv)
+		AudioServer.add_bus_effect(sfx, _glue())
+	var cars := AudioServer.get_bus_index("Cars")
+	if AudioServer.get_bus_effect_count(cars) == 0:
+		AudioServer.add_bus_effect(cars, _glue())
 	var master := AudioServer.get_bus_index("Master")
 	if AudioServer.get_bus_effect_count(master) == 0:
-		var c := AudioEffectCompressor.new()
-		c.threshold = -14.0
-		c.ratio = 3.0
-		c.attack_us = 8000.0
-		c.release_ms = 180.0
-		c.gain = 2.0
-		AudioServer.add_bus_effect(master, c)
 		var lim := AudioEffectHardLimiter.new()
 		lim.ceiling_db = -0.8
 		AudioServer.add_bus_effect(master, lim)
+
+
+static func _glue() -> AudioEffectCompressor:
+	var c := AudioEffectCompressor.new()
+	c.threshold = -14.0
+	c.ratio = 3.0
+	c.attack_us = 8000.0
+	c.release_ms = 180.0
+	c.gain = 2.0
+	return c
 
 
 ## Radio chatter on screen: the band steps back for a moment, under a squelch.
@@ -139,6 +159,7 @@ func apply_volumes() -> void:
 	_set_bus("Master", float(s.get("master_volume", 1.0)))
 	_set_bus("Music", float(s.get("music_volume", 0.7)))
 	_set_bus("SFX", float(s.get("sfx_volume", 0.9)))
+	_set_bus("Cars", float(s.get("car_volume", 0.9)))
 
 
 func _set_bus(bus: String, v: float) -> void:
@@ -222,6 +243,16 @@ func _free_player(pool: Array) -> Node:
 ## Positional one-shot. min_gap stops machine-gun sounds from stacking into noise; gap_key
 ## (default: the name) lets each barrel of a twin gun keep its own gap, so both hits are heard.
 func at(name: String, pos: Vector3, volume_db := 0.0, pitch_jitter := 0.06, min_gap := 0.0, pitch := 1.0, gap_key := "") -> void:
+	_at(_pool3d, name, pos, volume_db, pitch_jitter, min_gap, pitch, gap_key)
+
+
+## Same, on the Cars bus: a car's own drivetrain (gear clunks, backfires). Its own pool, so no
+## player ever changes bus while it plays (see car_audio's signal-11 note).
+func car_at(name: String, pos: Vector3, volume_db := 0.0, pitch_jitter := 0.06, min_gap := 0.0, pitch := 1.0) -> void:
+	_at(_pool_car, name, pos, volume_db, pitch_jitter, min_gap, pitch)
+
+
+func _at(pool: Array, name: String, pos: Vector3, volume_db: float, pitch_jitter: float, min_gap: float, pitch: float, gap_key := "") -> void:
 	if not pos.is_finite():
 		return
 	var now := Time.get_ticks_msec() / 1000.0
@@ -229,7 +260,7 @@ func at(name: String, pos: Vector3, volume_db := 0.0, pitch_jitter := 0.06, min_
 	if min_gap > 0.0 and now - float(_last_play.get(gk, -10.0)) < min_gap:
 		return
 	_last_play[gk] = now
-	var p: AudioStreamPlayer3D = _free_player(_pool3d)
+	var p: AudioStreamPlayer3D = _free_player(pool)
 	p.stream = stream(_take(name))
 	p.volume_db = volume_db
 	p.pitch_scale = safe_pitch(pitch * (1.0 + randf_range(-pitch_jitter, pitch_jitter)))
@@ -333,10 +364,10 @@ func _layer_mix() -> void:
 		_calm.volume_db = _layer_vol - 2.0 + linear_to_db(maxf(_layer_fade * cos(a), 0.001))
 
 
-## A looping 3D player for a car (engine layers, tyres, siren).
-func loop_player(parent: Node3D, name: String, volume_db := 0.0) -> AudioStreamPlayer3D:
+## A looping 3D player (a car's engine layers, tyres, siren on "Cars"; crowds on "SFX").
+func loop_player(parent: Node3D, name: String, volume_db := 0.0, bus := "SFX") -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
-	p.bus = "SFX"
+	p.bus = bus
 	p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_PHYSICS_STEP   # cars whoosh past
 	p.unit_size = 10.0
 	p.max_distance = 300.0

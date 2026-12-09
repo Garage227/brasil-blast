@@ -4,6 +4,7 @@ extends Node3D
 ## slip, wind at speed, and a siren for police cars. The loops are recorded at 2,000 rpm.
 ## Each body has its own engine (six, V8, flat four, diesel, four); gear changes clunk, a
 ## lift at high revs (or a dying engine) backfires with a flash from the exhaust.
+## Everything here plays on the "Cars" bus (Opções > Áudio > Carros).
 ## Civilian traffic runs "lite": one engine loop and the tyres, heard only close by.
 
 const ENGINE := {"coupe": "engine", "wagon": "engine", "sedan": "engine", "rival": "v8", "cometa": "v8", "furacao": "v8", "viuva": "v8", "police_sedan": "v8",
@@ -51,30 +52,30 @@ func _ready() -> void:
 		eng = vehicle.engine_sound
 		rec = ""
 	if rec != "" and lite:
-		_on = Sfx.loop_player(self, rec + "_on_2200", -80.0)
+		_on = Sfx.loop_player(self, rec + "_on_2200", -80.0, "Cars")
 	else:
-		_on = Sfx.loop_player(self, eng + "_on", -80.0)
+		_on = Sfx.loop_player(self, eng + "_on", -80.0, "Cars")
 	if rec != "" and not lite:
 		_on.volume_db = -80.0
 		for r in REC_ON:
-			var p := Sfx.loop_player(self, "%s_on_%d" % [rec, int(r)], -80.0)
+			var p := Sfx.loop_player(self, "%s_on_%d" % [rec, int(r)], -80.0, "Cars")
 			p.seek(randf() * 2.5)
 			_rec_on.append([p, r])
 		for r in REC_OFF:
-			var p := Sfx.loop_player(self, "%s_off_%d" % [rec, int(r)], -80.0)
+			var p := Sfx.loop_player(self, "%s_off_%d" % [rec, int(r)], -80.0, "Cars")
 			p.seek(randf() * 2.5)
 			_rec_off.append([p, r])
-	_tyre = Sfx.loop_player(self, "tyre_squeal", -80.0)
+	_tyre = Sfx.loop_player(self, "tyre_squeal", -80.0, "Cars")
 	if lite:
 		for p in [_on, _tyre]:
 			p.max_distance = 90.0
 			p.unit_size = 6.0
 	else:
-		_off = Sfx.loop_player(self, eng + "_off", -80.0)
-		_wind = Sfx.loop_player(self, "wind", -80.0)
-		_gravel = Sfx.loop_player(self, "skid_gravel", -80.0)
+		_off = Sfx.loop_player(self, eng + "_off", -80.0, "Cars")
+		_wind = Sfx.loop_player(self, "wind", -80.0, "Cars")
+		_gravel = Sfx.loop_player(self, "skid_gravel", -80.0, "Cars")
 	if siren:
-		_siren = Sfx.loop_player(self, "siren", -6.0)
+		_siren = Sfx.loop_player(self, "siren", -6.0, "Cars")
 		var g := -vehicle.tuning.com_height
 		for c in [Color(1, 0.1, 0.05), Color(0.15, 0.3, 1.0)]:
 			var l := OmniLight3D.new()
@@ -186,7 +187,7 @@ func _shift_and_pops(rpm: float, thr: float, delta: float) -> void:
 	var red: float = vehicle.tuning.redline_rpm
 	if vehicle.gear != _gear:
 		if _gear >= 1 and vehicle.gear >= 1:
-			Sfx.at("shift", global_position, -8.0 if vehicle.team == 0 else -14.0, 0.08)
+			Sfx.car_at("shift", global_position, -8.0 if vehicle.team == 0 else -14.0, 0.08)
 			# Upshift at high revs: a pop as the throttle closes.
 			if vehicle.gear > _gear and rpm > red * 0.8 and _rng.randf() < 0.35:
 				_pop()
@@ -209,7 +210,7 @@ func _pop() -> void:
 	_pop_cd = 0.35
 	var t := vehicle.tuning
 	var exhaust := Vector3(0.45, -t.com_height + 0.35, t.size.z * 0.5 + 0.1)
-	Sfx.at("backfire", vehicle.global_transform * exhaust, -2.0 if vehicle.team == 0 else -6.0, 0.15)
+	Sfx.car_at("backfire", vehicle.global_transform * exhaust, -2.0 if vehicle.team == 0 else -6.0, 0.15)
 	Effects.muzzle_flash(vehicle, exhaust)
 
 

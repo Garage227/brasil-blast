@@ -1,13 +1,28 @@
 class_name OptionsPanel
 extends VBoxContainer
-## Camera, volumes, mouse, display: shared by the main menu and the hub. Saves on change.
+## Opções in tabs: Vídeo, Áudio, Jogo, Interface, Controles. Shared by the main menu, the hub and
+## the pause menu. Saves on change. Vídeo opens first, so the resolution list and the window mode
+## are on screen the moment Options opens (Daniel's standing rule).
+## Tabs: Q / E and LB / RB on their own (main menu, pause). Inside the hub, whose own tabs already
+## take Q / E and LB / RB, the Options tabs move with Z / C and LT / RT ("inner").
+
+const TABS := [["video", "Vídeo"], ["audio", "Áudio"], ["jogo", "Jogo"], ["interface", "Interface"], ["controles", "Controles"]]
+## A tab to open on next time (the UI style picker rebuilds every screen and reopens Options).
+static var reopen_tab := ""
+
+var tab := "video"
+var inner := false             ## nested under the hub's tabs: Z / C and LT / RT switch
+var _trig := [false, false]    ## LT / RT held (edge detection on the analogue triggers)
+var _tab_bar: Control
 
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 10)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if reopen_tab != "":
+		tab = reopen_tab
+		reopen_tab = ""
 	_build()
-
 
 
 var career := false            ## shown under the campaign options (hub, pause in a career): no global difficulty row
@@ -43,7 +58,10 @@ func _input(event: InputEvent) -> void:
 		elif event is InputEventJoypadMotion:
 			get_viewport().set_input_as_handled()
 		return
-	if _listening == "" or not (event is InputEventKey and event.pressed):
+	if _listening == "":
+		_tab_input(event)
+		return
+	if not (event is InputEventKey and event.pressed):
 		return
 	get_viewport().set_input_as_handled()
 	if event.physical_keycode != KEY_ESCAPE:
@@ -54,6 +72,140 @@ func _input(event: InputEvent) -> void:
 		Game.save_settings()
 	_listening = ""
 	_build.call_deferred()
+
+
+func _tab_input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	var step := 0
+	if event is InputEventKey and event.pressed and not event.echo:
+		var k: int = event.physical_keycode
+		if k == (KEY_Z if inner else KEY_Q):
+			step = -1
+		elif k == (KEY_C if inner else KEY_E):
+			step = 1
+	elif event is InputEventJoypadButton and event.pressed and not inner:
+		if event.button_index == JOY_BUTTON_LEFT_SHOULDER:
+			step = -1
+		elif event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+			step = 1
+	elif event is InputEventJoypadMotion and event.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		var i := 0 if event.axis == JOY_AXIS_TRIGGER_LEFT else 1
+		var down: bool = event.axis_value > 0.6
+		if down and not _trig[i]:
+			step = -1 if i == 0 else 1
+		_trig[i] = down if down or event.axis_value < 0.3 else _trig[i]
+	if step == 0:
+		return
+	get_viewport().set_input_as_handled()
+	var at := 0
+	for i in TABS.size():
+		if TABS[i][0] == tab:
+			at = i
+	_open_tab(TABS[wrapi(at + step, 0, TABS.size())][0], GameInput.using_pad)
+
+
+func _open_tab(id: String, focus := false, from_bar := false) -> void:
+	if id == tab:
+		return
+	tab = id
+	Sfx.ui("ui_click", -12.0)
+	_build.call_deferred()          # never free the pressed tab button inside its own signal
+	if from_bar and GameInput.using_pad:
+		_focus_tab_button.call_deferred()
+	elif focus:
+		_focus_first.call_deferred()
+
+
+func _focus_tab_button() -> void:
+	for t in TABS.size():
+		if TABS[t][0] == tab and _tab_bar:
+			var row := _tab_bar.get_child(0)
+			var b := row.get_child(t + 1) as Control
+			if b:
+				b.grab_focus()
+
+
+## Pad: land on the first control of the new tab, so the stick works straight away.
+func _focus_first() -> void:
+	for c in get_children():
+		if c == _tab_bar or c.is_queued_for_deletion():
+			continue
+		var b := _first_focusable(c)
+		if b:
+			b.grab_focus()
+			return
+
+
+static func _first_focusable(n: Node) -> Control:
+	if n is Control and (n as Control).focus_mode == Control.FOCUS_ALL and n.is_visible_in_tree() and not (n is Button and (n as Button).disabled):
+		return n
+	for c in n.get_children():
+		var f := _first_focusable(c)
+		if f:
+			return f
+	return null
+
+
+## The tab strip: prompt, one plate per tab (the open one marked), prompt, then the stripe.
+func _tabs_row() -> Control:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 8)
+	v.add_child(row)
+	var prev := UIGlyph.new()
+	prev.action = "subtab_prev" if inner else "tab_prev"
+	prev.size_px = UIStyle.px(16) + 6
+	row.add_child(prev)
+	for t in TABS:
+		var b := UIStyle.button(t[1].to_upper(), func(): _open_tab(t[0], false, true), true, 132)
+		b.add_theme_font_override("font", UIStyle.font("head"))
+		if t[0] == tab:
+			UIStyle.mark_chosen(b)
+		row.add_child(b)
+	var nxt := UIGlyph.new()
+	nxt.action = "subtab_next" if inner else "tab_next"
+	nxt.size_px = UIStyle.px(16) + 6
+	row.add_child(nxt)
+	v.add_child(UIStyle.stripes(520, 6))
+	return v
+
+
+## A volume slider with its caption: the label follows the knob live; the value is saved when
+## the drag ends or the slider loses focus (pad and arrow keys never "drag").
+func _volume(vb: Control, key: String, caption: String, hint: String, default: float) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	vb.add_child(row)
+	var lab := _sub("")
+	lab.custom_minimum_size.x = 170
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var paint := func(v: float): lab.text = "%s  %d%%" % [caption, roundi(v * 100.0)]
+	paint.call(float(Game.settings.get(key, default)))
+	row.add_child(lab)
+	var vs := HSlider.new()
+	vs.min_value = 0.0
+	vs.max_value = 1.0
+	vs.step = 0.05
+	vs.value = float(Game.settings.get(key, default))
+	vs.custom_minimum_size = Vector2(300, 26)
+	vs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	vs.focus_mode = Control.FOCUS_ALL
+	vs.value_changed.connect(func(v):
+		Game.settings[key] = v
+		Sfx.apply_volumes()
+		paint.call(v))
+	vs.drag_ended.connect(func(_c): Game.save_settings())
+	vs.focus_exited.connect(func(): Game.save_settings())
+	row.add_child(vs)
+	if hint != "":
+		var h := UIStyle.label(hint, 13, UIStyle.DIM)
+		h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		h.custom_minimum_size.x = 260
+		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(h)
 
 
 ## A row of buttons that sets one display setting, applies it and saves.
@@ -79,6 +231,7 @@ func _choice_row(parent: Control, key: String, options: Array, default: Variant 
 			if key == "ui_style":
 				UIStyle.apply_style()
 				UIStyle.reopen_page = "options"
+				reopen_tab = tab
 				_retheme()
 				UIStyle.restyle_screens()
 			_build.call_deferred())
@@ -147,8 +300,19 @@ func _retheme() -> void:
 
 func _build() -> void:
 	for c in get_children():
+		remove_child(c)
 		c.queue_free()
-	var vb := self
+	_tab_bar = _tabs_row()
+	add_child(_tab_bar)
+	match tab:
+		"audio": _audio_tab(self)
+		"jogo": _jogo_tab(self)
+		"interface": _interface_tab(self)
+		"controles": _controles_tab(self)
+		_: _video_tab(self)
+
+
+func _video_tab(vb: Control) -> void:
 	_section("Tela e resolução")
 	var screen := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())
 	var mode := str(Game.settings.get("window_mode", "borderless"))
@@ -176,6 +340,18 @@ func _build() -> void:
 	_choice_row(vb, "vsync", [[true, "Ligada (sem cortes na imagem)"], [false, "Desligada (menos atraso)"]], true)
 	vb.add_child(_sub("Limite de quadros por segundo"))
 	_choice_row(vb, "fps_cap", [[0, "Sem limite"], [30, "30"], [60, "60"], [120, "120"], [144, "144"]], 0)
+
+
+func _audio_tab(vb: Control) -> void:
+	_section("Volume")
+	_volume(vb, "master_volume", "Volume geral", "", 1.0)
+	_volume(vb, "music_volume", "Música", "Trilha sonora, rádio do carro e fitas.", 0.7)
+	_volume(vb, "sfx_volume", "Efeitos", "Tiros, batidas, explosões, lataria, rua, chuva, vozes e menus.", 0.9)
+	_volume(vb, "car_volume", "Carros", "Motores, pneus, vento, sirenes, marchas, escapamento e o ronco da cabine.", 0.9)
+	vb.add_child(UIStyle.label("Setas ou analógico ajustam o volume selecionado; o som muda na hora.", 13, UIStyle.DIM))
+
+
+func _jogo_tab(vb: Control) -> void:
 	_section("Câmera")
 	vb.add_child(_sub("Câmera padrão nos trampos (%s troca só durante o trampo)" % GameInput.key_name("camera_toggle")))
 	var cam_row := HBoxContainer.new()
@@ -210,6 +386,9 @@ func _build() -> void:
 	_choice_row(vb, "cinema", [[true, "Câmera lenta nas batidas"], [false, "Sem câmera lenta"]])
 	vb.add_child(_sub("Tempo nos trampos (chuva deixa a pista lisa e paga adicional)"))
 	_choice_row(vb, "weather", [[true, "Clima variável: sol, nublado, chuva, temporal"], [false, "Sempre céu limpo"]])
+
+
+func _interface_tab(vb: Control) -> void:
 	_section("Interface")
 	vb.add_child(_sub("Estilo da interface (playtest: F10 troca em qualquer tela)"))
 	_choice_row(vb, "ui_style", [["faixa_dossie", "Faixa + Dossiê"], ["faixa", "Faixa"], ["dossie", "Dossiê"]], "faixa_dossie")
@@ -221,18 +400,9 @@ func _build() -> void:
 	_choice_row(vb, "show_perf", [[false, "Escondido"], [true, "Mostrar FPS e resolução"]], false)
 	vb.add_child(_sub("Botões na tela"))
 	_choice_row(vb, "pad_glyphs", [["auto", "Detectar controle"], ["xbox", "Xbox"], ["playstation", "PlayStation"], ["nintendo", "Nintendo"]])
-	_section("Som")
-	for vol in [["master_volume", "Volume geral", 1.0], ["music_volume", "Volume da música", 0.7], ["sfx_volume", "Volume dos efeitos", 0.9]]:
-		vb.add_child(UIStyle.label("%s: %d%%" % [vol[1], roundi(float(Game.settings.get(vol[0], vol[2])) * 100)], 18, UIStyle.AMBER))
-		var vs := HSlider.new()
-		vs.min_value = 0.0
-		vs.max_value = 1.0
-		vs.step = 0.05
-		vs.value = Game.settings.get(vol[0], vol[2])
-		vs.custom_minimum_size.x = 300
-		vs.value_changed.connect(func(v): Game.settings[vol[0]] = v; Sfx.apply_volumes())
-		vs.drag_ended.connect(func(_c): Game.save_settings(); _build.call_deferred())
-		vb.add_child(vs)
+
+
+func _controles_tab(vb: Control) -> void:
 	_section("Controles")
 	vb.add_child(_sub("Sensibilidade do mouse: %.2f" % Game.settings.mouse_sensitivity))
 	var sl := HSlider.new()
@@ -240,7 +410,8 @@ func _build() -> void:
 	sl.max_value = 0.4
 	sl.step = 0.01
 	sl.value = Game.settings.mouse_sensitivity
-	sl.custom_minimum_size.x = 300
+	sl.custom_minimum_size.x = 420
+	sl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	sl.value_changed.connect(func(v): Game.settings.mouse_sensitivity = v)
 	sl.drag_ended.connect(func(_c): Game.save_settings(); _build.call_deferred())
 	vb.add_child(sl)
@@ -290,7 +461,7 @@ func _pad_section(vb: Control) -> void:
 		row.add_child(b)
 	vb.add_child(_sub("Botões do controle (escolha e aperte o novo botão; Start ou Esc cancela)"))
 	var pg := GridContainer.new()
-	pg.columns = 4
+	pg.columns = 2 if size.x < 1060.0 else 4    # fits the main menu page (Controles tab)
 	pg.add_theme_constant_override("h_separation", 10)
 	vb.add_child(pg)
 	var m := GameInput.pad_map()
@@ -302,7 +473,7 @@ func _pad_section(vb: Control) -> void:
 		pg.add_child(UIStyle.button(t, func():
 			_listening_pad = a
 			_build.call_deferred(), true, 150))
-	vb.add_child(UIStyle.wrap("Trocar um botão já usado troca os dois de lugar. Gatilhos: RT acelera, LT freia e dá ré; analógico esquerdo esterça, direito mira. Paletas traseiras (Elite, DualSense Edge, Steam Deck) repetem A, X, B e RB quando o controle as informa.", 13, UIStyle.DIM, 1100))
+	vb.add_child(UIStyle.wrap("Trocar um botão já usado troca os dois de lugar. Gatilhos: RT acelera, LT freia e dá ré; analógico esquerdo esterça, direito mira. Paletas traseiras (Elite, DualSense Edge, Steam Deck) repetem A, X, B e RB quando o controle as informa.", 13, UIStyle.DIM, 680))
 	vb.add_child(UIStyle.button("Restaurar botões do esquema", func():
 		GameInput.reset_pad_binds()
 		Game.save_settings()
