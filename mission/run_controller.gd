@@ -91,6 +91,11 @@ var _horn_next := -1.0         ## Porto: seconds to the next ship horn across th
 var embedded := false           ## test harness: don't change scenes at the end
 static var force_autoplay := false
 static var force_embedded := false
+## Seamless start (Daniel 2026-12-09: "load first level under the cutscene so we go seamlessly to
+## the cockpit"): a run built while `hold` is set stops after the build, hidden and switched off,
+## until release() starts it (radio, music, beds, mouse). ui/loading_card.gd drives it.
+static var hold := false
+var held := false
 var _radio_done := {}
 var traffic: Traffic
 var roadblocks := []               ## [s, [parked police], released]
@@ -111,13 +116,15 @@ var weather_kind := "clear"          ## Weather.KINDS key for this run
 var weather: Weather
 var env: Environment
 var sun: DirectionalLight3D
+var mirror_sun: DirectionalLight3D
 ## Tyres per enemy kind: civilians and basic enemies run street radials; armoured cargo and
 ## the bosses run solid tyres, the patrol cars and the Major's fastback run-flats.
 const ENEMY_TYRES := {"van": "runflat", "patrol": "runflat", "blindado": "blindado", "coronel": "runflat"}
 
 
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_PAUSABLE
+	held = hold
+	process_mode = Node.PROCESS_MODE_DISABLED if held else Node.PROCESS_MODE_PAUSABLE
 	_rng.randomize()
 	add_child(_LOD.new())                 # distance culling for AI car detail and road props
 	civilians = _CIV.new()                # people dive clear; civilian tally for the feel log
@@ -264,6 +271,24 @@ func _ready() -> void:
 		state = "countdown"
 		countdown = 4.0
 		_hold_all(true)
+	if held:
+		return
+	_begin()
+
+
+## The held run goes live: same frame as the cut from the opening's last shot.
+func release() -> void:
+	if not held:
+		return
+	held = false
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+	_begin()
+
+
+## The start of play: radio call, score, the radio dial, street beds, the mouse.
+func _begin() -> void:
+	var night: bool = _tod() == "night"
+	var dens: int = traffic.target_count if traffic else 0
 	radio("start")
 	if def.type == "pega" and not Game.quick_mode:
 		# Engines only off the line (ch1 review v2): the pega cue comes in 6 s after the go.
@@ -379,8 +404,17 @@ func _environment(tod: String) -> void:
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 120.0
+	# The mirrors see a shadowless twin of the sun instead of the sun itself: each mirror render
+	# otherwise redraws the sun's shadow map (mirror draw calls fell ~55%, 2026-12-09 perf pass).
+	sun.layers = CarCameras.SUN_LAYER
 	add_child(sun)
 	Atmosphere.apply(env, sun, tod, weather_kind)
+	mirror_sun = DirectionalLight3D.new()
+	mirror_sun.name = "MirrorSun"
+	mirror_sun.shadow_enabled = false
+	mirror_sun.layers = CarCameras.MIRROR_SUN_LAYER
+	sun.add_child(mirror_sun)
+	_sync_mirror_sun()
 
 
 # ---------------------------------------------------------------- spawning
@@ -457,8 +491,27 @@ func _prewarm() -> void:
 	holder.process_mode = Node.PROCESS_MODE_DISABLED
 	add_child(holder)
 	var jobs := []
+	# Every traffic colour: CarArt bakes a template per model and paint (~100-180 ms cloud each), so
+	# the first car of each new colour was a mid-drive stall (perf pass 2026-12-09).
 	for k in Traffic.KINDS:
-		jobs.append([Traffic.KINDS[k].model, Traffic.scaled_tuning(Traffic.KINDS[k]), (Traffic.KINDS[k].colours as Array)[0], 4])
+		for col in Traffic.KINDS[k].colours:
+			jobs.append([Traffic.KINDS[k].model, Traffic.scaled_tuning(Traffic.KINDS[k]), col, 4])
+	# Bosses (and their crews) named by the job's objectives: Turíbio's car came in at 180 ms.
+	for o in def.objectives:
+		var bid := str((o.get("chefe", {}) as Dictionary).get("boss", "")) if o.get("chefe", null) is Dictionary else str(o.get("boss", ""))
+		if bid == "":
+			continue
+		var bd = load("res://mission/boss_def.gd").load_id(bid)
+		if bd == null:
+			continue
+		var bspec: Dictionary = ENEMY.get(bd.kind, {})
+		var btune: VehicleTuning = Traffic.scaled_tuning(Traffic.KINDS[bspec.body]) if bspec.has("body") else load("res://data/tuning/hero_coupe.tres")
+		jobs.append([bd.model if bd.model != "" else str(bspec.get("model", "sedan")), btune, bd.colour, 1])
+		# His crew comes in any enemy kind, all in his crew colour.
+		for ek in ENEMY:
+			var es: Dictionary = ENEMY[ek]
+			var etune: VehicleTuning = Traffic.scaled_tuning(Traffic.KINDS[es.body]) if es.has("body") else load("res://data/tuning/hero_coupe.tres")
+			jobs.append([str(es.model), etune, bd.crew_colour, 1])
 	for k in ENEMY:
 		var spec: Dictionary = ENEMY[k]
 		var tune: VehicleTuning
@@ -478,7 +531,7 @@ func _prewarm() -> void:
 			var cc: Array = rs.get("colour", [0.8, 0.8, 0.8])
 			jobs.append([str(rs.get("model", "sedan")), ctune, Color(cc[0], cc[1], cc[2]), 4])
 	for j in jobs:
-		var key := "%s|%.3f|%.3f" % [j[0], (j[1] as VehicleTuning).size.x, (j[1] as VehicleTuning).wheel_radius]
+		var key := "%s|%.3f|%.3f|%s" % [j[0], (j[1] as VehicleTuning).size.x, (j[1] as VehicleTuning).wheel_radius, (j[2] as Color).to_html()]
 		if _warmed.has(key):
 			continue
 		_warmed[key] = true
@@ -682,7 +735,15 @@ func _hold_all(on: bool) -> void:
 
 # ---------------------------------------------------------------- loop
 
+func _sync_mirror_sun() -> void:
+	if mirror_sun and sun:
+		mirror_sun.light_energy = sun.light_energy
+		mirror_sun.light_color = sun.light_color
+		mirror_sun.visible = sun.visible
+
+
 func _physics_process(delta: float) -> void:
+	_sync_mirror_sun()
 	t += delta
 	if t < 0.05:
 		_protect_links()

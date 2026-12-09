@@ -191,7 +191,7 @@ func _ready() -> void:
 	chase_cam.name = "ChaseCam"
 	chase_cam.fov = chase_fov
 	chase_cam.far = 9000.0
-	chase_cam.cull_mask = 0xFFFFF & ~4        # no cockpit frame
+	chase_cam.cull_mask = 0xFFFFF & ~4 & ~MIRROR_SUN_LAYER        # no cockpit frame
 	add_child(chase_cam)
 	cockpit_cam = Camera3D.new()
 	cockpit_cam.doppler_tracking = Camera3D.DOPPLER_TRACKING_PHYSICS_STEP
@@ -199,14 +199,14 @@ func _ready() -> void:
 	cockpit_cam.fov = cockpit_fov
 	cockpit_cam.near = 0.05
 	cockpit_cam.far = 9000.0
-	cockpit_cam.cull_mask = 0xFFFFF & ~(2 | 8)   # no greenhouse shell or own outside mirror from inside
+	cockpit_cam.cull_mask = 0xFFFFF & ~(2 | 8) & ~MIRROR_SUN_LAYER   # no greenhouse shell or own outside mirror from inside
 	add_child(cockpit_cam)
 	chase_cam.current = true
 	cine_cam = Camera3D.new()
 	cine_cam.name = "CineCam"
 	cine_cam.fov = 58.0
 	cine_cam.far = 9000.0
-	cine_cam.cull_mask = 0xFFFFF & ~(4 | 8)
+	cine_cam.cull_mask = 0xFFFFF & ~(4 | 8) & ~MIRROR_SUN_LAYER
 	add_child(cine_cam)
 	set_chase_zoom(int(Game.settings.get("chase_zoom", 0)))
 	mirror_on = Game.settings.get("mirror", true)
@@ -552,6 +552,9 @@ func _cabin_bed(delta: float) -> void:
 ## take turns: the centre mirror one frame, both side mirrors the next, so each refreshes at half
 ## the frame rate (60 Hz at 120 fps) and a frame draws one or two mirrors, never three.
 const MIRROR_FAR := 320.0
+## The sun lights every camera but the mirrors; the mirrors get its shadowless twin (RunController).
+const SUN_LAYER := 1 << 19
+const MIRROR_SUN_LAYER := 1 << 18
 var _mirror_tick := 0
 
 
@@ -654,7 +657,7 @@ func _mirror_view(n: String, size: Vector2i, fov: float, near: float, mask: int)
 	cam.fov = fov
 	cam.near = near
 	cam.far = MIRROR_FAR
-	cam.cull_mask = mask
+	cam.cull_mask = mask & ~SUN_LAYER
 	vp.add_child(cam)
 	cam.current = true
 	return cam

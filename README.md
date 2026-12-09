@@ -284,51 +284,155 @@ First job: **Cerco no Cais** (`porto_cais`), Lia in the oficina's caçamba with 
 
 ## Layout
 
+Folders (2026-12-09; every runtime script, with the first line of its own doc comment, below):
+
 ```
-core/game_input.gd        input map, registered in code (autoload GameInput)
-vehicle/vehicle_tuning.gd VehicleTuning Resource: every handling number from the spec
-data/tuning/hero_coupe.tres the hero car's tuning (edit here or live with F4)
-vehicle/vehicle.gd        BBVehicle: RigidBody3D + 4 raycast wheels, tyres, drivetrain, assists, damage hooks
-art/car_art.gd            CarArt: builds each game car from its spec, fits it to the vehicle's axles, wear/burn, wheels
-art/car_fleet.gd          CarFleet: a LoftCar spec per model kind + the data-driven skin painter
-art/car_specs.gd          CarSpecs: the look-dev hero, beetle, sedan and police wagon, shared paint helpers
-art/loft_car.gd           LoftCar: lofted body meshes (lower + glasshouse), bumpers, wheels, materials
-art/pixel_paint.gd        PixelPaint: tiny-image painter (pixels, text, plates, grime) for every skin
-art/car_paint.gdshader    painted car shader: object-space projection, chrome/glass/lamp ids, wear, burnt
-art/interior_paint.gd     cockpit textures (vinyl, pleats, wood, aluminium, dials, radio) and per-car trim themes
-art/city_kit.gd           CityKit: facade/shop/warehouse/pavement/ground texture library, merged per texture
-vehicle/car_model.gd      old greybox bodies (unused in game now; kept for reference)
-vehicle/cockpit_interior.gd full cockpit: textured dash, numbered speedo/tacho, radio, figa charm, turning wheel (cockpit cam only)
-vehicle/car_audio.gd      engine/tyre/wind loops per car, police siren and light bar
-core/sfx.gd               autoload Sfx: buses, pooled players, music crossfade
-tools/make_audio.py       synthesises every sound and both music tracks
-vehicle/player_driver.gd  keyboard + gamepad → vehicle inputs (keyboard steer rate per spec)
-camera/car_cameras.gd     chase cam (default) and cockpit cam
-track/test_track.gd       the nine zones, built in code from track/track_kit.gd
-track/zone_logger.gd      zone timing + CSV
-ui/telemetry_overlay.gd   F3 overlay with 10 s graph strip
-ui/tuning_panel.gd        F4 live tuning panel
-tools/autotest.gd         headless physics regression (see below)
-tools/screenshot.gd       renders the screenshots used in reports
-render/game_root.gd       low-res SubViewport pipeline, pixel scale, PS1 dial
-render/retro.gdshader     flat shading + vertex colour + vertex snap
-render/atmosphere.gd      noon / dusk / night presets
-core/game_state.gd        autoload Game: cash, reputation, tier, parts, salvage, weapons, save/load
-mission/mission_def.gd    MissionDef resource; jobs in data/missions/*.tres (tools/make_missions.gd)
-mission/run_controller.gd one job start to finish: district, spawns, objectives, heat, salvage, result
-mission/run.tscn          GameRoot (low-res pipeline) around mission/run_world.tscn
-world/district.gd         corridor districts built in code around a Curve3D (aterro, lapa)
-vehicle/ai_driver.gd      spline AI: cruise, flee, escort, pursue/ram, race; passenger shooting
-combat/weapon_system.gd   hood MG (±12° gimbal), roof turret (360°), mines, enemy passenger SMG; hitscan
-combat/mine.gd            rear mine: arms, triggers on any car, blast from below (armour takes 1/3), lift and slow
-tools/combat_test.gd      headless check: mines catch chasing police; a wrecked cop brings heat + 2 cars
-combat/player_gunner.gd   mouse / right-stick aim relative to the car, cockpit head follow
-combat/effects.gd         tracers, muzzle flash, sparks, explosions, wreck smoke
-ui/hub.gd                 phone, garage, ferro-velho, options
-ui/run_hud.gd             first-person HUD and pause menu
-ui/debrief.gd             result screen, settles the run into the save
-tools/loop_test.gd        headless playthrough of the whole loop (AI drives and shoots for you)
-tools/loop_shots.gd       screenshots of hub, runs, garage, debrief
+art/       cars, people, cockpits, city kit, splash art, effects art (built in code from specs)
+audio/     recorded and synthesised sound, radio, music cues (docs/AUDIO_MIX.md for levels)
+camera/    chase + cockpit cameras, mirrors, crash and event cams
+combat/    guns, mines, gunner aim, effects, combat director
+core/      autoloads: Game (save, economy), Sfx, Story, CarRadio, GameInput, Feel
+data/      missions, zones, bosses, tuning, story roteiro, splash/tips/music JSON
+docs/      COMPLIANCE (every outside asset), STORY_FORMAT, STORY_MAP, AUDIO_MIX
+i18n/      menu translations (EN/ES)
+lookdev/   art test scenes (not exported)
+mission/   run controller and its helpers, mission defs, zone jobs, civilians
+render/    GameRoot pipeline, grade, sky, skyline, dynamic resolution (res_governor)
+tools/     headless tests, tracers and screenshot tools (not exported); see "Headless autotest"
+track/     the feel test track
+ui/        menus, hub, HUD, debrief, options, cutscene player and stages, loading card
+vehicle/   BBVehicle, tuning, AI and player drivers, car audio, cockpit interior
+world/     districts, zones, traffic, landmarks, weather, ocean, street props
+```
+
+Rule for new scripts used at run time: reference them with `preload("res://...")`, not their
+class_name (the .bat run has no editor scan to refresh the class cache).
+
+Perf tools: `tools/hitch_trace` (frames over 40 ms in a job, with what entered the tree),
+`tools/cine_hitch` (the same for a cutscene; run without --fixed-fps), `tools/perf_sweep`,
+`tools/mem_census`, `tools/held_run_test` (seamless cold-open hand-off).
+
+```
+art/car_art.gd                     Game-side car art: builds the painted, lofted model for a vehicle model kind and fits it to
+art/car_fleet.gd                   Every car in the game as a LoftCar spec: the four look-dev cars plus the rest of the
+art/car_fx.gd                      Cars sitting on the road and kicking it up (Daniel 2026-12-09: "stronger shadows under cars,
+art/car_glass.gd                   Real tinted glass for a car that carries people: the body material cuts its glass texels out
+art/car_parts.gd                   LOOK-DEV (car geometry pass, 2026-12-06): real geometry where texture used to stand in.
+art/car_specs.gd                   LOOK-DEV SAMPLE: four period cars built with LoftCar and painted like 256 px skins.
+art/car_under.gd                   What you see through the wheel arches and under a torn-off bonnet (Daniel 2026-12-07: "close
+art/characters/stage_figure.gd     A story cast member built from the character bible (PeopleKit, Bloco+ at final detail).
+art/city_kit.gd                    The shared building kit for every district: a library of small painted textures (modern
+art/env_kit.gd                     Environment pieces adapted from Fab Standard-licence packs (Daniel's licence, via his
+art/gun_art.gd                     The guns in the approved E3 car look (Gun Art Bible v1, 2026-12-06,
+art/interior_paint.gd              Hand-painted textures for the cockpit: vinyl grain, tuck-and-roll pleats, wood veneer,
+art/loft_car.gd                    LOOK-DEV SAMPLE, not game content yet. A car body lofted through cross-sections along its
+art/oficina/oficina_crew.gd        Who hangs around the oficina, by how far the career has got (chapter 1 slice, 2026-12-06), and 
+art/oficina/oficina_set.gd         Seu Dito's oficina in Madureira as a 3D place for the cast board.
+art/people/crowd_kit.gd            Crowds in the character-bible look. Near the road: real people (PeopleKit.merged, crowd detail)
+art/people/driver_anim.gd          A seated driver's hands and head follow the car's steering (2026-12-08). The driver is a merged
+art/people/idle_motion.gd          The animator for a posed PeopleKit figure (a root whose meta "joints" maps joint names to
+art/people/occupants.gd            People in the cars (character-bible Bloco+ look): a seated driver in every car, seen through
+art/people/people_cast.gd          LOOK-DEV (characters): the cast of the story arc v0.1 plus the street, as specs for PeopleKit.
+art/people/people_gpu.gd           People animated on the GPU (2026-12-08): crowds, drivers in every car and bed gunners are merge
+art/people/people_kit.gd           LOOK-DEV (characters, 2026-12-06), not wired into the game. Builds a posable low-poly person
+art/people/people_moves.gd         How the cast moves (2026-12-08, "polish and animate the characters"). A library of procedural
+art/people/people_tex.gd           LOOK-DEV (characters): the painted texture pages for Gibi (32 px) and Retrato (64 px) people.
+art/pixel_paint.gd                 LOOK-DEV SAMPLE: tiny helpers for painting low-res texture pages in code, the way a
+art/street_props_art.gd            Street furniture of 1970s Rio, built in code as flat-shaded vertex-colour meshes (Environment
+art/vanity_art.gd                  The garage vanity kit on the car (Gun Art Bible v1, "Vanity customisation", 2026-12-06).
+camera/car_cameras.gd              Cockpit cam and a chase cam at three distances. C / pad Y cycles forward through
+combat/effects.gd                  Cheap late-90s effects: unshaded flat sprites and low-poly blobs, no textures.
+combat/estrepes.gd                 A chain of welded caltrops dropped from the rear hopper (Gun Art Bible v1, 2026-12-06).
+combat/helicopter.gd               The Major's helicopter, "Gavião 01": a boss that hunts the player along the district path.
+combat/mine.gd                     A rear-dropped mine. Goes off when any car rolls over it (the owner too, once it has driven
+combat/oil_slick.gd                A puddle of oil poured from the rear. Any car whose wheels cross it loses most of its grip
+combat/player_gunner.gd            Mouse (or right stick) aim for the player's guns. Aim is an angle relative to the car,
+combat/rocket.gd                   An unguided rocket from the roof pod: flies straight and fast with a smoke trail, and
+combat/smoke_screen.gd             A thick grey wall laid behind a car for a few seconds. Drivers inside it can't see to aim
+combat/spike_strip.gd              Police stinger laid across a lane at a roadblock. Rolling over it shreds the tyres that touch.
+combat/tyres.gd                    Tyres as a hit zone and as a garage choice. Every car has four; bullets that land on a wheel
+combat/weapon_system.gd            The guns and mines fitted to one car. Drivers write aim_point and the two triggers;
+core/arsenal.gd                    The player's weapons as a shop and a loadout (Gun Art Bible v1, 2026-12-06,
+core/car_radio.gd                  Autoload "CarRadio" (2026-12-05): the car's radio and cassette deck.
+core/dev_music.gd                  Daniel's own music collection, DEV BUILD ONLY (2026-12-09).
+core/economy_def.gd                The money side of a career in one file you can open in the Inspector: part prices, repairs,
+core/extras.gd                     Unlockables: the gallery (archive photos, fact cards, in-world front pages, radio bulletins,
+core/feel.gd                       Autoload Feel: the "weight and steel" layer that every system can poke.
+core/game_input.gd                 Registers the input map in code so it stays readable and diffable.
+core/game_state.gd                 Autoload "Game": the campaign state that survives between hub and runs, saved as JSON.
+core/sfx.gd                        Autoload "Sfx": every sound in the game. Most is synthesised by tools/make_audio*.py; recorded
+core/story.gd                      Autoload "Story": the campaign's narrative director. Every scene, phone call, newspaper,
+core/story_parser.gd               Reads the roteiro format (data/story/*.story) into beats. Plain text, PT-BR, one file per
+core/vanity.gd                     Garage vanity kit (Gun Art Bible v1, "Vanity customisation", 2026-12-06): plates, mirror
+mission/boss_def.gd                A boss or sub-boss (Mission Builder Manual, "Bosses and sub-bosses", approved 2026-12-08).
+mission/boss_runner.gd             Runs one boss fight inside a ZoneJob (Mission Builder Manual, approved 2026-12-08).
+mission/civilians.gd               People on the street during a run (Daniel 2026-12-08).
+mission/combat_director.gd         Turns combat beats (Feel.combat_event) into what the player sees and earns during a run:
+mission/crew_wing.gd               Crew wingmen (Mission Builder Manual > "Crew wingmen (Equipe)", 2026-12-08).
+mission/feel_log.gd                Phase 0 of the feel roadmap: measures how a run actually played, so tuning answers numbers
+mission/job_mods.gd                Job modifiers (Mission Builder Manual 2026-12-08, cityscape + Assalto additions). Any job can c
+mission/mission_def.gd             One job on the board. Kept deliberately small for the slice; the full trigger toolkit
+mission/replay_log.gd              Records a run for the film-director replay: every car's transform at 30 Hz (last 120 s),
+mission/replay_world.gd            Film-director replay of the last run (ReplayLog.last): the district rebuilt, every car
+mission/run_controller.gd          One job, start to finish: builds the district, spawns the player's car (with the garage's
+mission/traffic.gd                 Civilian traffic around the player: buses, stake-bed trucks, vans, pickups, cabs and family
+mission/zone_job.gd                Runs a zone job from MissionDef.objectives (Mission Types and Level Layouts v1, 2026-12-07).
+mission/zone_traffic.gd            Civilian traffic in a mission zone: a fixed number of cars wandering the street graph (a random
+render/atmosphere.gd               Time-of-day / district presets: sky, sun, ambient, distance fog.
+render/game_root.gd                Render pipeline: the 3D world draws into a SubViewport at the screen's own resolution, under
+render/lod.gd                      Distance culling for the small stuff (perf pass 2026-12-08). Cars were ~70 draw calls each
+render/res_governor.gd             Resolução dinâmica: holds 60 fps at 3440x1440 (Daniel 2026-12-09: "we target 60fps at 3440
+render/retro_materials.gd          One shared look for every greybox surface: flat shading, vertex colour, PS1 dial.
+track/test_track.gd                Physics test track: nine greybox zones from BB_VEHICLE_FEEL_SPEC v0.1, built in code.
+track/track_kit.gd                 Greybox building blocks for the test track: boxes, wedges, slopes, heightmaps, props.
+track/zone_logger.gd               Times each zone between its start and end triggers and appends a row to
+ui/arsenal_panel.gd                Garage "Armas" block (Gun Art Bible v1, 2026-12-06): weapons grouped by hardpoint, with the
+ui/campaign_panel.gd               Campaign options (Daniel 2026-12-07): damage taken and dealt, street money, repair prices and t
+ui/car_preview.gd                  The car on the ramp, live, inside the garage tab (Ch1 polish phase 2, 2026-12-07): the real
+ui/cine_rig.gd                     A moving chase for cutscene shots (opening v2, 2026-12-08): the cars really drive down the
+ui/city_map.gd                     Hub map tab: a stylised Rio with the corridor districts. Open jobs light a route yellow
+ui/cutscene_player.gd              Plays one story beat (core/story.gd) on top of anything: scenes, phone calls, newspaper
+ui/debrief.gd                      After a run: what happened, what it paid, what was salvaged, what it cost.
+ui/extras_panel.gd                 Extras: joy rides (passeios) and the gallery (fotos, filmes, fatos, jornal). Used by the title
+ui/hub.gd                          The hub between runs, all menus: the phone (job board and route map), the garage
+ui/loading_card.gd                 Loading screen (2026-12-09, Daniel: "loading screens with splash screens: characters, cars and 
+ui/main_menu.gd                    Title screen: Continuar, Carreira (three save slots), Trampo avulso (any job, loaner build,
+ui/options_panel.gd                Opções in tabs: Vídeo, Áudio, Jogo, Interface, Controles. Shared by the main menu, the hub and
+ui/route_map.gd                    The job card's little map: the district path, start (yellow) and finish (green), Faixa style.
+ui/run_hud.gd                      First-person run HUD, drawn at full window resolution over the low-res world:
+ui/story_scene.gd                  A story beat between jobs, the way a 70s radio drama would play it: a dark screen,
+ui/story_stage.gd                  In-engine shots for cutscenes: a real district, light and weather, parked cars and the cast
+ui/telemetry_overlay.gd            F3 overlay: per-wheel load, compression, slip angle, slip ratio, grip share;
+ui/theme/dossie.gd                 DOSSIÊ: the story layer's look (approved with Faixa, 2026-12-06). Newsprint, typed files,
+ui/theme/glyph.gd                  One input prompt, drawn: a key cap, a mouse, or the pad button for the player's controller
+ui/theme/news_page.gd              A 70s front page (Dossiê layer). Fields: jornal, data, manchete, sub, texto, rodape,
+ui/theme/newspaper.gd              Debrief, Dossiê layer: after a landmark job, a pega or the finale the job makes the evening
+ui/theme/receipt.gd                The oficina's receipt clipped to the front page: lines in typewriter, costs in red, a total
+ui/tuning_panel.gd                 F4: edits the car's VehicleTuning live. "Save copy" writes a timestamped .tres to
+ui/ui_style.gd                     FAIXA: the game's UI look (approved direction, 2026-12-06).
+ui/vanity_panel.gd                 Garage "Visual" column (Gun Art Bible v1, 2026-12-06): plates, mirror charms, hood mascots,
+vehicle/ai_driver.gd               Spline AI for district runs. Follows the district path with pure pursuit, slows for bends
+vehicle/big_models.gd              Traffic and work vehicles, same flat-shaded kit as CarModel: city bus (ônibus), stake-bed
+vehicle/car_audio.gd               Engine (on-throttle and off-throttle loops crossfaded, pitched by rpm), tyre squeal from
+vehicle/car_deform.gd              Bodywork you can read (damage pass, 2026-12-06). Crashes and blasts dent the real body mesh
+vehicle/car_model.gd               Procedural low-poly greybox models, flat-shaded with vertex colour.
+vehicle/cockpit_interior.gd        The full cockpit for the player's car, seen only by the cockpit camera (visual layer 4):
+vehicle/damage_fx.gd               What damage looks like on a car: bullet holes and scrapes where it was hit, armour plates
+vehicle/dash_panel.gd              The bolted-on armament panel on top of the dash, right of centre (the I'76 idea of reading the
+vehicle/player_driver.gd           Reads keyboard and gamepad and writes the vehicle's inputs.
+vehicle/vehicle.gd                 Custom raycast-suspension car on a RigidBody3D (not VehicleBody3D), per BB_VEHICLE_FEEL_SPEC v0
+vehicle/vehicle_tuning.gd          Every handling number for one car, per BB_VEHICLE_FEEL_SPEC v0.1.
+world/beach_kit.gd                 Beach life (2026-12-09, Rio reference doc enrichment 6; Daniel: "our beach and ocean is UGLY").
+world/cristo.gd                    The statue on the Corcovado (2026-12-08, Daniel: "one of the 7 modern wonders, work on it as
+world/district.gd                  A greybox corridor district built in code around one Curve3D: a 4-lane road with walls
+world/landmarks.gd                 Set pieces for the landmark jobs, built in code next to a District like the rest of the city:
+world/ocean.gd                     The sea beside a district (cityscape pass 2026-12-08): a strip that follows the route from
+world/rio_skyline.gd               The Rio around every district, far beyond the playable street: a ring of forested morros with
+world/street_props.gd              Destructible street furniture for a District or Zone (Daniel 2026-12-08: lamp posts, bins with
+world/weather.gd                   Weather for a job (2026-12-05): clear, overcast (nublado), rain (chuva) or storm (temporal).
+world/zone.gd                      A bounded mission zone built from a ZoneDef (data/zones/<id>.tres): a block grid, a block
+world/zone_def.gd                  A mission zone (Mission Types and Level Layouts v1, approved 2026-12-07): a small bounded
+world/zone_route.gd                One car's way through a zone: a curve stitched from street-graph edges (Zone.route), with
 ```
 
 ## Production art (Kodachrome direction, approved 2026-11-30)

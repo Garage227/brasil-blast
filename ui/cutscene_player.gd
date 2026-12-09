@@ -205,6 +205,8 @@ func _prebuild_behind_card(list: String) -> void:
 	if is_instance_valid(_stage):
 		_stage.prewarm_shots(beat.steps.slice(_pc))
 		_stage.prebuild(list)
+	# The first level too, when the caller asked (new career: the cold open after the opening).
+	load("res://ui/loading_card.gd").build_held(get_tree())
 	if is_instance_valid(card):
 		card.set_progress(1.0, "PRONTO")
 		await get_tree().process_frame
