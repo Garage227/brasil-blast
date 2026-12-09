@@ -36,6 +36,9 @@ const SHADOWS := ["lamp", "banca", "orelhao", "mailbox", "sign"]
 
 var host: Node3D                     ## the District (or Zone) that owns these props
 var props: Array = []                ## {kind, v, xf, pos, alive, lamp, top: [mm, i], glow: [mm, i]}
+## The lamps' light colour (2026-12-09): cool mercury on the avenues, sodium on the elevados,
+## warm incandescent in the old streets. Set by District before finish().
+var lamp_tint := Color(1.0, 0.62, 0.25)
 var dead_lamps := {}                 ## District.lamp_spots index -> true once knocked down
 var broken := 0                      ## props broken this run (feel log)
 var _grid := {}
@@ -84,6 +87,7 @@ func finish() -> void:
 	_glow_mat.set_shader_parameter("use_vertex_color", true)
 	_glow_mat.set_shader_parameter("roughness", 0.6)
 	_glow_mat.set_shader_parameter("emission_strength", 1.5 if _night else 0.0)
+	_glow_mat.set_shader_parameter("albedo", lamp_tint.lerp(Color.WHITE, 0.25))
 	var groups := {}
 	for i in props.size():
 		var p: Dictionary = props[i]

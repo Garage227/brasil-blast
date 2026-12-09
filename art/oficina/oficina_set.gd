@@ -65,18 +65,29 @@ static func build(root: Node3D) -> void:
 	_box(root, Vector3(0, 3.65, 3.0), Vector3(13.2, 0.06, 7.8), _tex_mat(rf, Vector2(2, 2)))
 	for z in [0.0, 4.0]:
 		_box(root, Vector3(0, 3.55, z), Vector3(13, 0.16, 0.16), RetroMaterials.solid(Color(0.3, 0.2, 0.12)))
-	# Sign over the opening.
-	var sg := PixelPaint.new(96, 16, Color(0.95, 0.85, 0.2), PixelPaint.PAINT, 14)
-	sg.rect(0, 0, 95, 1, Color(0.7, 0.15, 0.1))
-	sg.rect(0, 14, 95, 15, Color(0.7, 0.15, 0.1))
-	sg.text(6, 5, "OFICINA DO DITO", Color(0.15, 0.1, 0.1), 1)
+	# Sign over the opening: a hand-painted board at native resolution (2026-12-09, no pixel
+	# lettering): yellow ground, red border, the name in bold slab caps with a dark shadow.
+	var sk := 8
+	var sgi := CityKit._page(96, 16, sk, Color(0.95, 0.82, 0.22))
+	CityKit._r(sgi, sk, 0, 0, 95, 1.2, Color(0.70, 0.15, 0.10))
+	CityKit._r(sgi, sk, 0, 14.8, 95, 15.99, Color(0.70, 0.15, 0.10))
+	CityKit._r(sgi, sk, 1.5, 2.2, 94.5, 2.45, Color(0.70, 0.15, 0.10))
+	CityKit._r(sgi, sk, 1.5, 13.55, 94.5, 13.8, Color(0.70, 0.15, 0.10))
+	CityKit._letters(sgi, sk, 48.0, 4.0, 7.2, "OFICINA DO DITO", Color(0.62, 0.10, 0.08), Color(0.12, 0.08, 0.06), CityKit.FONT_PAINT, 88.0)
+	# Weathering: the paint has faded and run a little under the eave.
+	var wr := RandomNumberGenerator.new()
+	wr.seed = 1974
+	for n in 30:
+		var x := wr.randf_range(0.0, 95.0)
+		CityKit._r(sgi, sk, x, 0, x + 0.2, wr.randf_range(3.0, 10.0), Color(0.80, 0.68, 0.22))
+	var sg_tex := CityKit._finish(sgi)
 	var sm := MeshInstance3D.new()
 	var qm := QuadMesh.new()
 	qm.size = Vector2(4.8, 0.8)
 	sm.mesh = qm
 	var smat := StandardMaterial3D.new()
-	smat.albedo_texture = sg.texture()
-	smat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	smat.albedo_texture = sg_tex
+	smat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	smat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	sm.material_override = smat
 	sm.position = Vector3(-2.0, 3.1, 6.45)

@@ -53,6 +53,12 @@ const SHOTS := [
 	["pro_n_noon", "prologo_chico", 0.10, 1.75, 0.0, 1, "noon"],
 	["pro_e_walk", "prologo_chico", 0.12, 10.0, 0.0, 1, "noon"],
 	["copa_w_walk", "aterro_ultima_fuga", 0.40, 10.0, 0.0, 1, "noon"],
+	# Beach and ocean pass (2026-12-09): on the sand looking along the beach, over the surf.
+	["copa_s_sand", "aterro_ultima_fuga", 0.45, 30.0, 0.0, 10, "noon"],
+	["copa_s_sand_sea", "aterro_ultima_fuga", 0.45, 50.0, 62.0, 10, "noon"],
+	["copa_s_surf", "aterro_ultima_fuga", 0.45, 55.0, 20.0, 11, "noon"],
+	["copa_s_sand_dusk", "aterro_ultima_fuga", 0.45, 30.0, 0.0, 10, "dusk"],
+	["copa_s_surf_dusk", "aterro_ultima_fuga", 0.45, 55.0, 20.0, 11, "dusk"],
 	["aterro_a_noon", "aterro_intercept", 0.20, 5.25, 0.0, 1, "noon"],
 	["aterro_b_bay", "aterro_intercept", 0.55, 5.25, 60.0, 0, "noon"],
 	["aterro_c_back", "aterro_intercept", 0.55, 5.25, 180.0, 1, "dusk"],
@@ -79,7 +85,15 @@ func _ready() -> void:
 		if only != "" and not _wanted(str(s[0])):
 			continue
 		await _at(s)
+	if _cur_g:
+		_cur_g.queue_free()
 	get_tree().quit()
+
+
+var _cur_g: Node = null      ## the loaded job, kept while the next shot needs the same job and time
+var _cur_key := ""
+var _cur_def: Resource = null
+var _cur_keep := ""
 
 
 func _wanted(n: String) -> bool:
@@ -91,21 +105,33 @@ func _wanted(n: String) -> bool:
 
 func _at(s: Array) -> void:
 	var job: String = s[1]
-	var def: Resource = null
-	var keep := ""
-	if job.begins_with("ride:"):
-		Game.start_joyride(job.substr(5), s[6], "clear", false)
-	else:
-		Game.joyride = {}
-		def = load("res://data/missions/%s.tres" % job)
-		keep = def.time_of_day
-		def.time_of_day = s[6]
-		Game.current_job = job
-	RunController.force_autoplay = true
-	RunController.force_embedded = true
-	var g: GameRoot = load("res://mission/run.tscn").instantiate()
-	add_child(g)
-	await _frames(3)
+	var key := job + "|" + str(s[6])
+	if key != _cur_key:
+		if _cur_g:
+			_cur_g.queue_free()
+			if _cur_def:
+				_cur_def.time_of_day = _cur_keep
+			await _frames(3)
+		var def: Resource = null
+		var keep := ""
+		if job.begins_with("ride:"):
+			Game.start_joyride(job.substr(5), s[6], "clear", false)
+		else:
+			Game.joyride = {}
+			def = load("res://data/missions/%s.tres" % job)
+			keep = def.time_of_day
+			def.time_of_day = s[6]
+			Game.current_job = job
+		RunController.force_autoplay = true
+		RunController.force_embedded = true
+		var g0: GameRoot = load("res://mission/run.tscn").instantiate()
+		add_child(g0)
+		await _frames(3)
+		_cur_g = g0
+		_cur_key = key
+		_cur_def = def
+		_cur_keep = keep
+	var g: GameRoot = _cur_g
 	var r: RunController = g.world
 	for e in r.enemies.duplicate():
 		r._remove_enemy(e)
@@ -116,14 +142,6 @@ func _at(s: Array) -> void:
 		r.hud.visible = false
 	r.driver.process_mode = Node.PROCESS_MODE_DISABLED
 	var d := r.district
-	for o in d.find_children("Ocean", "", true, false):
-		var arr: Array = (o as MeshInstance3D).mesh.surface_get_arrays(0)
-		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		var cp := d.point_at(d.route_length * float(s[2]))
-		var best := 1e9
-		for v in vs:
-			best = minf(best, Vector2(v.x - cp.x, v.z - cp.z).length())
-		print("ocean verts ", vs.size(), " nearest to cam ", best, " cam ", cp, " v0 ", vs[0], " parent ", o.get_parent().name)
 	var f := d.frame_at(d.route_length * float(s[2]), float(s[3]), 0.9)
 	if int(s[5]) < 7:
 		f.basis = f.basis * Basis(Vector3.UP, deg_to_rad(-float(s[4])))
@@ -137,7 +155,24 @@ func _at(s: Array) -> void:
 	r.cams.snap()
 	await _frames(4)
 	var lens: Camera3D = null
-	if int(s[5]) == 7 or int(s[5]) == 8:
+	if int(s[5]) == 10 or int(s[5]) == 11:
+		# 10: standing on the sand (lateral m from the route, turned by s[4] deg from along the
+		# route); 11: 22 m over the sand looking down the surf line (beach and ocean pass 2026-12-09).
+		lens = Camera3D.new()
+		lens.far = 9000.0
+		lens.fov = 62.0
+		r.cams.process_mode = Node.PROCESS_MODE_DISABLED
+		r.add_child(lens)
+		var sp := d.route_length * float(s[2])
+		var eye := d.point_at(sp, float(s[3]))
+		eye.y = 1.7 if int(s[5]) == 10 else 22.0
+		var fw := d.forward_at(sp).rotated(Vector3.UP, deg_to_rad(-float(s[4])))
+		var look := eye + fw * 50.0
+		look.y = eye.y - (0.0 if int(s[5]) == 10 else 14.0)
+		lens.look_at_from_position(eye, look)
+		lens.make_current()
+		await _frames(6)
+	elif int(s[5]) == 7 or int(s[5]) == 8:
 		var sky := d.find_children("RioSkyline", "", true, false)
 		var top: Vector3 = sky[0].get("cristo_top") if sky.size() > 0 else Vector3.ZERO
 		var sz: float = sky[0].get("cristo_size") if sky.size() > 0 else 30.0
@@ -160,10 +195,8 @@ func _at(s: Array) -> void:
 	await _shot(str(s[0]))
 	if lens:
 		lens.queue_free()
-	g.queue_free()
-	if def:
-		def.time_of_day = keep
-	await _frames(3)
+		r.cams.process_mode = Node.PROCESS_MODE_INHERIT
+	await _frames(2)
 
 
 func _frames(n: int) -> void:

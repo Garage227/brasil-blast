@@ -273,7 +273,7 @@ static func _end(spec: Dictionary, is_front: bool, seed_: int) -> PixelPaint:
 			pp.text_hi(32.0, C.yy(spec, pp, l[0]), 5.0, str(l[1]), l[2], PixelPaint.PAINT, 56.0)
 	if spec.has("plate"):
 		var py := float(spec.get("plate_y", 0.31))
-		pp.plate(32, C.yy(spec, pp, py), spec.plate)
+		pp.plate(32, C.yy(spec, pp, py), spec.plate, bool(spec.get("plate_hire", false)))
 	pp.grime(C.yy(spec, pp, float(spec.clear) + 0.3), C.yy(spec, pp, float(spec.clear)), float(spec.get("dirt", 0.4)) + 0.2)
 	return pp
 
@@ -486,7 +486,7 @@ static func cab_spec(p := Color(0.95, 0.78, 0.12)) -> Dictionary:
 		"name": "Taxi", "pillar_col": p,
 		"stripes": [[-2.40, 2.50, 0.66, Color(0.10, 0.22, 0.55), 3]],
 		"letters": [[-0.70, 0.55, "TÁXI", Color(0.10, 0.22, 0.55), 1]],
-		"extra_list": ["taxi_sign"], "plate": "TX-1047", "rust": 3, "dirt": 0.5,
+		"extra_list": ["taxi_sign"], "plate": "TX-1047", "plate_hire": true, "rust": 3, "dirt": 0.5,
 	}, true)
 	return s
 

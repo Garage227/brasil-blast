@@ -16,6 +16,7 @@ const ROAD_HALF := 8.0                ## 4 lanes of 3.5 m plus 1 m shoulders
 const LANES := [-5.25, -1.75, 1.75, 5.25]
 const WALK := 4.0                     ## sidewalk width outside the road
 const _OCEAN := preload("res://world/ocean.gd")   ## preloaded: a .bat launch with a stale class cache does not know Ocean
+const _BEACH := preload("res://world/beach_kit.gd")   ## beach life MultiMeshes (2026-12-09), preloaded for the same reason
 const _PROPS := preload("res://world/street_props.gd")   ## destructible street furniture (2026-12-08)
 const STEP := 6.0                     ## geometry sampling step along the path
 const RUN_OUT := 220.0                ## the job's finish sits this far before the end wall, so a car
@@ -44,6 +45,19 @@ const CHUNK := 180.0
 var _chunks := {}                     ## Vector2i cell -> SurfaceTool
 var _chunk_of := {}                   ## SurfaceTool -> cell: the scenery tools that _route may swap between
 var lamp_spots: Array[Vector3] = []
+## Street light by district (2026-12-09, Daniel approved; Env Art Bible night revision): 1970s Rio
+## streets ran on mercury vapour (cool blue-white; sodium only spread in Brazil after 1992), so the
+## avenues are mercury; the new elevados keep sodium orange as the period's modern lamp; the old
+## streets of Lapa and Santa Teresa keep warm incandescent lanterns.
+const LAMP_MERCURY := Color(0.78, 0.90, 1.0)
+const LAMP_SODIUM := Color(1.0, 0.62, 0.25)
+const LAMP_WARM := Color(1.0, 0.80, 0.52)
+const LAMP_TINT := {"copacabana": LAMP_MERCURY, "aterro": LAMP_MERCURY, "niemeyer": LAMP_MERCURY, "niteroi": LAMP_MERCURY,
+	"porto": LAMP_SODIUM, "ponte": LAMP_SODIUM, "lapa": LAMP_WARM, "santa_teresa": LAMP_WARM}
+
+
+func lamp_tint() -> Color:
+	return LAMP_TINT.get(district_id, LAMP_MERCURY)
 var props: Node3D = null              ## world/street_props.gd: lamps, orelhões, bancas, bins... (breakable)
 var _prng := RandomNumberGenerator.new()   ## street-prop extras only, so no layout RNG moves
 var closures: Array = []              ## [s0, s1, side] lane closures (roadworks)
@@ -404,6 +418,7 @@ func _street_props() -> Node3D:
 	if props == null:
 		props = _PROPS.new()
 		props.host = self
+		props.lamp_tint = lamp_tint()
 		_prng.seed = hash(district_id) + 77
 		add_child(props)
 		props.set_night(_night)
@@ -814,6 +829,10 @@ const AWNINGS_INNER := [Color(0.38, 0.42, 0.30), Color(0.52, 0.40, 0.26), Color(
 var awnings: Array = []          ## set by an inner-city scenery builder; empty = AWNINGS
 
 
+## The Copacabana wall (2026-12-09, Daniel approved): white, cream, beige and grey slabs; colour
+## only on awnings, tile panels and signs. Matches CityKit.WALLS from SEAFRONT_FROM.
+const FACADES_SEAFRONT := [Color(0.93, 0.91, 0.86), Color(0.89, 0.85, 0.75), Color(0.82, 0.77, 0.66), Color(0.76, 0.76, 0.74),
+	Color(0.86, 0.86, 0.84), Color(0.93, 0.91, 0.86), Color(0.89, 0.85, 0.75)]
 const AWNINGS := [Color(0.85, 0.20, 0.15), Color(0.15, 0.45, 0.30), Color(0.95, 0.70, 0.15), Color(0.20, 0.35, 0.70),
 	Color(0.90, 0.45, 0.10)]
 const SHUTTERS := [Color(0.18, 0.42, 0.30), Color(0.20, 0.32, 0.60), Color(0.55, 0.20, 0.15), Color(0.85, 0.65, 0.20)]
@@ -895,6 +914,11 @@ func _building(s: float, side: float, setback: float, width: float, depth: float
 			var n: Vector3 = b.x * e
 			kit.panel(kit.colonial_key(wall_i), base + n * (width * 0.5 + 0.03) + Vector3.UP * y0, Vector3.UP.cross(n), depth - 0.6, floors * floor_h,
 				Vector2(0, 0), Vector2(bays_d / 2.0, floors / 2.0))
+		if not shop and not awnings.is_empty() and width > 7.0 and _deco.randf() < 0.45:
+			# Inner streets: posters and painted slogans on the ground floor (Rio reference doc 10).
+			var pw := minf(width - 1.4, 9.0)
+			kit.panel(kit.picha_key(wall_i), front + face * 0.05 + Vector3.UP * 0.05 + b.x * _deco.randf_range(-0.2, 0.2) * (width - pw), across, pw, pw * 0.25,
+				Vector2(0, 0), Vector2(1, 1))
 		_obox(Transform3D(b, front + Vector3.UP * (height - 0.4) + face * 0.15), Vector3(width + 0.2, 0.5, 0.3), trim)
 		_obox(Transform3D(b, front + Vector3.UP * y0 + face * 0.1), Vector3(width + 0.1, 0.18, 0.22), trim)
 		for e in [-0.5, 0.5]:
@@ -905,7 +929,9 @@ func _building(s: float, side: float, setback: float, width: float, depth: float
 		var bays := maxi(1, roundi((width - 1.0) / 3.2))
 		var u0 := float(_deco.randi() % 4)
 		var v0 := float(_deco.randi() % 4)
-		kit.panel(kit.modern_key(wall_i), front + face * 0.03 + Vector3.UP * y0, across, width - 1.0, floors * floor_h,
+		var seafront := wall_i >= CityKit.SEAFRONT_FROM
+		var fkey := kit.slab_key(wall_i) if seafront else kit.modern_key(wall_i)
+		kit.panel(fkey, front + face * 0.03 + Vector3.UP * y0, across, width - 1.0, floors * floor_h,
 			Vector2(u0, v0) / 4.0, Vector2(u0 + bays, v0 + floors) / 4.0)
 		if detail:
 			_modern_detail(front, b, face, width, y0, floors, floor_h, bays, col)
@@ -921,7 +947,7 @@ func _building(s: float, side: float, setback: float, width: float, depth: float
 		for e: float in [-1.0, 1.0]:
 			var n: Vector3 = b.x * e
 			var u1 := float(_deco.randi() % 4)
-			kit.panel(kit.modern_key(wall_i), base + n * (width * 0.5 + 0.03) + Vector3.UP * y0, Vector3.UP.cross(n), depth - 1.0, floors * floor_h,
+			kit.panel(fkey, base + n * (width * 0.5 + 0.03) + Vector3.UP * y0, Vector3.UP.cross(n), depth - 1.0, floors * floor_h,
 				Vector2(u1, v0) / 4.0, Vector2(u1 + bays_d, v0 + floors) / 4.0)
 		if wall_i == CityKit.BRICK and detail:
 			# Auto-construção, never finished: the top slab with rebar sticking up for the next floor,
@@ -932,6 +958,14 @@ func _building(s: float, side: float, setback: float, width: float, depth: float
 					var rp := roof + b.x * (-width * 0.5 + 1.0 + i * 3.0) + face * (depth * (0.35 - 0.7 * j))
 					_obox(Transform3D(b, rp + Vector3.UP * 0.6), Vector3(0.05, 1.2, 0.05), Color(0.36, 0.24, 0.16))
 			_obox(Transform3D(b, roof + Vector3.UP * 0.7 + b.x * (width * 0.2)), Vector3(1.6, 1.2, 1.6), Color(0.56, 0.56, 0.54))
+		if seafront and height > 34.0 and _deco.randf() < 0.3:
+			# A hotel's name in neon on a steel frame at the roof's front edge (Copacabana night).
+			var nw := minf(width * 0.85, 16.0)
+			var nh := nw * 12.0 / 64.0
+			var at := front + Vector3.UP * (height + 0.6) - face * 0.6
+			kit.panel(kit.neon_key(), at, across, nw, nh, Vector2(0, 0), Vector2(1, 1))
+			for e: float in [-0.45, 0.0, 0.45]:
+				_obox(Transform3D(b, at + b.x * (e * nw) + Vector3.UP * 0.3 - face * 0.5), Vector3(0.12, 0.6 + nh, 0.12), Color(0.25, 0.25, 0.26))
 		if height > 20.0:
 			# Water tank and an aerial on the roof.
 			var tp := base + Vector3.UP * (height + 1.6) + b.x * (_deco.randf_range(-0.3, 0.3) * width)
@@ -1055,6 +1089,17 @@ func _aterro_scenery() -> void:
 	_tstrip("lawn", ROAD_HALF + WALK + 0.8, ROAD_HALF + WALK + 34.0, 0.02)
 	_strip(ROAD_HALF + WALK + 34.0, ROAD_HALF + WALK + 37.0, 0.6, Color(0.70, 0.68, 0.62))
 	_add_ocean(ROAD_HALF + WALK + 37.0, _OCEAN.BAY)
+	# The park's very tall light masts (Rio reference doc enrichment 12; height unconfirmed, ~40 m):
+	# slender steel shafts with a ring of lamps at the top, lit at night.
+	var ms := 140.0
+	while ms < length - 100.0:
+		var mp := point_at(ms, ROAD_HALF + WALK + 22.0)
+		var mb := Basis.looking_at(forward_at(ms), Vector3.UP)
+		_obox(Transform3D(mb, mp + Vector3.UP * 0.6), Vector3(1.4, 1.2, 1.4), Color(0.60, 0.58, 0.54))
+		_obox(Transform3D(mb, mp + Vector3.UP * 20.0), Vector3(0.55, 38.0, 0.55), Color(0.52, 0.53, 0.52))
+		_obox(Transform3D(mb, mp + Vector3.UP * 39.2), Vector3(3.2, 0.5, 3.2), Color(0.40, 0.41, 0.40))
+		_gbox(Transform3D(mb, mp + Vector3.UP * 38.8), Vector3(2.8, 0.25, 2.8), LAMP_MERCURY)
+		ms += 300.0
 	s = 15.0
 	while s < length - 60.0:
 		_palm(point_at(s, ROAD_HALF + WALK + _rng.randf_range(4.0, 28.0)))
@@ -1160,8 +1205,12 @@ func _pedestrians() -> void:
 	if near.is_empty():
 		return
 	# Period shirts: the Kodachrome palette, a lot of white and pale blue, some loud prints.
-	var shirts := [Color(0.92, 0.90, 0.84), Color(0.62, 0.74, 0.86), Color(0.86, 0.62, 0.20), Color(0.70, 0.22, 0.16),
-		Color(0.28, 0.42, 0.30), Color(0.90, 0.80, 0.40), Color(0.35, 0.30, 0.55), Color(0.85, 0.50, 0.55)]
+	# Wardrobe pass 2026-12-09 (Rio reference doc enrichment 11, O Agente Secreto costumes): mostly
+	# earth tones and washed-out cotton, short sleeves; a few loud prints left for the 1978 Dancin'
+	# Days look the fictional timeline allows.
+	var shirts := [Color(0.90, 0.88, 0.82), Color(0.80, 0.74, 0.60), Color(0.62, 0.50, 0.32), Color(0.56, 0.36, 0.22),
+		Color(0.70, 0.62, 0.36), Color(0.44, 0.46, 0.32), Color(0.58, 0.66, 0.74), Color(0.72, 0.30, 0.18),
+		Color(0.36, 0.30, 0.26), Color(0.86, 0.62, 0.22)]
 	var crowd := Node3D.new()
 	crowd.name = "Pedestrians"
 	add_child(crowd)
@@ -1437,30 +1486,43 @@ func _copacabana_scenery() -> void:
 			s += 22.0
 			continue
 		_building(s + w * 0.5, -1.0, 3.0 + _rng.randf() * 3.0, w, _rng.randf_range(16, 22), _rng.randf_range(24, 58),
-			FACADES[_rng.randi() % FACADES.size()])
+			FACADES_SEAFRONT[_rng.randi() % FACADES_SEAFRONT.size()])
 		s += w + _rng.randf_range(1.0, 4.0)
 	_street_furniture(-1.0, 0.0, length - 90.0)
-	_tstrip_ground("sand", ROAD_HALF + WALK + 0.8, ROAD_HALF + WALK + 70.0, 0.02, bore_end - 10.0, leme_s() + 60.0)
+	var shore := ROAD_HALF + WALK + 70.0
+	_tstrip_ground("sand", ROAD_HALF + WALK + 0.8, shore - 6.5, 0.02, bore_end - 10.0, leme_s() + 60.0)
+	_wet_band(shore, bore_end - 10.0, leme_s() + 60.0)
 	_leme()
-	_add_ocean(ROAD_HALF + WALK + 70.0, _OCEAN.ATLANTIC)   # surf bands come from the water shader
+	_add_ocean(shore, _OCEAN.ATLANTIC)   # breaker rows, swash and foam come from the water shader
+	# Beach life (Rio reference doc enrichment 6, 2026-12-09): the packed 1970s beach.
+	var beach: Node3D = _BEACH.dress(self, bore_end + 30.0, leme_s() - 20.0, ROAD_HALF + WALK + 4.0, shore, 1.0, hash(district_id) + 70)
+	add_child(beach)
 	s = bore_end + 40.0
+	var football_s := bore_end + 300.0
 	while s < leme_s():
 		var lat := ROAD_HALF + WALK + _deco.randf_range(14.0, 60.0)
 		var p := _ground_at(s, lat)
 		var b := Basis.looking_at(forward_at(s), Vector3.UP)
 		var r := _deco.randf()
-		if r < 0.55:
-			var c: Color = AWNINGS[_deco.randi() % AWNINGS.size()]
-			_obox(Transform3D(b, p + Vector3.UP * 1.1), Vector3(0.06, 2.2, 0.06), Color(0.85, 0.85, 0.85))
-			_obox(Transform3D(b.rotated(Vector3.UP, 0.78), p + Vector3.UP * 2.2), Vector3(2.0, 0.12, 2.0), c)
-		elif r < 0.7:
+		if r < 0.25:
+			# Volleyball net between two white posts.
 			for e in [-1.0, 1.0]:
 				_obox(Transform3D(b, p + Vector3.UP * 1.2 + forward_at(s) * e * 4.0), Vector3(0.1, 2.4, 0.1), Color(0.9, 0.9, 0.9))
 			_obox(Transform3D(b, p + Vector3.UP * 2.2), Vector3(0.04, 0.8, 8.0), Color(0.95, 0.95, 0.92))
-		else:
-			_obox(Transform3D(b, p + Vector3.UP * 1.3), Vector3(2.4, 2.6, 2.4), Color(0.95, 0.93, 0.86))
-			_obox(Transform3D(b, p + Vector3.UP * 2.8), Vector3(3.4, 0.3, 3.4), Color(0.12, 0.45, 0.30))
-		s += _deco.randf_range(14.0, 30.0)
+		elif r < 0.45:
+			_barraca(_ground_at(s, ROAD_HALF + WALK + _deco.randf_range(3.0, 7.0)), b)
+		s += _deco.randf_range(60.0, 120.0)
+		if s > football_s:
+			# Beach football on the hard sand near the water: timber goals and a game on.
+			var fl := shore - 16.0
+			for e in [-1.0, 1.0]:
+				var gp := _ground_at(football_s + e * 18.0, fl)
+				var gb := Basis.looking_at(forward_at(football_s), Vector3.UP)
+				for w in [-1.0, 1.0]:
+					_obox(Transform3D(gb, gp + Vector3.UP * 0.9 + right_at(football_s) * w * 1.6), Vector3(0.12, 1.8, 0.12), Color(0.86, 0.84, 0.78))
+				_obox(Transform3D(gb, gp + Vector3.UP * 1.8), Vector3(3.3, 0.12, 0.12), Color(0.86, 0.84, 0.78))
+			_BEACH._emit(beach.get_node("Day"), "standing", _BEACH.football(self, football_s, fl, _deco), 450.0)
+			football_s += _deco.randf_range(420.0, 600.0)
 	s = 25.0
 	while s < length - 60.0:
 		_palm(_ground_at(s, ROAD_HALF + WALK + _rng.randf_range(2.5, 5.0)))
@@ -1476,6 +1538,38 @@ func _copacabana_scenery() -> void:
 		post_s += pr.randf_range(620.0, 780.0)
 		num += 1
 	_lamps_every(40.0)
+
+
+## The wet band at the waterline (2026-12-09): dry sand fading to dark glossy wet sand over the
+## last 7 m, a ragged tide line at its top; the swash of the ocean shader runs up over it.
+func _wet_band(shore: float, s0: float, s1: float) -> void:
+	var s := s0
+	var l0 := shore - 6.5
+	var l1 := shore + 0.6
+	while s < s1:
+		var e := minf(s + STEP, s1)
+		kit.quad_uv("wetsand", [_ground_at(s, l0) + Vector3.UP * 0.02, _ground_at(e, l0) + Vector3.UP * 0.02,
+			_ground_at(e, l1) + Vector3.UP * 0.02, _ground_at(s, l1) + Vector3.UP * 0.02],
+			[Vector2(s / 6.0, 0.0), Vector2(e / 6.0, 0.0), Vector2(e / 6.0, 1.0), Vector2(s / 6.0, 1.0)])
+		s = e
+
+
+## A 1970s beach barraca at the foot of the seawall: a timber counter under a striped canvas
+## roof on four poles, a cool box and a crate. (Fixed beach kiosks only came in 1983-86, so the
+## period stall is a tent, per the Rio reference doc.)
+func _barraca(p: Vector3, b: Basis) -> void:
+	var wood := Color(0.52, 0.40, 0.28)
+	var aw: Color = AWNINGS[_deco.randi() % AWNINGS.size()]
+	_obox(Transform3D(b, p + Vector3.UP * 0.5), Vector3(2.4, 1.0, 0.8), wood)
+	_obox(Transform3D(b, p + Vector3.UP * 1.02), Vector3(2.5, 0.06, 0.9), wood.lightened(0.15))
+	for x in [-1.25, 1.25]:
+		for z in [-0.9, 0.9]:
+			_obox(Transform3D(b, p + b.x * x + b.z * z + Vector3.UP * 1.15), Vector3(0.06, 2.3, 0.06), Color(0.80, 0.78, 0.72))
+	for i in 5:
+		var x := -1.2 + i * 0.6
+		_obox(Transform3D(b * Basis(Vector3.RIGHT, 0.12), p + b.x * x + Vector3.UP * 2.3), Vector3(0.6, 0.05, 2.1), aw if i % 2 == 0 else Color(0.95, 0.93, 0.86))
+	_obox(Transform3D(b, p + b.x * 1.6 + Vector3.UP * 0.3), Vector3(0.6, 0.6, 0.45), Color(0.85, 0.85, 0.82))
+	_obox(Transform3D(b, p - b.x * 1.6 + Vector3.UP * 0.2), Vector3(0.5, 0.4, 0.4), Color(0.62, 0.48, 0.30))
 
 
 ## The Leme end: the morro's granite face on the city side, boulders and surf where the sand
@@ -1645,8 +1739,11 @@ func _niteroi_scenery() -> void:
 		s += w + r.randf_range(1.5, 4.0)
 	_street_furniture(-1.0, 0.0, hs)
 	# Narrow beach, then the bay with Rio on the far side.
-	_tstrip_ground("sand", ROAD_HALF + WALK + 0.8, ROAD_HALF + WALK + 34.0, 0.02, 0.0, hs + 40.0)
-	_add_ocean(ROAD_HALF + WALK + 34.0, _OCEAN.BAY)
+	var shore := ROAD_HALF + WALK + 34.0
+	_tstrip_ground("sand", ROAD_HALF + WALK + 0.8, shore - 6.5, 0.02, 0.0, hs + 40.0)
+	_wet_band(shore, 0.0, hs + 40.0)
+	_add_ocean(shore, _OCEAN.BAY)
+	add_child(_BEACH.dress(self, 40.0, hs - 20.0, ROAD_HALF + WALK + 3.0, shore, 0.45, hash(district_id) + 70))
 	s = 30.0
 	while s < hs:
 		_palm(_ground_at(s, ROAD_HALF + WALK + r.randf_range(2.5, 6.0)))
@@ -1753,7 +1850,7 @@ func joa_s() -> float:
 func _niemeyer_scenery() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 1916
-	_add_ocean(ROAD_HALF + WALK + 4.0, _OCEAN.ATLANTIC)
+	_add_ocean(ROAD_HALF + WALK + 4.0, _OCEAN.COVE)   # surf on the boulders, no beach
 	# The Leblon end: a few slab blocks on the city side before the climb.
 	var s := 10.0
 	while s < 220.0:
@@ -1818,13 +1915,21 @@ func _vidigal(s0: float, s1: float, r: RandomNumberGenerator) -> void:
 		var lat := -(ROAD_HALF + WALK + r.randf_range(18.0, 150.0))
 		var up := (-lat - ROAD_HALF - WALK - 6.0) / 85.0 * 25.0          # follows the slope plane
 		var base := point_at(s, lat) + Vector3.UP * (up + 19.0 + 14.0 * sin(s * 0.011) + 8.0 * sin(s * 0.037))
-		var w := r.randf_range(3.5, 6.0)
-		var d := r.randf_range(3.5, 6.0)
-		var h := r.randf_range(2.8, 3.0) * r.randi_range(1, 3)
+		# Wood and brick (2026-12-09): timber shacks on the steep upper slope, brick lower down.
+		var wood := r.randf() < lerpf(0.35, 0.85, clampf(up / 40.0, 0.0, 1.0))
+		var w := r.randf_range(3.0, 4.8) if wood else r.randf_range(3.5, 6.0)
+		var d := r.randf_range(3.0, 4.5) if wood else r.randf_range(3.5, 6.0)
+		var h := 2.6 if wood else r.randf_range(2.8, 3.0) * r.randi_range(1, 3)
 		var b := Basis(Vector3.UP, atan2(forward_at(s).x, forward_at(s).z) + r.randf_range(-0.2, 0.2))
-		var col: Color = walls[r.randi() % walls.size()]
+		var col: Color = RioSkyline.WOOD[r.randi() % RioSkyline.WOOD.size()] if wood else walls[r.randi() % walls.size()]
 		_obox(Transform3D(b, base + Vector3.UP * (h * 0.5 - 1.5)), Vector3(w, h + 3.0, d), col)
-		_obox(Transform3D(b, base + Vector3.UP * (h - 1.4)), Vector3(w + 0.3, 0.18, d + 0.3), Color(0.58, 0.57, 0.54))
+		var roof: Color = RioSkyline.WOOD_ROOF[r.randi() % 3] if wood else Color(0.58, 0.57, 0.54)
+		_obox(Transform3D(b, base + Vector3.UP * (h - 1.4)), Vector3(w + 0.3, 0.18, d + 0.3), roof)
+		if wood:
+			# Plank seams down the front and a stilt or two where the slope falls away.
+			for k in 3:
+				_obox(Transform3D(b, base + Vector3.UP * (h * 0.5 - 1.0) + b.x * (w * (k - 1) * 0.3) + b.z * (d * 0.5 + 0.02)), Vector3(0.06, h + 1.0, 0.03), col.darkened(0.3))
+			_obox(Transform3D(b, base + Vector3.UP * -2.6 + b.z * (d * 0.45)), Vector3(0.15, 2.6, 0.15), Color(0.36, 0.30, 0.24))
 		if r.randf() < 0.35:
 			_obox(Transform3D(b, base + Vector3.UP * (h - 0.6) + b.x * w * 0.25), Vector3(1.1, 1.1, 1.1), Color(0.20, 0.32, 0.52))
 		if r.randf() < 0.5:
@@ -2755,6 +2860,12 @@ func _skyline() -> void:
 ## Sodium lights for night runs: one real light for every other lamp, to stay cheap.
 func set_night(on: bool) -> void:
 	_night = on
+	var beach := get_node_or_null("BeachLife")
+	if beach:
+		beach.get_node("Day").visible = not on
+		beach.get_node("Night").visible = on
+	var lt := lamp_tint()
+	RenderingServer.global_shader_parameter_set("bb_lamp_tint", Vector3(lt.r, lt.g, lt.b))
 	kit.set_glow(1.6 if on else 0.0)
 	if _gmat:
 		_gmat.set_shader_parameter("emission_strength", 1.5 if on else 0.0)
@@ -2770,8 +2881,8 @@ func set_night(on: bool) -> void:
 		if i % 2 == 0 and not (props and props.dead_lamps.has(i)):
 			var l := OmniLight3D.new()
 			l.name = "Lamp%d" % i
-			l.light_color = Color(1.0, 0.62, 0.25)
-			l.light_energy = 2.6
+			l.light_color = lamp_tint()
+			l.light_energy = 2.6 if lamp_tint() != LAMP_MERCURY else 2.3
 			l.omni_range = 24.0
 			l.omni_attenuation = 1.2
 			l.distance_fade_enabled = true     # far lamps cost nothing and do not pop

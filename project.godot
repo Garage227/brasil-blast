@@ -90,3 +90,7 @@ bb_lamp_glow={
 "type": "float",
 "value": 0.0
 }
+bb_lamp_tint={
+"type": "vec3",
+"value": Vector3(1, 0.62, 0.25)
+}

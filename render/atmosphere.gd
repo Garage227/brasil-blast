@@ -1,7 +1,9 @@
 class_name Atmosphere
 extends RefCounted
 ## Time-of-day / district presets: sky, sun, ambient, distance fog.
-## Hazy tropical noon, golden dusk, sodium-orange night (headlights on).
+## Hazy tropical noon, golden dusk, mixed-light night (headlights on). Night revised 2026-12-09
+## (Daniel approved): the sky glow is a neutral city haze, not sodium orange; the lamps carry the
+## colour per district (District.LAMP_TINT: mercury avenues, sodium elevados, warm old streets).
 
 const PRESETS := {
 	"noon": {
@@ -21,11 +23,11 @@ const PRESETS := {
 		"night": false,
 	},
 	"night": {
-		"sky_top": Color(0.02, 0.03, 0.07), "sky_horizon": Color(0.22, 0.12, 0.07),
+		"sky_top": Color(0.02, 0.03, 0.07), "sky_horizon": Color(0.16, 0.12, 0.12),
 		"ground": Color(0.03, 0.02, 0.02),
 		"sun_rot": Vector3(-40, 120, 0), "sun_color": Color(0.55, 0.62, 0.85), "sun_energy": 0.30,
 		# ambient 0.17 -> 0.34, moon 0.16 -> 0.30: the night escort read as black outside the lamp pools.
-		"ambient": 0.34, "fog_color": Color(0.30, 0.17, 0.08), "fog_density": 0.0035, "fog_sky": 0.15,
+		"ambient": 0.34, "fog_color": Color(0.22, 0.17, 0.15), "fog_density": 0.0035, "fog_sky": 0.15,
 		"cloud_lit": Color(0.20, 0.14, 0.12), "cloud_shade": Color(0.05, 0.05, 0.08), "cover": 0.5, "stars": 0.8,
 		"night": true,
 	},

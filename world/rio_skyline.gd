@@ -15,6 +15,12 @@ const FOREST := Color(0.20, 0.30, 0.17)
 const FOREST_LIT := Color(0.28, 0.38, 0.20)
 const GRANITE := Color(0.50, 0.46, 0.44)
 const GRANITE_DARK := Color(0.36, 0.33, 0.33)
+## Favela timber (2026-12-09, Daniel approved the Rio reference doc's call): in the early 70s the
+## hillside favelas were still largely wooden shacks, brick taking over lower down. Weathered
+## planks, a few painted and faded, tarred or rusty corrugated roofs.
+const WOOD := [Color(0.48, 0.42, 0.34), Color(0.55, 0.48, 0.38), Color(0.42, 0.38, 0.33), Color(0.50, 0.58, 0.60),
+	Color(0.64, 0.52, 0.48), Color(0.54, 0.60, 0.46), Color(0.60, 0.54, 0.44)]
+const WOOD_ROOF := [Color(0.30, 0.28, 0.27), Color(0.44, 0.32, 0.24), Color(0.52, 0.51, 0.48)]
 const CITY := [Color(0.82, 0.78, 0.68), Color(0.74, 0.66, 0.55), Color(0.66, 0.70, 0.72), Color(0.86, 0.84, 0.80), Color(0.70, 0.60, 0.50)]
 
 ## Landmarks per district, placed in the path's own frame: [fraction along the path,
@@ -52,6 +58,9 @@ func _ready() -> void:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	if _ridges:
+		add_child(_ridges)
+	_cable_car()
 	for sm in _statues:
 		add_child(sm)
 
@@ -157,47 +166,125 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
 	_tri(a, c, d, col)
 
 
-## The continuous ring of hills on the horizon: a ridge line of value noise, high inland and
-## sinking to the water on the sea side.
+## The hills on the horizon, rebuilt 2026-12-09 as stacked ridges (Rio reference doc enrichment 1,
+## "the single strongest this-is-Rio cue"): four ridge lines one behind the other, each taller in
+## angle and paler and bluer with distance (render/ridge.gdshader does the haze per layer, so dusk
+## turns them into stacked silhouettes). High inland, sinking to the water on the sea side; none
+## over the open Atlantic, where the horizon is clear but for a few islands.
+const RIDGE_ELEV := [4.2, 5.6, 7.0, 8.2]       ## peak elevation of each layer, degrees from the centre
+const RIDGE_STEP := [0.0, 1300.0, 2700.0, 4300.0]
+const OPEN_SEA := ["copacabana", "niemeyer"]
+
+
 func _ring(c: Vector3) -> void:
-	var seg := 96
-	# 2026-12-07: the ring was 3.2 km from the route's centre, so from either end of a long route
-	# it stood ~1 km away as a flat green wall filling the sky. Keep it at least ~2.8 km from
-	# every point of the route and scale its heights with the distance.
+	# 2026-12-07: keep the first ridge at least ~2.8 km from every point of the route.
 	var span := 0.0
 	for s: float in [0.0, district.length * 0.25, district.length * 0.5, district.length * 0.75, district.length]:
 		span = maxf(span, district.point_at(s).distance_to(c))
 	var r0 := maxf(3200.0, span + 2800.0)
-	var r1 := r0 + 1100.0
-	var hk := r0 / 3200.0
-	var heights := []
-	var n := FastNoiseLite.new()
-	n.seed = _rng.randi()
-	n.frequency = 3.0
-	for i in seg + 1:
-		var a := TAU * i / seg
-		var dir := Vector3(cos(a), 0, sin(a))
-		var k := _inland(dir)
-		var h := (140.0 + 360.0 * (0.5 + 0.5 * n.get_noise_1d(float(i % seg) / seg))) * k * hk
-		heights.append(maxf(h, 4.0))
-	for i in seg:
-		var a0 := TAU * i / seg
-		var a1 := TAU * (i + 1) / seg
-		var d0 := Vector3(cos(a0), 0, sin(a0))
-		var d1 := Vector3(cos(a1), 0, sin(a1))
-		var h0: float = heights[i]
-		var h1: float = heights[i + 1]
-		var front0 := c + d0 * r0 + Vector3.DOWN * 5.0
-		var front1 := c + d1 * r0 + Vector3.DOWN * 5.0
-		var crest0 := c + d0 * lerpf(r0, r1, 0.55) + Vector3.UP * h0
-		var crest1 := c + d1 * lerpf(r0, r1, 0.55) + Vector3.UP * h1
-		var back0 := c + d0 * r1 + Vector3.DOWN * 5.0
-		var back1 := c + d1 * r1 + Vector3.DOWN * 5.0
-		var slope := absf(h0 - h1) / 200.0 + (h0 + h1) / 1400.0
-		# Far range: aerial perspective, a blue-green that sits back behind the morros.
-		var far := _col(FOREST, slope, 0.0).lerp(Color(0.36, 0.44, 0.46), 0.55)
-		_quad(front0, front1, crest1, crest0, far)
-		_quad(crest0, crest1, back1, back0, far.darkened(0.15))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var open_sea: bool = district.district_id in OPEN_SEA
+	for layer in RIDGE_STEP.size():
+		var rad: float = r0 + float(RIDGE_STEP[layer])
+		if rad > 8600.0:
+			continue                         # past the camera's far plane
+		var seg := 200 + layer * 40
+		var n := FastNoiseLite.new()
+		n.seed = _rng.randi()
+		n.frequency = 2.2 + layer * 0.6
+		n.fractal_octaves = 4
+		var peak := tan(deg_to_rad(float(RIDGE_ELEV[layer]))) * rad
+		var hs := []
+		for i in seg + 1:
+			var a := TAU * i / seg
+			var dir := Vector3(cos(a), 0, sin(a))
+			var k := _inland(dir)
+			# Ridged noise: sharp crests and saddles, like the Tijuca massif and the serras behind.
+			var v := 1.0 - absf(n.get_noise_1d(float(i % seg) / seg * 3.0))
+			var h := peak * (0.30 + 0.70 * v * v) * k
+			hs.append(h)
+		var depth := 900.0 + layer * 300.0
+		for i in seg:
+			var h0: float = hs[i]
+			var h1: float = hs[i + 1]
+			if open_sea and h0 < 12.0 and h1 < 12.0:
+				continue
+			h0 = maxf(h0, 3.0)
+			h1 = maxf(h1, 3.0)
+			var a0 := TAU * i / seg
+			var a1 := TAU * (i + 1) / seg
+			var d0 := Vector3(cos(a0), 0, sin(a0))
+			var d1 := Vector3(cos(a1), 0, sin(a1))
+			var f0 := c + d0 * rad + Vector3.DOWN * 6.0
+			var f1 := c + d1 * rad + Vector3.DOWN * 6.0
+			var k0 := c + d0 * (rad + depth * 0.5) + Vector3.UP * h0
+			var k1 := c + d1 * (rad + depth * 0.5) + Vector3.UP * h1
+			var b0 := c + d0 * (rad + depth) + Vector3.DOWN * 6.0
+			var b1 := c + d1 * (rad + depth) + Vector3.DOWN * 6.0
+			var lay := float(layer) / 3.0
+			# The nearest ridge: forest with granite where it is steep, the foot darker (forest skirt).
+			var top := FOREST_LIT if layer == 0 else FOREST
+			var steep := absf(h0 - h1) / maxf(depth * 0.1, 1.0)
+			if layer == 0 and steep > 0.35:
+				top = GRANITE.lerp(GRANITE_DARK, 0.4)
+			_rv(st, f0, FOREST.darkened(0.25), lay); _rv(st, f1, FOREST.darkened(0.25), lay); _rv(st, k1, top, lay)
+			_rv(st, f0, FOREST.darkened(0.25), lay); _rv(st, k1, top, lay); _rv(st, k0, top, lay)
+			_rv(st, k0, top.darkened(0.12), lay); _rv(st, k1, top.darkened(0.12), lay); _rv(st, b1, FOREST.darkened(0.3), lay)
+			_rv(st, k0, top.darkened(0.12), lay); _rv(st, b1, FOREST.darkened(0.3), lay); _rv(st, b0, FOREST.darkened(0.3), lay)
+	if open_sea:
+		_islands(c, st)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = "Ridges"
+	mi.mesh = st.commit()
+	var m := ShaderMaterial.new()
+	m.shader = load("res://render/ridge.gdshader")
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ridges = mi
+
+
+var _ridges: MeshInstance3D
+
+
+func _rv(st: SurfaceTool, p: Vector3, col: Color, layer: float) -> void:
+	st.set_color(col)
+	st.set_uv(Vector2(layer, 0.0))
+	st.add_vertex(p)
+
+
+## The islands off the ocean beaches: three or four green-capped granite humps a few kilometres
+## out, breaking the open horizon (Rio reference doc enrichment 2; invented shapes).
+func _islands(c: Vector3, st: SurfaceTool) -> void:
+	var sm := district.route_length * 0.5
+	var r := district.right_at(sm)
+	var f := district.forward_at(sm)
+	var mirror := -1.0 if district.district_id == "niemeyer" else 1.0
+	var spots := [[0.10, 4200.0, 150.0, 95.0], [-0.05, 4500.0, 230.0, 70.0], [-0.22, 4700.0, 120.0, 55.0], [0.32, 5200.0, 90.0, 40.0]]
+	for sp: Array in spots:
+		var dir := (r + f * float(sp[0]) * mirror).normalized()
+		var p := c + dir * float(sp[1])
+		p.y = 0.0
+		var rad: float = sp[2]
+		var h: float = sp[3]
+		var seg := 16
+		var rings := 5
+		var prev := []
+		for j in rings + 1:
+			var t := float(j) / rings
+			var row := []
+			for i in seg:
+				var a := TAU * i / seg
+				var w := sqrt(maxf(1.0 - t * t, 0.0)) * (1.0 + 0.12 * sin(a * 3.0 + h))
+				row.append(p + Vector3(cos(a) * rad * w * 1.6, t * h - 3.0, sin(a) * rad * w))
+			if j > 0:
+				for i in seg:
+					var i1 := (i + 1) % seg
+					var col := GRANITE_DARK if t < 0.5 else FOREST
+					_rv(st, prev[i], col, 0.55); _rv(st, prev[i1], col, 0.55); _rv(st, row[i1], col, 0.55)
+					_rv(st, prev[i], col, 0.55); _rv(st, row[i1], col, 0.55); _rv(st, row[i], col, 0.55)
+			prev = row
 
 
 ## A granite dome rock: a superellipse profile (squareness > 2 = sheer sides, rounded cap),
@@ -261,7 +348,7 @@ func _peak(p: Vector3, radius: float, height: float, sharp: float) -> void:
 			_quadc(grid[j][i], grid[j][i1], grid[j + 1][i1], grid[j + 1][i], cols[j][i], cols[j][i1], cols[j + 1][i1], cols[j + 1][i])
 
 
-## A morro's favela (art pass 2026-12-05): a few hundred small brick and painted houses
+## A morro's favela (art pass 2026-12-05; wood and brick mix 2026-12-09): a few hundred small houses
 ## stepping up the slope that faces the street, with lit windows at night (alpha 0.5 faces).
 func _favela(p: Vector3, radius: float, height: float, sharp: float) -> void:
 	var toward := (_centre() - p)
@@ -279,9 +366,10 @@ func _favela(p: Vector3, radius: float, height: float, sharp: float) -> void:
 			continue
 		var r := rf * radius * w
 		var c := p + Vector3(cos(a) * r, y * height, sin(a) * r)
-		var bw := _rng.randf_range(5.0, 9.0)
-		var bh := _rng.randf_range(4.0, 8.0) * (1.5 if _rng.randf() < 0.2 else 1.0)
-		var col: Color = cols[_rng.randi() % cols.size()]
+		var wood := _rng.randf() < lerpf(0.35, 0.85, y / 0.62)      # timber shacks higher up the slope
+		var bw := _rng.randf_range(4.0, 6.0) if wood else _rng.randf_range(5.0, 9.0)
+		var bh := _rng.randf_range(3.5, 4.5) if wood else _rng.randf_range(4.0, 8.0) * (1.5 if _rng.randf() < 0.2 else 1.0)
+		var col: Color = WOOD[_rng.randi() % WOOD.size()] if wood else cols[_rng.randi() % cols.size()]
 		col.a = 0.5
 		_box(c + Vector3.UP * (bh * 0.5 - 1.5), Vector3(bw, bh, _rng.randf_range(5.0, 8.0)), col)
 		if _rng.randf() < 0.3:
@@ -372,17 +460,19 @@ func _favela_clusters(a0: float, spread: float, t0: float, t1: float, n: int) ->
 				break
 			var a := ca - per * 0.5 * (7.0 / (rad * (1.0 - t) + 30.0))
 			for k in per:
-				var bw := _rng.randf_range(4.5, 7.5)
+				# Wood or brick: timber shacks take over toward the steep top of the hill.
+				var wood := _rng.randf() < lerpf(0.30, 0.85, clampf((t - t0) / maxf(t1 - t0, 0.01), 0.0, 1.0))
+				var bw := _rng.randf_range(3.5, 5.5) if wood else _rng.randf_range(4.5, 7.5)
 				a += (bw + _rng.randf_range(0.3, 1.5)) / (rad * (1.0 - t) * 1.05 + 30.0)
 				var base := _msurf(a, t)
 				var out := Vector3(cos(a), 0, sin(a))
-				var bh := 2.9 * _rng.randi_range(1, 3)
-				var col: Color = walls[_rng.randi() % walls.size()]
+				var bh := 2.6 if wood else 2.9 * _rng.randi_range(1, 3)
+				var col: Color = WOOD[_rng.randi() % WOOD.size()] if wood else walls[_rng.randi() % walls.size()]
 				col.a = 0.5 if _rng.randf() < 0.7 else 1.0
 				var b := Basis(Vector3.UP, -a + _rng.randf_range(-0.15, 0.15))
 				var cxf := Transform3D(b, base + Vector3.UP * (bh * 0.5 - 2.0) + out * 1.0)
-				_obox_t(cxf, Vector3(bw, bh + 4.0, _rng.randf_range(4.5, 7.0)), col)
-				var roof := Color(0.52, 0.51, 0.48) if _rng.randf() < 0.7 else Color(0.66, 0.66, 0.62)
+				_obox_t(cxf, Vector3(bw, bh + 4.0, _rng.randf_range(3.5, 5.0) if wood else _rng.randf_range(4.5, 7.0)), col)
+				var roof: Color = WOOD_ROOF[_rng.randi() % WOOD_ROOF.size()] if wood else (Color(0.52, 0.51, 0.48) if _rng.randf() < 0.7 else Color(0.66, 0.66, 0.62))
 				_obox_t(Transform3D(b, base + Vector3.UP * (bh + 0.05) + out * 1.0), Vector3(bw + 0.3, 0.2, 6.0), roof)
 				if _rng.randf() < 0.3:
 					_obox_t(Transform3D(b, base + Vector3.UP * (bh + 0.8) + out * 1.0), Vector3(1.3, 1.2, 1.3), Color(0.22, 0.36, 0.56))
@@ -631,7 +721,14 @@ const RIO := {
 	"niteroi": [Vector2(6.2, 0.4), "niteroi"],
 	"icarai": [Vector2(5.9, -1.4), "icarai"],
 	"ponte": [Vector2(1.3, 3.0), "ponte_far"],
+	# The centre's two 1970s brutalist landmarks behind the Lapa arches (Rio reference doc
+	# enrichment 7; both finished under the fictional timeline): the cathedral's cone and the
+	# state oil company's tower with its open floors.
+	"catedral": [Vector2(-1.05, -0.55), "cone"],
+	"torre": [Vector2(-0.85, -0.42), "hq_tower"],
 }
+## Who sees the centre's towers over the rooftops (none from the ocean roads).
+const CENTRO_VIEW := ["lapa", "santa_teresa", "aterro", "porto"]
 
 ## Each district's place on the map: route midpoint (km) and the compass heading of the route
 ## there (degrees, 0 north, 90 east), chosen so the side the sea is on in the game matches Rio.
@@ -650,6 +747,11 @@ const ANCHORS := {
 }
 
 const LOCAL := {"niemeyer": ["irmaos", "gavea"], "niteroi": ["icarai"]}   ## landmarks a district builds itself
+## Where the Rio-Niteroi bridge can be seen (Daniel 2026-12-09: "Cristo + Bridge from our ocean
+## roads? weird is weird"). The bridge crosses Guanabara Bay north of the centre; Copacabana,
+## Niemeyer and the Atlantic face have the Leme, Urca and Corcovado massifs between them and it, so
+## only bay-side districts get it. The Ponte district builds its own deck. Cristo stays everywhere.
+const BRIDGE_VIEW := ["aterro", "porto", "niteroi", "santa_teresa"]
 const LAND_ONLY := ["morro", "corcovado", "tijuca", "irmaos", "gavea"]
 const SEA_RIGHT := ["aterro", "copacabana", "porto", "niemeyer", "niteroi"]   ## districts whose water is on the right
 const COMPRESS := 0.5          ## game distance = real distance x this (landmarks come in)
@@ -686,6 +788,10 @@ func _shared_map(c: Vector3) -> void:
 			continue                               # we are standing in it (the district's own morro is built by the street)
 		if key in LOCAL.get(district.district_id, []):
 			continue
+		if kind in ["cone", "hq_tower"] and not district.district_id in CENTRO_VIEW:
+			continue
+		if kind == "ponte_far" and not district.district_id in BRIDGE_VIEW:
+			continue                               # the bridge stands inside the bay: no view of it from the ocean roads
 		var mirror := -1.0 if a.size() > 2 and a[2] else 1.0
 		var dir := (f * v.dot(head) + r * v.dot(rgt) * mirror).normalized()
 		var game_d := minf(real_d * COMPRESS, MAX_DIST)
@@ -758,8 +864,10 @@ func _build(kind: String, p: Vector3, k: float, view_d: float, c: Vector3) -> vo
 	match kind:
 		"pao":
 			_sugarloaf(p, k, toward)
+			_tops["pao"] = p + Vector3.UP * 396.0 * k * 0.97
 		"urca":
 			_rock(p, 230.0 * k, 220.0 * k, 1.7, 0.5)
+			_tops["urca"] = p + Vector3.UP * 220.0 * k * 0.98
 		"corcovado":
 			var summit := _corcovado(p, k, toward)
 			var sk := clampf(STATUE_DEG / rad_to_deg(atan(38.0 / view_d)), 1.0, 4.0)
@@ -783,6 +891,10 @@ func _build(kind: String, p: Vector3, k: float, view_d: float, c: Vector3) -> vo
 			_slab_front(p, toward)
 		"ponte_far":
 			_far_bridge(p, toward)
+		"cone":
+			_cone_cathedral(p, toward)
+		"hq_tower":
+			_hq_tower(p, toward)
 
 
 ## The sugarloaf: a tall granite bullet, sheer on the sea side and leaning toward it, forest
@@ -890,3 +1002,130 @@ func _far_bridge(p: Vector3, toward: Vector3) -> void:
 		_box(a + up * (h0 + 4.0), Vector3(6, 8, 6), lamp)
 		_box(a + up * (h0 - 7.0) * 0.5, Vector3(10, h0 - 7.0, 10), deck.darkened(0.2))
 
+
+
+## The cathedral (invented detail, real silhouette): a truncated concrete cone 75 m tall, 106 m
+## across at the foot, ribbed in grey bands with four tall dark glass strips running up it.
+func _cone_cathedral(p: Vector3, toward: Vector3) -> void:
+	var seg := 32
+	var tiers := 8
+	var h := 75.0
+	var r0 := 53.0
+	var r1 := 32.0
+	var concrete := Color(0.62, 0.61, 0.58)
+	for j in tiers:
+		var y0 := h * j / tiers
+		var y1 := h * (j + 1) / tiers
+		var ra := lerpf(r0, r1, float(j) / tiers)
+		var rb := lerpf(r0, r1, float(j + 1) / tiers)
+		for i in seg:
+			var a0 := TAU * i / seg
+			var a1 := TAU * (i + 1) / seg
+			var strip := (i % 8 == 0)
+			var col := Color(0.20, 0.26, 0.34, 0.5) if strip else (concrete if j % 2 == 0 else concrete.darkened(0.08))
+			_quad(p + Vector3(cos(a0) * ra, y0, sin(a0) * ra), p + Vector3(cos(a1) * ra, y0, sin(a1) * ra),
+				p + Vector3(cos(a1) * rb, y1, sin(a1) * rb), p + Vector3(cos(a0) * rb, y1, sin(a0) * rb), col)
+	# The flat roof with its cross-shaped skylight.
+	for i in seg:
+		var a0 := TAU * i / seg
+		var a1 := TAU * (i + 1) / seg
+		_tri(p + Vector3.UP * h, p + Vector3(cos(a1) * r1, h, sin(a1) * r1), p + Vector3(cos(a0) * r1, h, sin(a0) * r1), concrete.darkened(0.15))
+	_box(p + Vector3.UP * (h + 1.0), Vector3(48.0, 2.0, 6.0), Color(0.30, 0.34, 0.40))
+	_box(p + Vector3.UP * (h + 1.0), Vector3(6.0, 2.0, 48.0), Color(0.30, 0.34, 0.40))
+
+
+## The oil company tower (invented detail, real massing): a 108 m brutalist block of stacked
+## floor plates with dark window bands, cut through by open voids where whole floors are missing.
+func _hq_tower(p: Vector3, toward: Vector3) -> void:
+	var w := 64.0
+	var h := 108.0
+	var concrete := Color(0.58, 0.57, 0.54)
+	var floors := 26
+	var fh := h / floors
+	for f in floors:
+		var y := f * fh
+		var void_floor := f in [6, 7, 13, 14, 20, 21]
+		if void_floor:
+			# Open floor: four cores carry the plates above; the sky shows through.
+			for cx in [-1.0, 1.0]:
+				for cz in [-1.0, 1.0]:
+					_box(p + Vector3(cx * w * 0.32, y + fh * 0.5, cz * w * 0.32), Vector3(8.0, fh, 8.0), concrete.darkened(0.1))
+			continue
+		_box(p + Vector3.UP * (y + fh * 0.18), Vector3(w + 1.5, fh * 0.36, w + 1.5), concrete)
+		var glass := Color(0.18, 0.21, 0.24, 0.5)
+		_box(p + Vector3.UP * (y + fh * 0.68), Vector3(w - 1.0, fh * 0.64, w - 1.0), glass)
+	_box(p + Vector3.UP * (h + 2.0), Vector3(w * 0.5, 4.0, w * 0.5), concrete.darkened(0.15))
+
+
+# ---------------------------------------------------------------- the cable car over the skyline
+
+var _tops := {}              ## summit points of the rocks the cable car links
+var _cabin: MeshInstance3D
+var _cable_a := Vector3.ZERO
+var _cable_b := Vector3.ZERO
+var _cable_t := 0.0
+
+
+## The cable car crossing between the small rock and the sugarloaf (Rio reference doc enrichment
+## 13): a moving landmark that sells the scale. Two cables, a station box on each summit and one
+## cabin shuttling across (invented cabin, a little over life size so it reads at kilometres).
+func _cable_car() -> void:
+	if not (_tops.has("pao") and _tops.has("urca")):
+		return
+	_cable_a = _tops["urca"]
+	_cable_b = _tops["pao"]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var keep := _st
+	_st = st
+	var steel := Color(0.22, 0.22, 0.22)
+	var side := (_cable_b - _cable_a).cross(Vector3.UP).normalized()
+	for w: float in [-2.5, 2.5]:
+		var prev := _cable_a + side * w
+		for i in range(1, 17):
+			var t := float(i) / 16.0
+			var q := _cable_a.lerp(_cable_b, t) + side * w + Vector3.DOWN * 40.0 * 4.0 * t * (1.0 - t)
+			_beam_sky(prev, q, 0.9, steel)
+			prev = q
+	for top: Vector3 in [_cable_a, _cable_b]:
+		_box(top + Vector3.UP * 4.0, Vector3(22.0, 9.0, 16.0), Color(0.86, 0.84, 0.78))
+	_st = keep
+	var lines := MeshInstance3D.new()
+	lines.name = "CableLines"
+	st.generate_normals()
+	lines.mesh = st.commit()
+	var m := ShaderMaterial.new()
+	m.shader = load("res://render/skyline.gdshader")
+	lines.material_override = m
+	lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(lines)
+	var cab := BoxMesh.new()
+	cab.size = Vector3(9.0, 6.0, 7.0)
+	_cabin = MeshInstance3D.new()
+	_cabin.name = "CableCabin"
+	_cabin.mesh = cab
+	var cm := StandardMaterial3D.new()
+	cm.albedo_color = Color(0.95, 0.62, 0.15)
+	cm.roughness = 0.8
+	_cabin.material_override = cm
+	_cabin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_cabin)
+	set_process(true)
+
+
+func _beam_sky(a: Vector3, b: Vector3, thick: float, col: Color) -> void:
+	var d := b - a
+	var side := d.cross(Vector3.UP).normalized() * thick * 0.5
+	var up := Vector3.UP * thick * 0.5
+	_quad(a - side + up, b - side + up, b + side + up, a + side + up, col)
+	_quad(a - side - up, b - side - up, b - side + up, a - side + up, col)
+
+
+func _process(delta: float) -> void:
+	if _cabin == null:
+		return
+	# Out and back every 90 s, a pause in each station.
+	_cable_t = fmod(_cable_t + delta / 90.0, 1.0)
+	var k := clampf((absf(_cable_t * 2.0 - 1.0) - 0.06) / 0.88, 0.0, 1.0)
+	k = k * k * (3.0 - 2.0 * k)
+	_cabin.position = _cable_a.lerp(_cable_b, k) + Vector3.DOWN * (40.0 * 4.0 * k * (1.0 - k) + 8.0)

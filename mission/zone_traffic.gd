@@ -111,4 +111,7 @@ func _spawn_zone() -> bool:
 	drivers[v] = ai_d
 	base_kmh[v] = kmh
 	v.set_lights(run.has_method("lights_on") and run.lights_on())
+	var m := v.get_node_or_null("Model") as MeshInstance3D      # street dust (2026-12-09), as in Traffic
+	if m and m.material_override is ShaderMaterial:
+		(m.material_override as ShaderMaterial).set_shader_parameter("dust", _rng.randf_range(0.45, 0.85))
 	return true

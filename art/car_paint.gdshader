@@ -21,6 +21,7 @@ global uniform vec3 bb_sky;       // env reflection colours and lamp glow follow
 global uniform vec3 bb_horizon;
 global uniform vec3 bb_ground;
 global uniform float bb_lamp_glow;
+uniform float dust = 0.0;        // street dust on traffic (2026-12-09, O Agente Secreto rule "os carros nao poderiam estar brilhando"): duller, dusty low; the hero stays shiny
 uniform float wear = 0.0;        // 0 fresh .. 1 wrecked: scrapes, soot, bullet holes, cracked glass
 uniform float wear_seed = 0.0;
 uniform float glass_cut = 0.0;   // 1 = glass is cut out here and drawn by the tinted car_glass pass; inside faces get the cabin lining
@@ -328,6 +329,17 @@ void fragment() {
 				}
 				ALBEDO *= 1.0 - 0.15 * glint * smoothstep(0.6, 0.0, hy) * step(0.3, abs(on.x));
 			}
+		}
+		if (dust > 0.0) {
+			// A film of road dust, thickest on the sills and the lower doors, a little on the roof.
+			vec3 dc = vec3(0.60, 0.55, 0.46);
+			float dk = dust * mix(0.22, 0.65, 1.0 - smoothstep(0.08, 0.6, hy)) * (0.75 + 0.25 * vnoise(opos * 3.0 + 5.0));
+			float amb2 = clamp(dot(bb_horizon, vec3(0.3, 0.59, 0.11)) * 1.6, 0.12, 1.0);
+			ALBEDO = mix(ALBEDO, dc * mix(1.0, 0.3, painted), dk);
+			EMISSION = mix(EMISSION, dc * 0.7 * painted * amb2, dk);
+			SPECULAR *= 1.0 - 0.75 * dust;
+			METALLIC *= 1.0 - dust;
+			ROUGHNESS = mix(ROUGHNESS, 0.9, 0.7 * dust);
 		}
 	}
 	if (id > 0.62 && id < 0.88) {          // chrome: mostly reflection, a hint of its painted shade
