@@ -15,6 +15,8 @@ const _JOB_MODS := preload("res://mission/job_mods.gd")
 const _LOD := preload("res://render/lod.gd")
 const _CIV := preload("res://mission/civilians.gd")
 const _CREW := preload("res://mission/crew_wing.gd")
+const _MAYHEM := preload("res://combat/mayhem.gd")
+const _PROLOGUE_CRASH := preload("res://mission/prologue_crash.gd")
 const TIME_OF_DAY := {"aterro_intercept": "noon", "lapa_getaway": "night", "aterro_pega": "dusk",
 	"lapa_comboio": "night", "aterro_fuga": "dusk", "lapa_pega": "noon"}
 const CLEAR_DIST := 120.0        ## getaway: no police this close ...
@@ -75,6 +77,7 @@ var objective := ""
 var objective_sub := ""
 var kills := 0
 var civilians: Node                     ## mission/civilians.gd
+var mayhem: Node3D                      ## combat/mayhem.gd
 var escort_kills := 0
 var salvage: Array = []
 var scrap_cash := 0
@@ -120,6 +123,9 @@ func _ready() -> void:
 	civilians = _CIV.new()                # people dive clear; civilian tally for the feel log
 	civilians.run = self
 	add_child(civilians)
+	mayhem = _MAYHEM.new()                # pooled flying parts, thrown drivers (full destruction)
+	mayhem.name = "Mayhem"
+	add_child(mayhem)
 	var args := OS.get_cmdline_user_args()
 	autoplay = autoplay or force_autoplay or "--autoplay" in args
 	embedded = embedded or force_embedded
@@ -442,6 +448,9 @@ static var _warmed := {}
 
 func _prewarm() -> void:
 	Occupants.warm()
+	_MAYHEM.warm()
+	if def.type == "ambush":
+		_PROLOGUE_CRASH.warm()
 	var holder := Node3D.new()
 	holder.name = "Prewarm"
 	holder.process_mode = Node.PROCESS_MODE_DISABLED
@@ -746,6 +755,8 @@ var _ambush_block := false
 var _ambush_sprung := false
 
 func _tick_ambush(delta: float) -> void:
+	if prologue_crash:
+		return                              # the crash scene drives from here (mission/prologue_crash.gd)
 	var ps := district.offset_of(player.global_position)
 	# The cold open is a story beat: Chico's car is lost at the tunnel block, never on the way
 	# (ch1 review 2026-12-08: Daniel died at 35 s once and the prologue fell apart).
@@ -781,10 +792,28 @@ func _tick_ambush(delta: float) -> void:
 				if district.offset_of(c.global_position) > bs - 80.0:
 					traffic._remove(c)
 		radio("block")
-	if _ambush_block and not _ambush_sprung and ps > goal - 75.0:
+	if _ambush_block and not _ambush_sprung and ps > goal - 30.0 - _CRASH_LEAD:
+		# Daniel 2026-12-09: the cold open ends in a crash scene, not a car blowing up in place.
 		_ambush_sprung = true
 		player.last_attacker = null
-		player.wreck()
+		prologue_crash = _PROLOGUE_CRASH.new()
+		prologue_crash.name = "PrologueCrash"
+		prologue_crash.run = self
+		add_child(prologue_crash)
+
+
+## Metres before the block where the game takes the wheel for the crash scene (~1.15 s of
+## cockpit at 125 km/h, then the cut to the wall).
+const _CRASH_LEAD := 110.0
+var prologue_crash: Node = null
+
+
+## The crash scene has played out (black, the radio line): end the night, on to the career.
+func prologue_crash_done() -> void:
+	if state == "ending" or state == "done":
+		return
+	_end(false, "Viatura sem placa na boca do túnel.", true)
+	end_timer = 0.0
 
 
 ## Feel targets (review 2026-12-04): first contact within 20 s and a wreck every 30-45 s in combat
@@ -1618,6 +1647,9 @@ var _hold_ai: AIDriver = null
 var _shield_t := 0.0
 
 func _crash_hold(delta: float) -> void:
+	if prologue_crash:
+		Feel.holding = true                 # nobody shoots and no crash cam cuts in during the scene
+		return
 	var want := cams != null and cams.holding_player() and is_instance_valid(player) and not player.is_wrecked and state == "live"
 	Feel.holding = want
 	if want and _hold_ai == null:
@@ -1844,7 +1876,10 @@ func _update_loose_parts() -> void:
 			if is_instance_valid(hud):
 				hud.flair("Sucata: %s +%s" % [str(rb.get_meta("scrap_name", "peça")), Game.money(cash)])
 			Effects.sparks(self, rb.global_position, true)
-			rb.queue_free()
+			if rb.has_meta("pooled"):
+				_MAYHEM.release(rb)
+			else:
+				rb.queue_free()
 
 
 func _update_crates() -> void:

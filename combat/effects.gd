@@ -5,6 +5,7 @@ extends RefCounted
 
 static var _mats := {}
 const _PROPS := preload("res://world/street_props.gd")   ## blasts knock street props over (2026-12-08)
+const _MAYHEM := preload("res://combat/mayhem.gd")       ## blasts throw people (2026-12-09)
 
 
 static func glow(col: Color) -> StandardMaterial3D:
@@ -105,6 +106,7 @@ static func explosion(parent: Node, pos: Vector3, scale := 1.0) -> void:
 		return
 	ReplayLog.explosion(pos, scale)
 	_PROPS.blast_all(parent.get_tree(), pos, 2.5 + 3.5 * scale)
+	_MAYHEM.blast(parent.get_tree(), pos, 3.0 + 4.5 * scale)
 	var root := Node3D.new()
 	parent.add_child(root)
 	root.global_position = pos

@@ -19,6 +19,7 @@ signal taken_down(by: Node, kind: String)
 const G := 9.81
 const SUBSTEPS := 8
 const CarFX := preload("res://art/car_fx.gd")
+const _MAYHEM := preload("res://combat/mayhem.gd")   ## flying factory parts and thrown drivers (2026-12-09)
 const COUNTER_MARGIN_DEG := 6.0   ## counter-steer may reach body slip + this, beyond the speed lock
 const FACINGS := ["front", "rear", "left", "right", "top"]
 const WHEEL_IDS := ["fl", "fr", "rl", "rr"]
@@ -914,6 +915,10 @@ func _collision_damage(state: PhysicsDirectBodyState3D, xf: Transform3D) -> void
 		# Sparks only: no flying shards (Daniel 2026-12-07: cars deform or shed whole stamped
 		# panels, CarDeform does that; they never break into bits).
 		Effects.sparks(get_parent(), where, true)
+	if dmg > 22.0 and by is BBVehicle and _rng.randf() < 0.75:
+		# A hard car-on-car hit knocks a hubcap, a mirror or a strip of trim off (whole parts).
+		var away := global_position - where
+		_MAYHEM.burst(self, where, away, clampf(dmg / 45.0, 0.4, 1.0))
 	if Feel.is_player(self) or (by != null and Feel.is_player(by)):
 		Feel.crash(dmg)
 	if Feel.is_player(self):
@@ -1064,6 +1069,10 @@ func wreck() -> void:
 	# (No glass burst: no broken glass for now, Daniel 2026-12-07.)
 	Sfx.at("crumple", global_position, 2.0, 0.1)
 	Sfx.at("glass", global_position, 0.0, 0.15)
+	# Full destruction (2026-12-09): the hubcaps, trim and plate go with the killing blow, and the
+	# driver bails out (or, at speed, is thrown out through the door).
+	_MAYHEM.burst(self, _hit_at if _hit_at.distance_to(global_position) < 4.0 else global_position, _hit_dir, 1.3)
+	_MAYHEM.on_wreck(self)
 	if model:
 		CarArt.burn(model, 2.6)
 	CarArt.burn_attachments(self, 2.6)
@@ -1098,7 +1107,7 @@ func _tank_goes() -> void:
 		return
 	var big := mass > 1900.0
 	tank_done = true
-	if _tank_blown:
+	if _tank_blown or has_meta("no_tank"):
 		add_child(Effects.smoke_column())     # a holed tank already went up in the first stage
 		return
 	Effects.big_explosion(get_parent(), global_position + Vector3.UP * 0.3, 2.0 if big else 1.6)
@@ -1107,6 +1116,7 @@ func _tank_goes() -> void:
 	var push := _hit_dir if _hit_dir.length() > 0.1 else Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)).normalized()
 	apply_central_impulse(Vector3.UP * mass * (3.5 if big else 5.0) + push * mass * (2.0 if big else 3.5))
 	apply_torque_impulse(Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-0.6, 0.6), _rng.randf_range(-1, 1)).normalized() * mass * 2.2)
+	_MAYHEM.burst(self, global_position + Vector3.UP * 0.2, push, 2.0)
 	if deform:
 		deform.blow_apart(push * 3.0)
 		deform.roof_sag()
@@ -1525,6 +1535,13 @@ func _track_takedown(other: Object, dv: float) -> void:
 		_takedown("trafego" if other is BBVehicle else "parede")
 
 
+## Flat world direction the car was travelling in before its last contact.
+func _prev_vel_dir() -> Vector3:
+	var v := _prev_local_vel          # (world frame, despite the name)
+	v.y = 0.0
+	return v.normalized() if v.length() > 0.5 else -global_transform.basis.z
+
+
 ## Crashed out: normal cars are finished, rivals and bosses lose a big chunk and the car.
 func _takedown(kind: String) -> void:
 	if _taken_down or is_wrecked:
@@ -1546,6 +1563,13 @@ func _takedown(kind: String) -> void:
 		_stun_shove = false
 		_stun_steer = 1.0 if _rng.randf() < 0.5 else -1.0
 	update_wear()
+	# Finisher (2026-12-09): the struck side sheds a panel and its loose bits (whole factory
+	# parts: CarDeform for panels, Mayhem for hubcaps, trim, mirror, plate, lamp).
+	var at := _hit_at if _hit_at != Vector3.ZERO and _hit_at.distance_to(global_position) < 4.0 else global_position - _prev_vel_dir() * tuning.size.z * 0.45
+	_MAYHEM.burst(self, at, global_position - at, 1.4 if kind in ["aereo", "engavetamento"] else 1.1)
+	if deform and condition["chassis"] > 0.0:
+		var f := facing_of(at)
+		deform.shed(f if f != "top" else "front", (global_position - at).normalized() * 3.0)
 	taken_down.emit(by, kind)
 	Feel.combat_event.emit("takedown_" + kind, self, by)
 	if condition["chassis"] <= 0.0:
