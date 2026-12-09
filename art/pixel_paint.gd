@@ -190,7 +190,13 @@ static func text_hi_width(s: String, height: float, font := SIGN_FONT) -> float:
 
 static func _font_rid(path: String) -> RID:
 	if not _font_cache.has(path):
-		var f := load(path) as FontFile
+		var f: FontFile = load(path) as FontFile if ResourceLoader.exists(path) else null
+		if f == null:
+			# Not imported yet (a fresh git pull launched without the editor): read the TTF itself,
+			# and fall back to the sign font if even that fails.
+			f = FontFile.new()
+			if f.load_dynamic_font(path) != OK:
+				f = load(SIGN_FONT) as FontFile
 		f.get_height(16)            # creates the font's cache entry 0 in the text server
 		_font_cache[path + "#f"] = f
 		var rids: Array[RID] = f.get_rids()
@@ -270,11 +276,13 @@ static func text_width(s: String, scale := 1) -> int:
 
 
 ## Period private plate: yellow, black characters, two letters and four digits.
-func plate(cx: int, cy: int, reg := "GB-7412") -> void:
+## `hire` = the red plate with white characters of hired vehicles (taxis, buses, lorries) in the
+## same 1969-90 system (Rio reference doc enrichment 15).
+func plate(cx: int, cy: int, reg := "GB-7412", hire := false) -> void:
 	var tw := text_width(reg)
 	rect(cx - tw / 2 - 2, cy - 4, cx + tw / 2 + 2, cy + 4, Color(0.15, 0.15, 0.13))
-	rect(cx - tw / 2 - 1, cy - 3, cx + tw / 2 + 1, cy + 3, Color(0.96, 0.80, 0.18))
-	text_hi(float(cx), cy - 2.4, 4.8, reg, Color(0.08, 0.08, 0.08), PAINT, tw + 2.0)
+	rect(cx - tw / 2 - 1, cy - 3, cx + tw / 2 + 1, cy + 3, Color(0.78, 0.12, 0.10) if hire else Color(0.96, 0.80, 0.18))
+	text_hi(float(cx), cy - 2.4, 4.8, reg, Color(0.96, 0.95, 0.92) if hire else Color(0.08, 0.08, 0.08), PAINT, tw + 2.0)
 
 
 ## With mipmaps: world and cockpit shaders sample them (nearest texel, mipmapped) so distant

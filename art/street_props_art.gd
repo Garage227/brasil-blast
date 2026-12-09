@@ -147,7 +147,7 @@ static func _cylshape(r: float, h: float) -> CylinderShape3D:
 # ---------------------------------------------------------------- lamp post
 
 ## Galvanised steel street light: octagonal tapered pole on a cast plinth, a curved arm reaching
-## over the road and a cobra-head luminaire with a sodium lens. Variant 1 has posters pasted
+## over the road and a cobra-head luminaire; the lens takes the district's lamp colour (2026-12-09). Variant 1 has posters pasted
 ## round it at eye height, variant 2 a wire trash basket strapped to it (Cidade de Deus streets).
 ## A hit shears the pole above the plinth and the whole top falls as one long steel piece.
 static func _lamp(v: int) -> Dictionary:
@@ -182,7 +182,7 @@ static func _lamp(v: int) -> Dictionary:
 	top.box(_t(hc, hb), Vector3(0.80, 0.18, 0.40), Color(0.46, 0.47, 0.46))
 	top.box(_t(hc + Vector3(0.02, 0.11, 0), hb), Vector3(0.66, 0.08, 0.30), Color(0.52, 0.53, 0.52))
 	top.box(_t(hc + Vector3(-0.42, 0.0, 0), hb), Vector3(0.12, 0.14, 0.26), dark)
-	glow.box(_t(hc + Vector3(0.02, -0.105, 0), hb), Vector3(0.62, 0.04, 0.30), Color(1.0, 0.78, 0.45))
+	glow.box(_t(hc + Vector3(0.02, -0.105, 0), hb), Vector3(0.62, 0.04, 0.30), Color(0.97, 0.96, 0.93))   # white lens: StreetProps tints it per district (mercury / sodium)
 	if v == 1:
 		# Posters pasted round the pole at eye height, torn and layered.
 		var cols := [Color(0.92, 0.86, 0.62), Color(0.85, 0.30, 0.18), Color(0.25, 0.32, 0.55), Color(0.95, 0.93, 0.88)]
@@ -233,7 +233,7 @@ static func _orelhao(v: int) -> Dictionary:
 
 
 static func _orelhao_top(v: int, handset: bool) -> MB:
-	var orange := Color(1.0, 0.60, 0.10) if v == 0 else Color(0.92, 0.64, 0.26)
+	var orange := Color(1.0, 0.60, 0.10) if v == 0 else Color(0.22, 0.42, 0.70)   # v1: the blue long-distance (DDD) hood (Rio reference doc enrichment 14)
 	var inside := Color(0.92, 0.82, 0.62)
 	var post := Color(0.20, 0.20, 0.21)
 	var top := MB.new()

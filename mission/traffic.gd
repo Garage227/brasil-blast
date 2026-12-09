@@ -232,7 +232,16 @@ func _spawn(s: float, from_behind := false, force_kind := "", force_lane := NAN)
 	drivers[v] = a
 	base_kmh[v] = kmh
 	v.set_lights(run.has_method("lights_on") and run.lights_on())
+	_dust(v)
 	return true
+
+
+## Street dust on every traffic car (Rio reference doc enrichment 8): everyday cars are dull and
+## dusty, so the player's and the rivals' paint stay the shiniest things on the street.
+func _dust(v: Node) -> void:
+	var m := v.get_node_or_null("Model") as MeshInstance3D
+	if m and m.material_override is ShaderMaterial:
+		(m.material_override as ShaderMaterial).set_shader_parameter("dust", _rng.randf_range(0.45, 0.85))
 
 
 ## Room to drop a car at (s, lane): open lane, nobody within half a length plus 12 m.

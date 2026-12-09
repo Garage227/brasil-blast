@@ -14,6 +14,7 @@ global uniform vec2 bb_res;
 global uniform float bb_wet;
 global uniform vec3 bb_horizon;
 global uniform float bb_lamp_glow;
+global uniform vec3 bb_lamp_tint;   // the district's street light colour (mercury / sodium / warm, 2026-12-09)
 global uniform float bb_match;   // 1 = the approved car light model (2026-12-06): painted light, part self-lit
 global uniform vec3 bb_sky;
 float bb_wet_noise(vec2 p) {
@@ -125,6 +126,6 @@ void fragment() {
 		float pool = smoothstep(0.52, 0.78, bb_wet_noise(wpos.xz * 0.18) * 0.7 + bb_wet_noise(wpos.xz * 0.9) * 0.3);
 		float fres = pow(1.0 - clamp(dot(NORMAL, normalize(-VERTEX)), 0.0, 1.0), 3.0);
 		ALBEDO *= mix(1.0, 0.52 - 0.18 * pool, wup);
-		EMISSION += (bb_horizon * 0.30 + vec3(1.0, 0.6, 0.25) * bb_lamp_glow * 0.10) * fres * wup * (0.45 + 0.9 * pool);
+		EMISSION += (bb_horizon * 0.30 + bb_lamp_tint * bb_lamp_glow * 0.10) * fres * wup * (0.45 + 0.9 * pool);
 	}
 }
