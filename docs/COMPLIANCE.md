@@ -87,9 +87,12 @@ four .aac files because Godot can't play AAC). **Dev build only, never shipped, 
 They play on the car radio's "Sua coleção" spot (core/dev_music.gd, core/car_radio.gd) and as the
 story's real-song cues (core/story.gd). Guards: `Music_mp3/.gdignore` (the editor never imports
 or packs it), `Music_mp3/` in .gitignore, `Music_mp3/*` in the export preset's exclude_filter, and
-dev_music.gd reads nothing in a release template (OS feature "template").
-**Before any release build:** confirm the .exe has no "Sua coleção" on the dial and no file from
-Music_mp3 in the pack; the songs themselves still need a licence or replacement (table above).
+nothing from it is ever packed. Since 2026-12-09 Daniel's own .exe also reads the folder from disk
+(next to the .exe, or E:\Godot\BrasilBlast\Music_mp3 from build\windows\), and the title and the
+opening montage play his songs (music.json `dev_song`: menu = BR-3, abertura = Maria Fumaça).
+**Before any release build:** add the `release` feature tag to the export preset's custom_features
+(dev_music.gd reads nothing when it is set), confirm the .exe has no "Sua coleção" on the dial and no
+file from Music_mp3 in the pack, and drop the `dev_song` keys or license the songs (table above).
 
 Story text and VO: all scene text is ours. Story VO (`audio/vo/`) is empty; when lines are recorded, keep the actor releases with the takes.
 

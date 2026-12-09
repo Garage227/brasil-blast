@@ -5,7 +5,8 @@ extends RefCounted
 ## .aac, so those get an .ogg copy beside them). The folder has a .gdignore, so the editor never
 ## imports it and an export can't pack it; .gitignore keeps it out of the repo, and the export
 ## preset excludes it too. This reads the files straight from disk at run time, and never in a
-## release template (OS feature "template"), so a shipped .exe has no way to find them.
+## build exported with the "release" feature tag. Daniel's own .exe (2026-12-09) reads the
+## folder from disk too (see folder()); nothing from it is ever packed into the .pck.
 ##
 ## Used by CarRadio (the "Sua coleção" spot on the dial) and Story.music_stream() (a real-song
 ## cue in data/story/music.json plays the matching file from the folder). Listed in
@@ -24,10 +25,10 @@ static func tracks() -> Array:
 		return _tracks
 	_scanned = true
 	_tracks = []
-	if OS.has_feature("template"):
+	if OS.has_feature("release"):
 		return _tracks
-	var dir := ProjectSettings.globalize_path(FOLDER)
-	if dir == "" or not DirAccess.dir_exists_absolute(dir):
+	var dir := folder()
+	if dir == "":
 		return _tracks
 	var files := Array(DirAccess.get_files_at(dir))
 	files.sort()
@@ -51,6 +52,19 @@ static func tracks() -> Array:
 			t.artist = str(cues[cue].get("artist", t.artist))
 		_tracks.append(t)
 	return _tracks
+
+
+## Where the songs are: the project's Music_mp3 (editor and .bat runs); for Daniel's .exe,
+## a Music_mp3 next to the .exe, or the project's one at ../../BrasilBlast/Music_mp3 from
+## E:\Godot\build\windows\; or user://Music_mp3. "" when there is none.
+static func folder() -> String:
+	var exe := OS.get_executable_path().get_base_dir()
+	var tries := [ProjectSettings.globalize_path(FOLDER), exe.path_join("Music_mp3"),
+		exe.path_join("../../BrasilBlast/Music_mp3").simplify_path(), ProjectSettings.globalize_path("user://Music_mp3")]
+	for d in tries:
+		if str(d) != "" and not str(d).begins_with("res://") and DirAccess.dir_exists_absolute(d):
+			return d
+	return ""
 
 
 ## The file for a story cue (e.g. "maria_fumaca"), or "".
