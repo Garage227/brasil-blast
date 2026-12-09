@@ -27,12 +27,14 @@ extends SubViewportContainer
 
 const _IDLE := preload("res://art/people/idle_motion.gd")
 const _RIG := preload("res://ui/cine_rig.gd")
+const _GOV := preload("res://render/res_governor.gd")      ## Resolução dinâmica (60 fps target)
 const _STREET := preload("res://art/street_props_art.gd")   ## orelhão set + bancas (2026-12-08)
 const TOD_ALIAS := {"dawn": "dusk", "sunrise": "dusk", "day": "noon", "": "dusk"}
 const KIND_COLOURS := {"sedan": Color(0.62, 0.10, 0.08), "pickup": Color(0.10, 0.10, 0.10), "van": Color(0.30, 0.36, 0.26),
 	"blindado": Color(0.22, 0.24, 0.20), "patrol": Color(0.06, 0.06, 0.07), "wagon": Color(0.30, 0.42, 0.26)}
 
 var viewport: SubViewport
+var governor: Node
 var root: Node3D
 var district: District
 var cam: Camera3D
@@ -115,8 +117,10 @@ func _match_picture() -> void:
 	GameRoot.native_fit(self)
 	var rs := GameRoot.render_scale()
 	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
-	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if rs >= 0.999 else Viewport.SCALING_3D_MODE_FSR
-	viewport.scaling_3d_scale = rs
+	if governor == null:
+		governor = _GOV.attach(viewport)
+	governor.scale = rs if not _GOV.enabled() else minf(governor.scale, rs)
+	governor._apply()
 	(material as ShaderMaterial).set_shader_parameter("dither", 1 if Game.settings.get("dither_on", false) else 0)
 	var want := 1
 	var above := 1

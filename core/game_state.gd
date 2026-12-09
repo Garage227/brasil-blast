@@ -161,9 +161,9 @@ const SPECIAL_TIER := 3
 var current_job := ""
 var last_result := {}               ## filled by the run, read by the debrief
 ## Player settings (user://settings.json). The picture is locked to the art bibles' look (GameRoot):
-## only render_scale (Escala 3D), dither_on (Pontilhado, midpoint strength), vsync and fps_cap touch it. Options lists every key a player sets.
+## only render_scale (Escala 3D), auto_res (Resolução dinâmica), dither_on (Pontilhado, midpoint strength), vsync and fps_cap touch it. Options lists every key a player sets.
 var settings := {"radio_source": "trilha", "tape": "fita_do_chico", "weather": true, "camera": "cockpit", "chase_zoom": 0, "cam_orbit": true, "pad_glyphs": "auto",
-	"render_scale": 1.0, "dither_on": false, "vsync": true, "fps_cap": 0, "mouse_sensitivity": 0.12, "master_volume": 1.0, "music_volume": 0.7, "sfx_volume": 0.9, "mirror": true,
+	"render_scale": 1.0, "auto_res": true, "dither_on": false, "vsync": true, "fps_cap": 0, "mouse_sensitivity": 0.12, "master_volume": 1.0, "music_volume": 0.7, "sfx_volume": 0.9, "mirror": true,
 	"window_mode": "borderless", "window_size": [1600, 900], "gearbox": "auto",
 	"shake": 1.0, "rumble": true, "hitstop": true, "cinema": true, "difficulty": "normal", "assists": "standard"}
 const SETTINGS_REV := 2
