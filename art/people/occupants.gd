@@ -362,6 +362,11 @@ static func _cabin_mesh(v: BBVehicle, model: MeshInstance3D, fit: Dictionary, di
 	_box(st, Vector3(0, seat_y + 0.46 * sc, bench_z + 0.42), Vector3(cx * 2.0 + 0.4, 0.04, 0.3), Basis(), dark)
 	# Dash top under the windscreen, a lighter gauge pod, and the wheel in front of the driver.
 	var dash_z := head_z - 0.78
+	# Inside the nose: a cab-over van's driver sits right behind its flat front, and the dash
+	# 78 cm ahead of his head stood out of the body as a black box (2026-12-09).
+	if model.mesh:
+		var nose_z := (model.transform * model.mesh.get_aabb()).position.z
+		dash_z = maxf(dash_z, nose_z + 0.30)
 	_box(st, Vector3(0, seat_y + 0.36 * sc, dash_z), Vector3(cx * 2.0 + 0.5, 0.12, 0.32), Basis(), dark)
 	_box(st, Vector3(pos.x, seat_y + 0.43 * sc, dash_z + 0.1), Vector3(0.3, 0.06, 0.1), Basis(), col.lightened(0.1))
 	var wb := Basis(Vector3.RIGHT, deg_to_rad(-35.0))

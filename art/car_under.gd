@@ -46,16 +46,63 @@ static func engine_colour(kind: String) -> Color:
 static func fill(v: BBVehicle, model: MeshInstance3D) -> void:
 	if v.tuning == null:
 		return
+	_attach(v, _meshes(v, model))
+
+
+static func _meshes(v: BBVehicle, model: MeshInstance3D) -> Array:
 	var t := v.tuning
-	var key := "%s|%.3f|%.3f|%.3f|%.3f" % [v.model_kind, model.scale.x, model.scale.z, model.position.y, t.wheel_radius]
+	var key := "%s|%.3f|%.3f|%.3f|%.3f|%.3f" % [v.model_kind, model.scale.x, model.scale.z, model.position.y, t.wheel_radius, t.com_height]
 	if not _cache.has(key):
 		_cache[key] = _build(v, model)
-	var meshes: Array = _cache[key]
+	return _cache[key]
+
+
+## The same underbody for a CarArt.display() car (cutscenes, stage sets, parked cars, the
+## oficina): those were bare lofts on four loose wheels, so a side view in a cinematic showed
+## the tyres floating under an open shell and the street through it (Daniel 2026-12-09).
+## Built from the kind's fleet spec (its axles, track, wheel radius) with the ground at y = 0,
+## like the display root. The meshes go under a plain Node3D, "Under", so code that walks a
+## display car's MeshInstance3D children for its wheels (CineRig) never picks them up.
+static func fill_display(root: Node3D, model: MeshInstance3D, kind: String, paint: Color) -> void:
+	var spec := CarArt.spec_for(kind, paint)
+	var ax: Vector2 = spec.axles
+	var t := VehicleTuning.new()
+	t.com_height = 0.0
+	t.wheel_radius = float(spec.wheel_r)
+	t.track_front = float(spec.track) * 2.0
+	t.track_rear = t.track_front
+	t.wheelbase = ax.y - ax.x
+	t.weight_front = 1.0 + ax.x / t.wheelbase       # com_behind_front_axle() = -ax.x: origin on the body centre
+	var hw := 0.0
+	for p in spec.hw:
+		hw = maxf(hw, (p as Vector2).y)
+	t.size = Vector3(hw * 2.0, 1.4, float((spec.z as Vector2).y - (spec.z as Vector2).x) if spec.has("z") else 4.6)
+	# A throwaway vehicle shell for the shared builder (never enters the tree, has no wheels).
+	var v := BBVehicle.new()
+	v.tuning = t
+	v.model_kind = kind
+	v.body_color = paint
+	var meshes := _meshes_display(v, model)
+	v.free()
+	var holder := Node3D.new()
+	holder.name = "Under"
+	root.add_child(holder)
+	_attach(holder, meshes)
+
+
+static func _meshes_display(v: BBVehicle, model: MeshInstance3D) -> Array:
+	var key := "disp|%s|%.3f|%.3f|%.3f" % [v.model_kind, model.scale.x, model.scale.z, model.position.y]
+	if not _cache.has(key):
+		_cache[key] = _build(v, model)
+	return _cache[key]
+
+
+static func _attach(host: Node3D, meshes: Array) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Underbody"
 	mi.mesh = meshes[0]
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	v.add_child(mi)
+	host.add_child(mi)
 	# The cowl stands above the bonnet line, so from the driver's seat it covered the dash and
 	# gauges. Named like the cabin shell: the car you drive hides it in the cockpit view
 	# (CarCameras._own_greenhouse), every other view and every other car keeps it.
@@ -63,7 +110,7 @@ static func fill(v: BBVehicle, model: MeshInstance3D) -> void:
 	cowl.name = "GreenhouseCowl"
 	cowl.mesh = meshes[1]
 	cowl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	v.add_child(cowl)
+	host.add_child(cowl)
 
 
 static var _mats := {}
@@ -91,7 +138,7 @@ static func _build(v: BBVehicle, model: MeshInstance3D) -> Array:
 	var g := -t.com_height
 	var spec := CarArt.spec_for(v.model_kind, v.body_color)
 	var clear := g + float(spec.get("clear", 0.22))
-	var mp := GunArt.mounts(v)
+	var mp := GunArt.mounts(v, model)
 	var nose: float = mp.get("nose_z", -t.size.z * 0.5)
 	var tail: float = mp.get("tail_z", t.size.z * 0.5)
 	var half_w := t.size.x * 0.5 * clampf(model.scale.x, 0.85, 1.15)
@@ -110,12 +157,14 @@ static func _build(v: BBVehicle, model: MeshInstance3D) -> Array:
 		wall[ax] = maxf(0.2, float(xin[ax]) - WELL_DEPTH)
 		zs[ax] = -ahead if front else t.wheelbase - ahead
 	# ---------------------------------------------------------------- arches and suspension
-	for w in v.wheels:
-		var sx := -1.0 if w.left else 1.0
-		var ax := "front" if w.front else "rear"
+	# Every corner: a display car has no physics wheels (and _build runs before a vehicle's are
+	# placed), and every kind in the fleet runs on four.
+	for corner in 4:
+		var sx := -1.0 if corner % 2 == 0 else 1.0
+		var ax := "front" if corner < 2 else "rear"
 		var c := Vector3(0.0, g + r, float(zs[ax]))
 		_arch(mb, sx, float(wall[ax]), _arch_edge(model, spec, sx, float(zs[ax])), c, clear, g)
-		_suspension(mb, sx, float(xin[ax]), c, r, w.front, clear)
+		_suspension(mb, sx, float(xin[ax]), c, r, corner < 2, clear)
 	if xin.has("rear"):
 		var ry := g + r
 		var rz: float = zs.rear
@@ -163,16 +212,22 @@ static func _build(v: BBVehicle, model: MeshInstance3D) -> Array:
 	var low_y := hood_y
 	for hp in mp.get("hood_profile", []):
 		low_y = minf(low_y, (hp as Vector2).y)
-	var front_bay := {"z0": nose + 0.22, "z1": ws - 0.04, "x": xf, "floor": clear + 0.04, "top": hood_y - 0.05, "top_front": low_y - 0.05}
-	_bay_shell(mb, front_bay)
-	# Cowl and a taller firewall: with the bonnet gone, the gap up to the windscreen showed the
-	# dashboard as a red and black jumble (Daniel 2026-12-07). Close it with a cowl tray.
-	var cw := xf * 2.0
-	CarParts.box(cowl_mb, _m(DARK), Vector3(0, hood_y + 0.06, ws - 0.04), Vector3(cw, 0.26, 0.03))
-	CarParts.box(cowl_mb, _m(DARK.darkened(0.2)), Vector3(0, hood_y + 0.09, ws + 0.04), Vector3(cw, 0.025, 0.20))
-	CarParts.box(mb, _m(BLACK), Vector3(xf * 0.55, hood_y - 0.06, ws - 0.14), Vector3(0.30, 0.16, 0.18))   # heater box
+	var front_bay := {"z0": nose + 0.22, "z1": ws - 0.04, "x": xf, "floor": clear + 0.04, "top": hood_y - 0.05, "top_front": low_y - 0.05,
+		"profile": mp.get("hood_profile", [])}
+	# A forward-control body (the van: cab over the front axle, its "hood" is the roof) has no
+	# bonnet to lose: no bay, no cowl. Before 2026-12-09 its cowl hung in the air over the cab.
+	var no_hood := ws - nose < 0.7 or hood_y > g + 1.5
+	if not no_hood:
+		_bay_shell(mb, front_bay)
+		# Cowl and a taller firewall: with the bonnet gone, the gap up to the windscreen showed the
+		# dashboard as a red and black jumble (Daniel 2026-12-07). Close it with a cowl tray.
+		var cw := xf * 2.0
+		CarParts.box(cowl_mb, _m(DARK), Vector3(0, hood_y + 0.06, ws - 0.04), Vector3(cw, 0.26, 0.03))
+		CarParts.box(cowl_mb, _m(DARK.darkened(0.2)), Vector3(0, hood_y + 0.09, ws + 0.04), Vector3(cw, 0.025, 0.20))
+		CarParts.box(mb, _m(BLACK), Vector3(xf * 0.55, hood_y - 0.06, ws - 0.14), Vector3(0.30, 0.16, 0.18))   # heater box
 	if ek == "flat4_rear":
-		_trunk(mb, front_bay)
+		if not no_hood:
+			_trunk(mb, front_bay)
 		var xr := float(wall.get("rear", 0.45))
 		var rb := {"z0": float(zs.rear) + 0.1, "z1": tail - 0.22, "x": xr, "floor": clear + 0.04, "top": g + 0.78}
 		_flat4(mb, rb, engine_colour(v.model_kind))
@@ -360,8 +415,21 @@ static func _bay_shell(mb: CarParts.MB, b: Dictionary) -> void:
 	var y0: float = b.floor
 	var y1: float = b.top
 	var h := maxf(0.15, y1 - y0)
-	for sx: float in [-1.0, 1.0]:
-		CarParts.box(mb, m, Vector3(sx * x, y0 + h * 0.5, (z0 + z1) * 0.5), Vector3(0.03, h, z1 - z0))
+	# Inner fenders in slices that stay 5 cm under the bonnet skin above them: one flat-topped
+	# wall stood out through a sloping nose (besouro, 2026-12-09).
+	var prof: Array = b.get("profile", [])
+	var n := maxi(1, ceili((z1 - z0) / 0.2))
+	for k in n:
+		var za := lerpf(z0, z1, float(k) / n)
+		var zb := lerpf(z0, z1, float(k + 1) / n)
+		var top := y1
+		for p in prof:
+			var q := p as Vector2
+			if q.x >= za - 0.1 and q.x <= zb + 0.1:
+				top = minf(top, q.y - 0.05)
+		var hk := maxf(0.05, top - y0)
+		for sx: float in [-1.0, 1.0]:
+			CarParts.box(mb, m, Vector3(sx * x, y0 + hk * 0.5, (za + zb) * 0.5), Vector3(0.03, hk, zb - za))
 	CarParts.box(mb, m, Vector3(0, y0 + h * 0.5, z1), Vector3(x * 2.0, h, 0.03))                       # firewall
 	CarParts.box(mb, _m(BLACK), Vector3(0, y0, (z0 + z1) * 0.5), Vector3(x * 2.0, 0.02, z1 - z0))      # bay floor
 

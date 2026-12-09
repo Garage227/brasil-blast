@@ -104,12 +104,14 @@ static var _tm_cache := {}
 
 ## The car's body and glasshouse as one TriangleMesh in vehicle space, with its bounds:
 ## {tm, aabb}, or {} before the model exists. Cached per model kind and size.
-static func body_tm(v: BBVehicle) -> Dictionary:
+## `model` stands in for the vehicle's "Model" child (a CarArt.display() car's underbody, 2026-12-09).
+static func body_tm(v: BBVehicle, model: MeshInstance3D = null) -> Dictionary:
 	var t := v.tuning
-	var key := "%s|%s|%.3f|%.3f" % [v.model_kind, t.size, t.wheelbase, t.com_behind_front_axle()]
+	var key := "%s|%s|%.3f|%.3f|%.3f" % [v.model_kind, t.size, t.wheelbase, t.com_behind_front_axle(), t.com_height]
 	if _tm_cache.has(key):
 		return _tm_cache[key]
-	var model := v.get_node_or_null("Model") as MeshInstance3D
+	if model == null:
+		model = v.get_node_or_null("Model") as MeshInstance3D
 	if model == null or model.mesh == null:
 		return {}
 	var faces := PackedVector3Array()
@@ -138,16 +140,16 @@ static var _mount_cache := {}
 ## Hardpoint positions on this car, in vehicle space, sampled from its body mesh:
 ## hood (on the skin, 55% nose→windscreen), roof (top of the cabin), rear (under the bumper,
 ## at the tail), side (x = outer sill, positive side), sill_y, belt_y, nose_z, tail_z, hw.
-static func mounts(v: BBVehicle) -> Dictionary:
+static func mounts(v: BBVehicle, model: MeshInstance3D = null) -> Dictionary:
 	var t := v.tuning
-	var key := "%s|%s|%.3f|%.3f" % [v.model_kind, t.size, t.wheelbase, t.com_behind_front_axle()]
+	var key := "%s|%s|%.3f|%.3f|%.3f" % [v.model_kind, t.size, t.wheelbase, t.com_behind_front_axle(), t.com_height]
 	if _mount_cache.has(key):
 		return _mount_cache[key]
 	var g := -t.com_height
 	var out := {"hood": Vector3(0, g + 0.90, -1.9), "roof": Vector3(0, g + 1.40, 0.1), "rear": Vector3(0, g + 0.35, t.size.z * 0.5),
 		"side_x": t.size.x * 0.5, "sill_y": g + 0.45, "belt_y": g + 0.85, "nose_z": -t.size.z * 0.5, "tail_z": t.size.z * 0.5,
 		"windscreen_z": -0.8, "hood_y_at": {}}
-	var body := body_tm(v)
+	var body := body_tm(v, model)
 	if body.is_empty():
 		return out
 	var tm: TriangleMesh = body.tm

@@ -228,6 +228,10 @@ static func display(kind: String, paint: Color) -> Node3D:
 			w.mesh = wm
 			w.position = Vector3(sx * float(spec.track), r, z)
 			root.add_child(w)
+	# Closed wheel wells, suspension, floor and engine bay, as on the game's cars: without them a
+	# cutscene side view showed the wheels floating under an open shell (Daniel 2026-12-09).
+	if CarParts.detail:
+		CarUnder.fill_display(root, m, kind, paint)
 	# On the road: AO blob under the body and a print under each tyre (2026-12-09).
 	CarFX.attach_display(root, m, ax, float(spec.track), r)
 	return root
