@@ -37,7 +37,9 @@ def load(root, rel, ch=1):
     """Whole file as float32 (n, ch) at 44.1 kHz. Cached: a recipe cuts many takes out of one file."""
     key = (rel, ch)
     if key not in _cache:
-        p = os.path.join(root, rel)
+        # root may list several library folders ("E:/Dev;D:/Downloads/Completed/Sonnis"): first hit wins.
+        roots = [r for r in root.split(";") if r]
+        p = next((os.path.join(r, rel) for r in roots if os.path.exists(os.path.join(r, rel))), os.path.join(roots[0], rel))
         r = subprocess.run(["ffmpeg", "-v", "error", "-i", p, "-ac", str(ch), "-ar", str(SR), "-f", "f32le", "-"],
                            capture_output=True, check=True)
         _cache[key] = np.frombuffer(r.stdout, np.float32).reshape(-1, ch).copy()
@@ -170,21 +172,38 @@ def whine(L, ch):
 
 
 def cut(root, L, take_i, ch):
-    if L.get("synth") == "whine":
-        return whine(L, ch)
     """A layer spec -> audio. Keys: file, at (s) | pick (index into auto onsets) | at list,
     len, pre (s before the onset), hp, lp, gain (dB), pitch (ratio or [lo, hi] random), drive,
     offset (s, where it sits in the take), rev (True = reversed), thr (onset threshold dB)."""
+    if L.get("synth") == "whine":
+        return whine(L, ch)
+    if isinstance(L["file"], list):
+        # One source per take (and its own start time when "at" is a matching list).
+        k = take_i % len(L["file"])
+        L = dict(L, file=L["file"][k])
+        if isinstance(L.get("at"), list) and len(L["at"]) > 1:
+            L["at"] = L["at"][k]
+        take_i = 0 if "pick" not in L else take_i
     x = load(root, L["file"], ch)
     pre = L.get("pre", 0.004)
+    key = (L["file"], L.get("thr", -30.0), L.get("gap", 0.25), L.get("rise", 12.0))
+    if "at" not in L and key not in _cache:
+        _cache[key] = onsets(x, L.get("thr", -30.0), L.get("gap", 0.25), L.get("rise", 12.0))
+    if L.get("tail"):
+        # Burst files: the last round of each burst is the only one whose tail rings out. Take that
+        # tail (from just after the round's crack) to hang under a single round cut from mid-burst.
+        hits = [h for h in _cache[key] if h[1] > L.get("loud", -12.0)]
+        ends = [h[0] for i, h in enumerate(hits) if i == len(hits) - 1 or hits[i + 1][0] - h[0] > 0.4]
+        t0 = ends[(take_i + L.get("first", 0)) % len(ends)] + L.get("skip", 0.05)
+        a = int(t0 * SR)
+        seg = filt(x[a:a + int(L["len"] * SR)].astype(np.float64), L.get("hp", 0.0), L.get("lp", 0.0))
+        seg = fades(seg / (np.abs(seg).max() + 1e-9), L.get("fin", 0.02), L.get("fout", L["len"] * 0.5))
+        return seg * 10 ** (L.get("gain", 0.0) / 20), L.get("offset", 0.05)
     if "at" in L:
         ats = L["at"] if isinstance(L["at"], list) else [L["at"]]
         t0 = ats[take_i % len(ats)]
     else:
-        key = (L["file"], L.get("thr", -30.0), L.get("gap", 0.25))
-        if key not in _cache:
-            _cache[key] = onsets(x, L.get("thr", -30.0), L.get("gap", 0.25))
-        hits = _cache[key]
+        hits = [h for h in _cache[key] if h[1] > L.get("loud", -99.0)]
         if not hits:
             raise RuntimeError("no onsets in " + L["file"])
         picks = L.get("pick")
@@ -200,7 +219,7 @@ def cut(root, L, take_i, ch):
     ln = L["len"]
     if L.get("cut_next") and "at" not in L:
         # Files with hits in a row (trailer booms): stop just before the next hit.
-        nxt = [h[0] for h in _cache[key] if h[0] > t0 + 0.05]
+        nxt = [h[0] for h in _cache[key] if h[0] > t0 + 0.03]
         if nxt:
             ln = min(ln, nxt[0] - (t0 - pre) - 0.01)
     seg = x[a:a + int(ln * SR)].astype(np.float64)
@@ -245,8 +264,8 @@ def build_take(root, R, i):
 def run(root, name, R, dry=False):
     # Level of the sound this replaces, measured once from the pre-pass files (sfx_ref_levels.json),
     # so re-running never drifts and the volume_db numbers in code keep their meaning.
-    ref = REF.get(name) if R.get("match", True) else None
-    target = R.get("rms", ref if ref is not None else -18.0)
+    ref = REF.get(R.get("ref", name)) if R.get("match", True) else None
+    target = R.get("rms", ref if ref is not None else -18.0) + R.get("rms_add", 0.0)
     takes = R.get("takes", 1)
     for i in range(takes):
         y = build_take(root, R, i)
@@ -304,6 +323,39 @@ CRACKER = B26 + "InMotionAudio - Christmas Cracker/OBJMisc_CrackerPull_WithBang_
 FIREWHOOSH = B26 + "Epic Stock Media - Elemental Mutation Whooshes and Impacts/FIREWhsh_Whoosh Fire Deep Growl Monster Saturated Crisp 03_ESM_EMWI.wav"
 SKID = B26 + "SoundBits - Motorcycles - Honda/VEHSkid_Honda CB500F Engine Start Tires Skidding Stop 02_SNDBTS_MCH.wav"
 BASSDROP = B26 + "344 Audio - Bass Drops & Downers Vol. 1/DSGNBass_Bass Drop & Downer Fast 16_344 Audio_Bass Drops & Downers.wav"
+
+# GDC 2020 / 2024 bundles (Daniel's D:/Downloads/Completed/Sonnis): real firearms, cars, explosions.
+G20 = "Sonniss.com - GDC 2020 - Game Audio Bundle/"
+G24 = "Sonniss.com - GDC 2024 - Game Audio Bundle/"
+M1919 = G20 + "Super Thump - Weapons of World War II - Designed/STDSGN_WoWW2_Wep_MG_M1919_Machinegun_Auto-Burst_Shot_X6.wav"
+MG42 = G20 + "Pole Position - MG 42 machine gun/MG 42, Firing, t1, Burst, Long, Mountain Top, D100.wav"
+THOMPSON = G20 + "Pole Position - Thompson 1928A1 automatic submachine gun/1928A1, Firing, t2, Burst, 1m, Right, Above, MKH8060.wav"
+PPSH = G20 + "Pole Position - Tokarev PPSh-41 submachine gun/PPSh41, Firing, t1, Burst, Long, MKH416.wav"
+M3_SINGLE = G20 + "Super Thump - M3 Grease Gun Recorded Source/STSRC_WoWW2_Wep_SMG_M3_GreaseGun_Submachine_Gun_Single_Shot_X10_Comp_Full.wav"
+LYNX50 = G24 + "Pole Position - Lynx 50 Cal Sniper Rifle/Lynx 50 - FIRING - Take 2 - 4m Left - CSS5.wav"
+AK5_PLATE = G24 + "Pole Position - The Warfare 2 Library/Ak 5 - FIRING - Hit Metal Armor Plate - Single Shots 2 - HANDHELD NEAR SHOOTER - MS - 418-S.wav"
+HOWITZER = G24 + "Pole Position - The Warfare 2 Library/Haubits FH77 Howitzer - FIRING - Multiple Shots 2 - FRONT - MKH8060.wav"
+RPG = G24 + "Pole Position - The Warfare 2 Library/RPG - FIRING AND IMPACT - Through Car Roof Hit Metal - XY - MKH8040.wav"
+TANKMINE = G24 + "Pole Position - The Warfare 2 Library/Tank Mine - EXPLOSION - Mounted on Metal Beam - DISTANT - AMBEO BLD.wav"
+CAR_EXPL = G24 + "DavidDumais - Explosion SFX Pack/DESTRCrsh_Designed Car Explosion With Metal Breaking And Glass Shattering  06_DDUMAIS_NONE.wav"
+MED_EXPL = G24 + "DavidDumais - Explosion SFX Pack/EXPLReal_Medium Realistic Explosion 15_DDUMAIS_NONE.wav"
+BIG_EXPL = G20 + "Stefano Cremona - Explosions/BigExplosion02.wav"
+DEEP_EXPL = G20 + "Stefano Cremona - Explosions/DeepExplosion02.wav"
+BZ_EXPL = G20 + "Bluezone - Tank - Explosion Sound Effects/Bluezone_BC0271_explosion_outdoors_large_005.wav"
+BZ_CANNON = G20 + "Bluezone - Tank - Explosion Sound Effects/Bluezone_BC0271_tank_artillery_cannon_shot_012.wav"
+BZ_DEBRIS = G20 + "Bluezone - Tank - Explosion Sound Effects/Bluezone_BC0271_debris_falling_rock_dust_002.wav"
+DIRT_HIT = G20 + "PMSFX - Bullet Bys &Impacts/PM_BBI_Bullet_Impact_Dirt_3.wav"
+GLASS_HIT = G20 + "PMSFX - Bullet Bys &Impacts/PM_BBI_Bullet_Impact_Glass_1.wav"
+GLASS_BRK = G24 + "Mechanical Wave - Glass/GLASBrk_Glass Break Hit_04_MWSFX_GL.wav"
+CASINGS = G20 + "SculpTunes \u2013 Cartridges & Casings Shell/9 mm x 21  - Casings Shell & Cartdridges - Roll on Concrete Floor - Outdoor.wav"
+CHASSIS = G20 + "Pole Position - Car Destruction/Car_Destruction_Chassis_Impact_t36_Ext_Drop_on_Ground_Metal_Crash_Bounce_Various_MKH8060.wav"
+CAR_INT = G20 + "Pole Position - Car Destruction/Car_Destruction_Designed_t44_Impacts_Interor.wav"
+METAL_DROP = G24 + "Mechanical Wave - Torturing Metal/METLCrsh_Drop Fall Metal Rattle Scrap Debris_06_MWSFX_TM.wav"
+METAL_RUB = G24 + "Mechanical Wave - Torturing Metal/METLFric_Screeching Metal Rub-11_MWSFX_TM.wav"
+METAL_IMP = G24 + "Mechanical Wave - Torturing Metal/METLImpt_Metal Impact-03_MWSFX_TM.wav"
+HUBCAP = G20 + "Pole Position - The Junkyard Metal Library/Metal_Spin_Hub_Cap_Rattle_Many_MKH8060.wav"
+SIREN = G20 + "FLYSOUND - Siren/SR2201 Police Siren Type 1 Close.wav"
+BMW_SKID = G20 + "FLYSOUND - BMW 520i/BMW1104 BMW 520i Spot A Start Fast Drive with Aggressive Starts and Stops with Skids Stop.wav"
 
 RECIPES = {
     # Car hits car / wall: a real heavy thud under a metal body hit. 6 takes.
@@ -398,6 +450,107 @@ RECIPES = {
 }
 
 
+# Real guns (GDC 2020/2024 bundles). A burst round is cut from the crack up to the next round, and the
+# ring-out of a burst's last round hangs under it, so every shot has a clean attack and a real tail.
+# Levels follow sfx_ref_levels.json + a little extra: feel review D2, guns are the main event.
+_R = {"thr": -24, "gap": 0.045, "rise": 6, "loud": -6, "search": 0.02, "cut_next": True, "fout": 0.015}
+RECIPES.update({
+    # Hood MG (11 rounds/s): M1919 .30 cal, mid-burst rounds + burst tails. 6 takes.
+    "mg_shot": {"takes": 6, "len": 0.55, "street": 0.25, "rms_add": 2.0, "fout": 0.2, "layers": [
+        dict(_R, file=M1919, pick=[1, 3, 6, 9, 12, 15], len=0.085, hp=60),
+        {"file": M1919, "tail": True, "thr": -24, "gap": 0.045, "rise": 6, "skip": 0.085, "len": 0.5, "hp": 80, "gain": -6, "offset": 0.08},
+    ]},
+    # Roof turret (6/s): the same M1919 pitched down for a bigger gun, with a .50 cal crack under it.
+    # (The MG 42 recording in the 2020 bundle clips hard, so it is not used.) 6 takes.
+    "turret_shot": {"takes": 6, "len": 0.7, "street": 0.3, "rms_add": 2.0, "fout": 0.25, "layers": [
+        dict(_R, file=M1919, pick=[2, 5, 8, 11, 14, 17], len=0.1, hp=45, pitch=[0.8, 0.86]),
+        {"file": M1919, "tail": True, "thr": -24, "gap": 0.045, "rise": 6, "first": 2, "skip": 0.085, "len": 0.6, "hp": 50, "gain": -5, "offset": 0.095},
+        {"file": LYNX50, "thr": -20, "gap": 1.0, "pick": [5, 4, 3, 2, 1, 0], "search": 0.05, "len": 0.12, "hp": 300, "gain": -9, "fout": 0.06},
+    ]},
+    # Ponto 50 (5.5/s): Lynx .50 cal singles, full tails. 6 takes.
+    "ponto50_shot": {"ref": "turret_shot", "takes": 6, "len": 0.9, "street": 0.2, "rms_add": 2.5, "fout": 0.35, "layers": [
+        {"file": LYNX50, "thr": -20, "gap": 1.0, "pick": [0, 1, 2, 3, 4, 5], "search": 0.05, "len": 0.9, "hp": 35, "fout": 0.35},
+    ]},
+    # Passenger SMG (7/s): M3 grease gun single-shot crack (the file's bolt clatter cut off), with a
+    # short Thompson ring-out. 8 takes.
+    "smg_shot": {"takes": 8, "len": 0.4, "street": 0.3, "rms_add": 1.0, "fout": 0.18, "layers": [
+        {"file": M3_SINGLE, "thr": -20, "gap": 0.5, "pick": [0, 1, 2, 3, 4, 5, 6, 7], "search": 0.05, "pre": 0.01, "len": 0.075, "hp": 70, "fout": 0.02},
+        {"file": THOMPSON, "tail": True, "thr": -20, "gap": 0.04, "rise": 6, "loud": -3, "skip": 0.08, "len": 0.35, "hp": 120, "gain": -7, "offset": 0.07},
+    ]},
+    # Pickup-bed gun (7/s): Thompson rounds + Thompson burst tails, PPSh for grit. 6 takes.
+    "bedgun_shot": {"ref": "mg_shot", "takes": 6, "len": 0.5, "street": 0.3, "rms_add": 1.0, "fout": 0.2, "layers": [
+        dict(_R, file=THOMPSON, thr=-20, gap=0.04, loud=-3, pick=[1, 4, 7, 10, 13, 16], len=0.1, hp=60),
+        {"file": THOMPSON, "tail": True, "thr": -20, "gap": 0.04, "rise": 6, "loud": -3, "len": 0.45, "hp": 70, "gain": -4, "offset": 0.05},
+        dict(_R, file=PPSH, gap=0.04, pick=[3, 9, 15, 21, 27, 33], len=0.06, hp=400, gain=-9),
+    ]},
+})
+
+# Explosions, cannon, rockets, hits, glass and crashes from the 2020/2024 bundles (real recordings
+# replace the 2026-sampler stand-ins: fireworks, trailer booms, ice for glass).
+RECIPES.update({
+    # Car / prop blowing up: six different real blasts (car explosion with metal and glass, realistic
+    # medium, big, deep, outdoor large, tank mine), a low trailer boom under each, falling debris.
+    "explosion": {"takes": 6, "len": 3.0, "rms": -16.0, "street": 0.15, "fout": 1.2, "layers": [
+        {"file": [CAR_EXPL, MED_EXPL, BIG_EXPL, DEEP_EXPL, BZ_EXPL, BIG_EXPL], "at": [0.4, 0.0, 0.0, 0.0, 0.0, 1.0],
+         "align": "peak", "search": 0.4, "pre": 0.01, "len": 2.9, "hp": 25, "fout": 1.0},
+        {"file": BOOM_A, "thr": -12, "pick": [0, 1, 3, 4, 7, 2], "cut_next": True, "len": 2.5, "lp": 220, "gain": -8, "offset": 0.004, "fout": 0.6},
+        {"file": BZ_DEBRIS, "at": [0.0], "len": 2.2, "hp": 150, "gain": -12, "offset": 0.35, "pitch": [0.85, 1.05], "fin": 0.15, "fout": 0.8},
+    ]},
+    # Side cannon: tank artillery and FH77 howitzer reports. 4 takes.
+    "cannon_shot": {"takes": 4, "len": 1.4, "rms": -15.0, "street": 0.2, "fout": 0.6, "layers": [
+        {"file": [BZ_CANNON, HOWITZER, HOWITZER, HOWITZER], "at": [0.5, 0.0, 81.8, 29.7], "align": "peak", "search": 0.3,
+         "len": 1.4, "hp": 30, "pitch": [0.95, 1.08], "fout": 0.6},
+    ]},
+    # Roof rockets: a real RPG launch (cut before its impact), plus the old fire whoosh for the trail.
+    "rocket_launch": {"takes": 3, "len": 0.9, "rms": -16.0, "fout": 0.35, "layers": [
+        {"file": RPG, "at": [0.31], "align": "peak", "search": 0.05, "len": 0.3, "hp": 60, "pitch": [0.92, 1.08], "fout": 0.12},
+        {"file": FIREWHOOSH, "at": [0.0], "align": "peak", "pre": 0.05, "len": 0.85, "hp": 150, "gain": -6, "pitch": [1.1, 1.3], "offset": 0.03},
+    ]},
+    # Bullet into street / walls: a real bullet-into-dirt impact, varied by pitch.
+    "bullet_world": {"takes": 5, "len": 0.35, "rms": -22.0, "fout": 0.15, "layers": [
+        {"file": DIRT_HIT, "at": [0.14], "align": "peak", "search": 0.05, "len": 0.35, "hp": 150, "pitch": [0.85, 1.2]},
+        {"file": PIPE, "at": [0.0], "align": "peak", "len": 0.15, "hp": 1200, "pitch": [1.3, 1.8], "gain": -9},
+    ]},
+    # Bullet into car steel: real metal impact (pitched small) + the tire-iron tick.
+    "bullet_hit": {"takes": 5, "len": 0.3, "fout": 0.15, "layers": [
+        {"file": METAL_IMP, "at": [0.08], "align": "peak", "search": 0.05, "len": 0.28, "hp": 500, "pitch": [1.6, 2.2]},
+        {"file": TIREIRON, "thr": -30, "pick": [0, 1, 2, 3, 4], "len": 0.2, "hp": 900, "pitch": [1.2, 1.6], "gain": -6},
+    ]},
+    # Window / windscreen: real glass breaks (Mechanical Wave + PMSFX bullet-through-glass).
+    "glass": {"takes": 4, "len": 0.9, "fout": 0.35, "layers": [
+        {"file": [GLASS_BRK, GLASS_HIT, GLASS_BRK, GLASS_HIT], "at": [0.1, 0.16, 0.1, 0.16], "align": "peak", "search": 0.05,
+         "len": 0.9, "hp": 300, "pitch": [0.9, 1.1], "fout": 0.35},
+        {"file": GLASS_SHARDS, "at": [0.0, 0.15, 0.3, 0.45], "len": 0.7, "hp": 2000, "gain": -12, "offset": 0.03, "fout": 0.5},
+    ]},
+    # Big crash: real car chassis slams (Pole Position Car Destruction) under the heavy thud.
+    "crash_heavy": {"takes": 5, "len": 1.6, "street": 0.15, "fout": 0.6, "layers": [
+        {"file": CHASSIS, "thr": -24, "gap": 0.3, "loud": -7, "pick": [0, 1, 2, 3, 4], "search": 0.1, "cut_next": True, "len": 1.5, "hp": 30, "fout": 0.5},
+        {"file": CAR_INT, "thr": -24, "gap": 0.3, "loud": -5, "pick": [0, 1, 2, 3, 4], "search": 0.1, "len": 0.8, "hp": 80, "gain": -6, "fout": 0.4},
+        {"file": THUD, "first": 1, "step": 4, "thr": -20, "len": 0.6, "hp": 30, "lp": 900, "gain": -6, "pitch": [0.75, 0.85]},
+    ]},
+    # Car hits car / wall: real car-body impacts. 6 takes.
+    "impact": {"takes": 6, "len": 0.9, "fout": 0.35, "layers": [
+        {"file": CAR_INT, "thr": -24, "gap": 0.3, "loud": -9, "pick": [5, 6, 7, 8, 9, 10], "search": 0.1, "cut_next": True, "len": 0.9, "hp": 40, "fout": 0.35},
+        {"file": THUD, "first": 0, "step": 3, "thr": -20, "len": 0.5, "hp": 35, "lp": 1200, "gain": -6},
+    ]},
+    # Wreck crumple: scrap metal collapsing + a low chassis hit.
+    "crumple": {"takes": 4, "len": 1.2, "fout": 0.5, "layers": [
+        {"file": METAL_DROP, "at": [0.05], "align": "peak", "search": 0.05, "len": 0.7, "hp": 60, "pitch": [0.6, 0.8]},
+        {"file": CHASSIS, "thr": -24, "gap": 0.3, "loud": -7, "pick": [5, 6, 7, 8], "search": 0.1, "cut_next": True, "len": 1.1, "hp": 30, "gain": -3, "pitch": [0.8, 0.95]},
+    ]},
+    # Bodywork scraping along a wall: screeching metal rub (real) over the box drag.
+    "scrape": {"takes": 4, "len": 1.1, "layers": [
+        {"file": METAL_RUB, "at": [0.5, 1.0, 1.6, 2.1], "len": 1.1, "hp": 200, "lp": 9000, "fin": 0.02, "fout": 0.25, "pitch": [0.8, 1.0]},
+        {"file": BOXDRAG, "at": [2.0, 9.5, 17.0, 26.0], "len": 1.1, "hp": 180, "lp": 6000, "gain": -6, "fin": 0.02, "fout": 0.25},
+    ]},
+    # Hardpoints / loose parts: hub caps rattling on the road + small metal hits.
+    "clank": {"takes": 5, "len": 0.5, "fout": 0.2, "layers": [
+        {"file": HUBCAP, "thr": -24, "gap": 0.3, "loud": -9, "pick": [0, 2, 4, 6, 8], "search": 0.05, "cut_next": True, "len": 0.45, "hp": 200, "fout": 0.2},
+        {"file": TIREIRON, "thr": -30, "pick": [0, 1, 2, 3, 4], "len": 0.2, "hp": 250, "pitch": [0.6, 0.9], "gain": -8},
+    ]},
+})
+
+
 def main():
     a = sys.argv[1:]
     if not a or a[0].startswith("-"):
@@ -408,7 +561,8 @@ def main():
     if "--only" in a:
         only = set(a[a.index("--only") + 1].split(","))
     if "--sources" in a:
-        srcs = sorted({L["file"] for R in RECIPES.values() for L in R["layers"] if "file" in L})
+        srcs = sorted({f for R in RECIPES.values() for L in R["layers"] if "file" in L
+                       for f in (L["file"] if isinstance(L["file"], list) else [L["file"]])})
         print("\n".join(srcs))
         return
     for name, R in RECIPES.items():
