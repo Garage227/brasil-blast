@@ -16,6 +16,7 @@ const ROAD_HALF := 8.0                ## 4 lanes of 3.5 m plus 1 m shoulders
 const LANES := [-5.25, -1.75, 1.75, 5.25]
 const WALK := 4.0                     ## sidewalk width outside the road
 const _OCEAN := preload("res://world/ocean.gd")   ## preloaded: a .bat launch with a stale class cache does not know Ocean
+const _PROPS := preload("res://world/street_props.gd")   ## destructible street furniture (2026-12-08)
 const STEP := 6.0                     ## geometry sampling step along the path
 const RUN_OUT := 220.0                ## the job's finish sits this far before the end wall, so a car
                                       ## crossing it flat out can pull up before the tunnel mouth
@@ -34,8 +35,17 @@ var route_length := 0.0               ## length without the run-out past the fin
 var _rng := RandomNumberGenerator.new()
 var mirantes: Array[Vector3] = []          ## Mirante balconies (look-out beats), for cameras and jobs
 var _deco := RandomNumberGenerator.new()   ## decoration only, so the layout above stays put
-var _st: SurfaceTool                  ## all static scenery merged into one mesh
+var _st: SurfaceTool                  ## the static scenery tool in use (one per CHUNK cell, see _route)
+## Perf 2026-12-09: the static scenery was one mesh of up to ~1.9M vertices with one bounding box, so the
+## whole 4 km district went to the GPU every frame, into every shadow split and every mirror. Primitives
+## now land in a SurfaceTool per CHUNK x CHUNK m cell and each cell is its own MeshInstance3D, so the
+## renderer culls what is behind or beside the camera.
+const CHUNK := 180.0
+var _chunks := {}                     ## Vector2i cell -> SurfaceTool
+var _chunk_of := {}                   ## SurfaceTool -> cell: the scenery tools that _route may swap between
 var lamp_spots: Array[Vector3] = []
+var props: Node3D = null              ## world/street_props.gd: lamps, orelhões, bancas, bins... (breakable)
+var _prng := RandomNumberGenerator.new()   ## street-prop extras only, so no layout RNG moves
 var closures: Array = []              ## [s0, s1, side] lane closures (roadworks)
 var medians: Array = []               ## [s0, s1, half] kerbed median sections (half = island half-width, 1.8 if absent)
 var narrows: Array = []               ## [s0, s1] two-lane stretches: kerbs and bollards close both outer lanes
@@ -107,8 +117,7 @@ func _ready() -> void:
 	_rng.seed = hash(district_id)
 	_deco.seed = hash(district_id) + 5
 	_build_curve()
-	_st = SurfaceTool.new()
-	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_begin_chunks()
 	_gst = SurfaceTool.new()
 	_gst.begin(Mesh.PRIMITIVE_TRIANGLES)
 	kit = CityKit.new(hash(district_id) + 11)
@@ -135,12 +144,7 @@ func _ready() -> void:
 			_aterro_scenery()
 	_features()
 	_tunnel()
-	_st.generate_normals()
-	var mi := MeshInstance3D.new()
-	mi.name = "Scenery"
-	mi.mesh = _st.commit()
-	mi.material_override = RetroMaterials.vertex_colour()
-	add_child(mi)
+	_commit_chunks()
 	if detail:
 		_gst.generate_normals()
 		var gm := MeshInstance3D.new()
@@ -367,6 +371,7 @@ static func path_preview(id: String) -> PackedVector2Array:
 # ---------------------------------------------------------------- geometry helpers
 
 func _obox(xf: Transform3D, size: Vector3, col: Color) -> void:
+	_route(xf.origin)
 	var h := size * 0.5
 	var c := [Vector3(-h.x, -h.y, -h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, h.y, -h.z), Vector3(-h.x, h.y, -h.z),
 		Vector3(-h.x, -h.y, h.z), Vector3(h.x, -h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z)]
@@ -383,6 +388,7 @@ func _obox(xf: Transform3D, size: Vector3, col: Color) -> void:
 
 ## One triangle, wound so it faces `out` (the scenery shader culls back faces).
 func _tri_out(a: Vector3, b: Vector3, c: Vector3, col: Color, out: Vector3) -> void:
+	_route((a + b + c) / 3.0)
 	_st.set_color(col)
 	if (b - a).cross(c - a).dot(out) < 0.0:
 		var t := b
@@ -392,64 +398,40 @@ func _tri_out(a: Vector3, b: Vector3, c: Vector3, col: Color, out: Vector3) -> v
 		_st.add_vertex(v)
 
 
-## The 1971 orelhão (was a box on a pole, 2026-12-07): an egg-shaped fibreglass hood open
-## at the front and below, orange outside and pale inside, on a dark post, with the grey
-## phone and its coiled cord inside. `away` points from the road to the pavement side.
+## Street props (2026-12-08): every lamp, orelhão, banca, bench and bin goes to StreetProps, which
+## draws them as MultiMeshes and breaks them when a car hits them. `road` points at the road.
+func _street_props() -> Node3D:
+	if props == null:
+		props = _PROPS.new()
+		props.host = self
+		_prng.seed = hash(district_id) + 77
+		add_child(props)
+		props.set_night(_night)
+		props.finish.call_deferred()
+	return props
+
+
+func _prop_xf(p: Vector3, road: Vector3) -> Transform3D:
+	var x := Vector3(road.x, 0.0, road.z).normalized()
+	if x.length() < 0.5:
+		x = Vector3.RIGHT
+	return Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), p)
+
+
+## The 1971 orelhão (art/street_props_art.gd): egg-shaped fibreglass hood, orange outside, cream
+## inside, the grey phone with its dial on the back wall. `away` points from the pavement to the
+## road; the hood opens onto the pavement. Often two or three stand in a row.
 func _orelhao(p: Vector3, b: Basis, away: Vector3) -> void:
-	var front := away.normalized()                        # the mouth faces the pavement
-	var up := Vector3.UP
-	var sideways := up.cross(front).normalized()
-	var c := p + up * 1.95 - front * 0.12
-	var orange := Color(0.84, 0.30, 0.05)
-	var inside := Color(0.90, 0.78, 0.58)
-	var rx := 0.46
-	var ry := 0.62
-	var rz := 0.44
-	var nu := 16
-	var nv := 10
-	var pts := []
-	for j in nv + 1:
-		var th := PI * float(j) / float(nv)               # 0 top .. PI bottom
-		var row := []
-		for i in nu:
-			var ph := TAU * float(i) / float(nu)
-			var d := sideways * sin(ph) * sin(th) * rx + front * cos(ph) * sin(th) * rz + up * cos(th) * ry
-			row.append(c + d)
-		pts.append(row)
-	for j in nv:
-		for i in nu:
-			var i2 := (i + 1) % nu
-			var a: Vector3 = pts[j][i]
-			var bb: Vector3 = pts[j][i2]
-			var cc: Vector3 = pts[j + 1][i2]
-			var d: Vector3 = pts[j + 1][i]
-			var mid := (a + bb + cc + d) * 0.25
-			var rel := mid - c
-			# Cut: the lower third all round (an open bell) and a tall mouth at the front.
-			var h := rel.dot(up) / ry
-			var f := rel.normalized().dot(front)
-			if h < -0.45 or (f > 0.45 and h < 0.55):
-				continue
-			var out := rel.normalized()
-			var shade := orange.darkened(0.12 * clampf(-h, 0.0, 1.0))
-			_tri_out(a, bb, cc, shade, out)
-			_tri_out(a, cc, d, shade, out)
-			var k := 0.985                              # inner skin 1.5 cm in, so the two never z-fight
-			var ia := c + (a - c) * k
-			var ib := c + (bb - c) * k
-			var ic := c + (cc - c) * k
-			var id := c + (d - c) * k
-			_tri_out(ia, ib, ic, inside, -out)
-			_tri_out(ia, ic, id, inside, -out)
-	var post_top := c + up * 0.25 - front * 0.30
-	var post_bot := p - front * 0.30
-	_obox(Transform3D(b, (post_bot + post_top) * 0.5), Vector3(0.09, post_top.y - p.y, 0.09), Color(0.20, 0.20, 0.21))
-	_obox(Transform3D(b, p + up * 0.04 - front * 0.30), Vector3(0.24, 0.08, 0.24), Color(0.30, 0.30, 0.30))
-	# The phone: grey body on the back wall, black handset on its cradle, a coin slot plate.
-	var ph_c := c - front * 0.30 + up * -0.05
-	_obox(Transform3D(Basis.looking_at(front, up), ph_c), Vector3(0.24, 0.36, 0.14), Color(0.46, 0.47, 0.46))
-	_obox(Transform3D(Basis.looking_at(front, up), ph_c + front * 0.08 + up * 0.08), Vector3(0.07, 0.24, 0.06), Color(0.06, 0.06, 0.06))
-	_obox(Transform3D(Basis.looking_at(front, up), ph_c + front * 0.075 - up * 0.08), Vector3(0.12, 0.05, 0.02), Color(0.75, 0.72, 0.62))
+	var sp := _street_props()
+	var along := b.z.normalized()
+	sp.add("orelhao", _prop_xf(p, away))
+	var roll := _prng.randf()
+	if roll < 0.35:
+		sp.add("orelhao", _prop_xf(p + along * 1.25, away))
+		if roll < 0.12:
+			sp.add("orelhao", _prop_xf(p + along * 2.5, away))
+	elif roll < 0.55:
+		sp.add("mailbox", _prop_xf(p - along * 1.4, away))
 
 
 ## A DER-style overhead direction board (playtest 2026-12-06: it was a bare green slab): green
@@ -476,6 +458,45 @@ func _direction_sign(xf: Transform3D) -> void:
 		_obox(Transform3D(f.basis * Basis(Vector3.BACK, 0.75), f * Vector3(1.26, 0.38, 0)), Vector3(0.12, 0.4, 0.03), white)
 
 
+## Start the chunked scenery: _st is a scenery tool until something swaps in another (the glow tool,
+## a temporary mesh), and only scenery tools get re-routed by cell.
+func _begin_chunks() -> void:
+	_chunks = {}
+	_chunk_of = {}
+	_st = SurfaceTool.new()
+	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_chunk_of[_st] = Vector2i(1 << 20, 0)
+
+
+## Point _st at the scenery tool of the cell holding p (only while _st is a scenery tool).
+func _route(p: Vector3) -> void:
+	if not _chunk_of.has(_st):
+		return
+	var key := Vector2i(floori(p.x / CHUNK), floori(p.z / CHUNK))
+	var st: SurfaceTool = _chunks.get(key)
+	if st == null:
+		st = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_chunks[key] = st
+		_chunk_of[st] = key
+	_st = st
+
+
+## One MeshInstance3D per used cell, all sharing the vertex-colour material.
+func _commit_chunks() -> void:
+	var mat := RetroMaterials.vertex_colour()
+	for key in _chunks:
+		var st: SurfaceTool = _chunks[key]
+		st.generate_normals()
+		var mi := MeshInstance3D.new()
+		mi.name = "Scenery_%d_%d" % [key.x, key.y]
+		mi.mesh = st.commit()
+		mi.material_override = mat
+		add_child(mi)
+	_chunks = {}
+	_chunk_of = {}
+
+
 ## The same box on the glowing surface (lit at night).
 func _gbox(xf: Transform3D, size: Vector3, col: Color) -> void:
 	var keep := _st
@@ -485,6 +506,7 @@ func _gbox(xf: Transform3D, size: Vector3, col: Color) -> void:
 
 
 func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	_route((a + c) * 0.5)
 	_st.set_color(col)
 	for p in [a, b, c, a, c, d]:
 		_st.add_vertex(p)
@@ -507,10 +529,24 @@ func _strip(l0: float, l1: float, y: float, col: Color, s0 := 0.0, s1 := -1.0, d
 
 
 ## The same strip, painted with a kit texture mapped in world metres.
+const PATH_MAPPED := ["waves", "mosaic"]
+
+
 func _tstrip(key: String, l0: float, l1: float, y: float, s0 := 0.0, s1 := -1.0) -> void:
 	if s1 < 0.0:
 		s1 = length
 	var s := s0
+	if key in PATH_MAPPED:
+		# Calçadão pages follow the curve: u across the walk from the kerb, v along the road (4 m tiles).
+		var u0 := (absf(l0) - ROAD_HALF) / 4.0
+		var u1 := (absf(l1) - ROAD_HALF) / 4.0
+		while s < s1:
+			var e := minf(s + STEP, s1)
+			kit.quad_uv(key + "_path", [point_at(s, l0) + Vector3.UP * y, point_at(e, l0) + Vector3.UP * y,
+				point_at(e, l1) + Vector3.UP * y, point_at(s, l1) + Vector3.UP * y],
+				[Vector2(u0, s / 4.0), Vector2(u0, e / 4.0), Vector2(u1, e / 4.0), Vector2(u1, s / 4.0)])
+			s = e
+		return
 	while s < s1:
 		var e := minf(s + STEP, s1)
 		kit.quad(key, point_at(s, l0) + Vector3.UP * y, point_at(e, l0) + Vector3.UP * y,
@@ -696,7 +732,7 @@ func _road() -> void:
 		if district_id == "copacabana":
 			key = "waves" if side > 0.0 else "mosaic"
 		elif district_id == "aterro":
-			key = "mosaic" if side > 0.0 else "paving"
+			key = "waves" if side > 0.0 else "paving"     # the seafront calçadão (playtest 2026-12-08)
 		elif district_id == "ponte":
 			key = "concrete"
 		_tstrip(key, minf(l0, l1), maxf(l0, l1), 0.03)
@@ -739,22 +775,10 @@ func _walls() -> void:
 
 func _lamp(s: float, lateral: float) -> void:
 	var base := point_at(s, lateral)
-	var f := forward_at(s)
 	var inward := -signf(lateral) * right_at(s)
-	var pole := Transform3D(Basis.looking_at(f, Vector3.UP), base + Vector3.UP * 4.5)
-	_obox(pole, Vector3(0.18, 9.0, 0.18), Color(0.32, 0.33, 0.33))
-	var arm := Transform3D(Basis.looking_at(inward, Vector3.UP), base + Vector3.UP * 8.9 + inward * 1.2)
-	_obox(arm, Vector3(0.14, 0.14, 2.4), Color(0.32, 0.33, 0.33))
-	var head := Transform3D(Basis.looking_at(inward, Vector3.UP), base + Vector3.UP * 8.75 + inward * 2.3)
-	if detail:
-		# Cobra head: a tapered housing over a glowing lens, a collar on the pole.
-		_obox(pole.translated(Vector3.UP * -3.9), Vector3(0.30, 1.2, 0.30), Color(0.28, 0.29, 0.29))
-		_obox(head, Vector3(0.46, 0.22, 0.9), Color(0.36, 0.37, 0.37))
-		_obox(head.translated_local(Vector3(0, 0.12, 0.05)), Vector3(0.34, 0.08, 0.7), Color(0.40, 0.41, 0.41))
-		_gbox(head.translated(Vector3.UP * -0.13), Vector3(0.34, 0.05, 0.66), Color(1.0, 0.78, 0.45))
-	else:
-		_obox(head, Vector3(0.5, 0.18, 0.8), Color(1.0, 0.75, 0.35))
-	lamp_spots.append(base + Vector3.UP * 8.5 + inward * 2.3)
+	# A galvanised cobra-head post (art/street_props_art.gd); breakable, and it goes dark when down.
+	_street_props().add("lamp", _prop_xf(base, inward), -1, lamp_spots.size())
+	lamp_spots.append(base + Vector3.UP * 9.3 + inward * 2.6)
 
 
 func _palm(p: Vector3) -> void:
@@ -936,60 +960,45 @@ func _street_furniture(side: float, s0: float, s1: float) -> void:
 				_obox(Transform3D(b, p + Vector3.UP * 2.55 + side * right_at(s) * 0.2), Vector3(1.6, 0.12, 3.8), Color(0.25, 0.25, 0.25))
 				_obox(Transform3D(b, p + Vector3.UP * 2.7 - side * right_at(s) * 0.55), Vector3(0.05, 0.3, 3.8), Color(0.95, 0.80, 0.10))
 				_obox(Transform3D(b, p + Vector3.UP * 0.45 + side * right_at(s) * 0.45), Vector3(0.45, 0.08, 3.0), Color(0.55, 0.35, 0.2))
-			3:   # bench and bin
-				_obox(Transform3D(b, p + Vector3.UP * 0.45), Vector3(0.5, 0.08, 2.0), Color(0.55, 0.35, 0.2))
-				_obox(Transform3D(b, p + Vector3.UP * 0.75 + side * right_at(s) * 0.25), Vector3(0.06, 0.4, 2.0), Color(0.55, 0.35, 0.2))
-				_obox(Transform3D(b, p + Vector3.UP * 0.45 + forward_at(s) * 1.6), Vector3(0.5, 0.9, 0.5), Color(0.95, 0.55, 0.10))
+				# The stop's round plate on its post, and a bin.
+				var road := -side * right_at(s)
+				_street_props().add("sign", _prop_xf(p + forward_at(s) * 2.6 - road * 0.2, road), 0)
+				_street_props().add("basket" if _prng.randf() < 0.6 else "drum", _prop_xf(p - forward_at(s) * 2.6, road))
+			3:   # bench and bin, or a bar's tin table and crates, a hydrant, trash bags out for the lorry
+				var road := -side * right_at(s)
+				var sp := _street_props()
+				if _prng.randf() < 0.25:
+					sp.add("bar", _prop_xf(p + road * 0.2, road))
+					sp.add("bags", _prop_xf(p + forward_at(s) * 1.9 - road * 0.3, road))
+				else:
+					sp.add("bench", _prop_xf(p, road))
+				var roll := _prng.randf()
+				var at := p + forward_at(s) * 1.6
+				if roll < 0.5:
+					sp.add("drum", _prop_xf(at, road))
+				elif roll < 0.68:
+					sp.add("basket", _prop_xf(at, road))
+				elif roll < 0.84:
+					sp.add("bags", _prop_xf(at - road * 0.3, road))
+				else:
+					sp.add("hydrant", _prop_xf(at + road * 0.5, road))
 			_:   # a street tree in a square bed (was a placeholder green box on a pole: playtest 2026-12-06)
 				_tree(p, _deco.randf_range(5.0, 6.5), _deco)
 		s += _deco.randf_range(22.0, 55.0)
 
 
+## Banca de jornal (art/street_props_art.gd): green steel cabinet, yellow roof, the hatch open on
+## the road side over racks of magazines. Breakable: the roof tears off, magazines everywhere.
 func _banca(p: Vector3, b: Basis, side: float) -> void:
-	var rb := RigidBody3D.new()
-	rb.collision_layer = 4
-	rb.collision_mask = 1 | 2 | 4
-	rb.mass = 160.0
-	var cs := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(1.6, 2.2, 2.6)
-	cs.shape = shape
-	rb.add_child(cs)
-	var road := Vector3(-side * 0.82, 0, 0)
-	# Banca de jornal: a worn green steel cabinet, darker plinth and frame, a yellow roof with a
-	# lip, and on the road side the hatch open on racks of magazines and hanging papers.
-	var gr := Color(0.20, 0.36, 0.25)
-	var parts := [[Vector3(0, 0.1, 0), Vector3(1.6, 2.0, 2.6), gr],
-			[Vector3(0, -0.98, 0), Vector3(1.66, 0.24, 2.66), Color(0.30, 0.30, 0.28)],
-			[Vector3(0, 1.17, 0), Vector3(1.64, 0.14, 2.64), gr.darkened(0.35)],
-			[Vector3(0, 1.32, 0), Vector3(2.3, 0.16, 3.3), Color(0.92, 0.74, 0.16)],
-			[Vector3(0, 1.43, 0), Vector3(2.0, 0.08, 3.0), Color(0.80, 0.62, 0.12)],
-			[road * 1.02 + Vector3(0, 1.0, 0), Vector3(0.03, 0.2, 2.0), Color(0.95, 0.93, 0.86)],      # sign board
-			[road * 1.04 + Vector3(0, 1.0, -0.5), Vector3(0.02, 0.12, 0.8), Color(0.75, 0.12, 0.10)],   # "JORNAIS"
-			[road * 1.04 + Vector3(0, 1.0, 0.55), Vector3(0.02, 0.12, 0.6), Color(0.12, 0.20, 0.45)],
-			[road * 0.98 + Vector3(0, -0.15, 0), Vector3(0.06, 1.7, 2.3), Color(0.10, 0.10, 0.09)]]    # open hatch, dark inside
-	var mags := [Color(0.85, 0.20, 0.15), Color(0.95, 0.78, 0.18), Color(0.20, 0.35, 0.70), Color(0.92, 0.90, 0.84), Color(0.15, 0.50, 0.32), Color(0.85, 0.45, 0.12)]
-	for row in 3:
-		for k in 6:
-			parts.append([road * 1.04 + Vector3(0, -0.55 + row * 0.42, -0.95 + k * 0.38), Vector3(0.04, 0.3, 0.3), (mags[(row * 2 + k) % mags.size()] as Color).darkened(0.08 * row)])
-	for k in 5:   # papers pegged on a line under the roof
-		parts.append([road * 1.12 + Vector3(0, 0.62, -0.9 + k * 0.45), Vector3(0.02, 0.34, 0.26), Color(0.88, 0.86, 0.80)])
-	# One merged vertex-coloured mesh (one draw call), built with the scenery's own box writer.
-	var keep := _st
-	_st = SurfaceTool.new()
-	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for part in parts:
-		_obox(Transform3D(Basis(), part[0]), part[1], part[2])
-	_st.generate_normals()
-	var mi := MeshInstance3D.new()
-	mi.mesh = _st.commit()
-	mi.material_override = RetroMaterials.vertex_colour()
-	rb.add_child(mi)
-	_st = keep
-	rb.can_sleep = true
-	rb.sleeping = true
-	add_child(rb)
-	rb.global_transform = Transform3D(b, p + Vector3.UP * 1.11)
+	var road := -side * b.x
+	var sp := _street_props()
+	sp.add("banca", _prop_xf(p, road))
+	var along := b.z.normalized()
+	var roll := _prng.randf()
+	if roll < 0.45:
+		sp.add("drum", _prop_xf(p + along * 2.1 + road * 0.3, road))
+	elif roll < 0.6:
+		sp.add("bags", _prop_xf(p - along * 2.0, road))
 
 
 ## Aterro park life: beach-style kiosks with striped umbrellas and a few football pitches.
@@ -1156,7 +1165,7 @@ func _pedestrians() -> void:
 	var crowd := Node3D.new()
 	crowd.name = "Pedestrians"
 	add_child(crowd)
-	CrowdKit.populate(crowd, near, [] as Array[Vector3], shirts, false, hash(district_id) % 997)
+	CrowdKit.populate(crowd, near, [] as Array[Vector3], shirts, false, hash(district_id) % 997, "street", CrowdKit.STREET_CELL, CrowdKit.STREET_VIS)
 
 
 ## The bay under the bridge, at sea level far below the deck.
@@ -2432,13 +2441,8 @@ func _generic_tree(p: Vector3, h: float, r: RandomNumberGenerator) -> void:
 ## A slatted park bench with cast-iron ends, facing the road.
 func _bench(xf: Transform3D, side: float, r: RandomNumberGenerator) -> void:
 	var b := Basis(Vector3.UP, PI * 0.5 * side) * xf.basis
-	var c := xf.origin
-	var wood := Color(0.55, 0.36, 0.20).lightened(r.randf() * 0.08)
-	for k in 3:
-		_obox(Transform3D(b, c + b * Vector3(0, 0.45, -0.18 + k * 0.17)), Vector3(1.7, 0.05, 0.13), wood)
-	_obox(Transform3D(b * Basis(Vector3.RIGHT, -0.25), c + b * Vector3(0, 0.8, 0.3)), Vector3(1.7, 0.4, 0.05), wood)
-	for e in [-0.75, 0.75]:
-		_obox(Transform3D(b, c + b * Vector3(e, 0.32, 0.05)), Vector3(0.06, 0.64, 0.6), Color(0.12, 0.12, 0.12))
+	r.randf()                                 # the old wood shade: keeps this RNG's sequence
+	_street_props().add("bench", Transform3D(Basis(-b.z, Vector3.UP, b.x), xf.origin))
 
 
 ## An island in the middle of the road for `len` metres: the inner lanes end, a block with a
@@ -2760,8 +2764,10 @@ func set_night(on: bool) -> void:
 	if not on:
 		return
 	var i := 0
+	if props:
+		props.set_night(on)
 	for p in lamp_spots:
-		if i % 2 == 0:
+		if i % 2 == 0 and not (props and props.dead_lamps.has(i)):
 			var l := OmniLight3D.new()
 			l.name = "Lamp%d" % i
 			l.light_color = Color(1.0, 0.62, 0.25)

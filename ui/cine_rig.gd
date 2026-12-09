@@ -25,6 +25,8 @@ extends Node3D
 ## Engine and siren sound is rendered from the same motion, so pass-bys whoosh and doppler.
 ## Loaded by path from StoryStage (no class_name).
 
+const _IDLE := preload("res://art/people/idle_motion.gd")
+const _CarFX := preload("res://art/car_fx.gd")
 const LANE := 3.5
 const RIGS := ["heli", "bumper", "track", "chase", "hood", "cockpit", "passenger", "passby", "across", "ground"]
 
@@ -92,6 +94,18 @@ func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionar
 			if w is MeshInstance3D and w.name != "Model":
 				(c.wheels as Array).append(w)
 				c.r = maxf(0.2, (w as MeshInstance3D).position.y)
+		# Rear-wheel puffs: a faint road-dust wake at speed, tyre smoke on the hard lane changes
+		# (2026-12-09). The cockpit car is a real BBVehicle and brings its own.
+		if _CarFX.Lib.enabled and not (node is BBVehicle) and i < 5:
+			var rear: Array = []
+			var zmax := -INF
+			for w in c.wheels:
+				zmax = maxf(zmax, (w as Node3D).position.z)
+			for w in c.wheels:
+				if (w as Node3D).position.z > zmax - 0.1:
+					rear.append(w)
+			# No dust wake on the rigs riding with the car: the puffs it leaves stream through the lens.
+			c["fx"] = _CarFX.CineWheels.new(node, rear, rig not in ["chase", "bumper", "hood", "cockpit", "passenger"])
 		if night and i < 5:
 			# A lens in front of the lead looks straight down its beams: the fog glow washed the
 			# orange Ventania to cream (2026-12-08 review). Those rigs get dry beams on the lead.
@@ -113,6 +127,8 @@ func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionar
 			if host is BBVehicle:
 				base.y -= (host as BBVehicle).tuning.com_height
 			fig.position = base
+			# Hands on the wheel, glances, breathing (idle_motion plays "drive" for a seated figure).
+			_IDLE.attach(fig)
 	on = clampi(on, 0, maxi(0, cars.size() - 1))
 	# Locked-off rigs: where the lead car is halfway through the shot.
 	_pass_s = at + v * dur * float(kv.get("pass", 0.5))
@@ -263,6 +279,24 @@ func stop_audio() -> void:
 
 # ---------------------------------------------------------------- motion
 
+## Where a chase car at path offset s may run: like District.steer_clear, but a whole car's
+## width off any median kerb (steer_clear puts the car's centre on the kerb line; at 7 cm proud
+## that sank a pair of tyres into the island in the opening).
+func _clear(s: float, lat: float) -> float:
+	for c in district.closures:
+		if s > c[0] and s < c[1] and lat * c[2] > 2.0:
+			lat = c[2] * 1.75
+	for m in district.medians:
+		var half: float = m[2] if m.size() > 2 else 1.8
+		if s > m[0] and s < m[1] and absf(lat) < half + 1.05:
+			var sd := signf(lat) if lat != 0.0 else 1.0
+			lat = sd * (District.LANES[3] if half >= 3.0 else half + 1.05)
+	for b in district.blocks:
+		if s > b[0] and s < b[1]:
+			lat = b[2]
+	return lat
+
+
 func _car_frame(c: Dictionary, tt: float) -> Array:
 	var s: float = c.s0 + c.v * tt
 	s = clampf(s, 5.0, district.length - 5.0)
@@ -270,15 +304,18 @@ func _car_frame(c: Dictionary, tt: float) -> Array:
 	var w: float = c.weave
 	var ph: float = c.phase
 	var lat: float = clampf(c.lat0 + w * sin(tt * 1.25 + ph) + 0.35 * sin(tt * 2.9 + ph * 2.0), 1.4, District.ROAD_HALF - 1.2)
+	# Out of closed lanes and off islands (narrows, branch and pier islands), eased in step().
+	lat += float(c.get("ofs", 0.0))
 	var dlat: float = w * 1.25 * cos(tt * 1.25 + ph) + 0.35 * 2.9 * cos(tt * 2.9 + ph * 2.0)
 	var alat: float = -w * 1.5625 * sin(tt * 1.25 + ph) - 0.35 * 8.41 * sin(tt * 2.9 + ph * 2.0)
 	var f := district.frame_at(s, lat, 0.0)
 	var yaw := -atan2(dlat, c.v)
 	var b := f.basis * Basis(Vector3.UP, yaw)
-	# Body roll out of the turn and a little squat at speed.
+	# Body roll out of the turn and a little squat at speed: returned apart, for the body only
+	# (rolling the whole car about the road lifted one pair of tyres and sank the other 6 cm).
 	var roll := clampf(alat * 0.018, -0.06, 0.06)
-	b = b * Basis(Vector3.FORWARD, roll) * Basis(Vector3.RIGHT, 0.012)
-	return [Transform3D(b, f.origin), s, lat]
+	var body := Basis(Vector3.FORWARD, roll) * Basis(Vector3.RIGHT, 0.012)
+	return [Transform3D(b, f.origin), s, lat, body, alat]
 
 
 func step(delta: float) -> void:
@@ -290,13 +327,31 @@ func step(delta: float) -> void:
 		var node: Node3D = c.node
 		if not is_instance_valid(node):
 			continue
+		if not frozen:
+			var s_now: float = fr[1]
+			var raw: float = float(fr[2]) - float(c.get("ofs", 0.0))
+			var want: float = _clear(s_now + 30.0, raw) - raw
+			want = want if absf(want) > absf(_clear(s_now, raw) - raw) else _clear(s_now, raw) - raw
+			if not c.has("ofs"):
+				c["ofs"] = _clear(s_now, raw) - raw      # the first frame starts clear
+			c["ofs"] = move_toward(float(c.get("ofs", 0.0)), want, 3.5 * delta)
 		var xf: Transform3D = fr[0]
 		if node is BBVehicle:
 			xf.origin += xf.basis.y * (node as BBVehicle).tuning.com_height
+			xf.basis = xf.basis * (fr[3] as Basis)
+		else:
+			var model := node.get_node_or_null("Model") as Node3D
+			if model:
+				# Roll and squat about the body's middle, the wheels stay on the road.
+				var piv := Vector3(0, 0.55, 0)
+				var bb: Basis = fr[3]
+				model.transform = Transform3D(bb, piv - bb * piv)
 		node.global_transform = xf
 		if not frozen:
 			for w in c.wheels:
 				(w as Node3D).rotate_x(-c.v * delta / c.r)
+		if c.has("fx"):
+			(c.fx as RefCounted).update(float(c.v), float(fr[4]), frozen)
 		if c.beacon != null:
 			var on_ := fmod(t * 2.6 + float((c.beacon as Node).get_meta("phase")), 1.0) < 0.45
 			(c.beacon as OmniLight3D).light_energy = 3.5 if on_ else 0.0
@@ -414,4 +469,4 @@ func _drive_player(p: AudioStreamPlayer, eye: Vector3, i: int, top_db: float) ->
 		db = top_db - 2.0
 	p.volume_db = clampf(db, -48.0, top_db)
 	var dop := 1.0 if onboard else clampf(343.0 / (343.0 - clampf(closing, -60.0, 60.0)), 0.82, 1.2)
-	p.pitch_scale = lerpf(p.pitch_scale, dop, 0.35)
+	p.pitch_scale = Sfx.safe_pitch(lerpf(p.pitch_scale, dop, 0.35))

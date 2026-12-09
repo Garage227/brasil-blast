@@ -40,8 +40,7 @@ func _ready() -> void:
 	_rng.seed = hash(zone_id)
 	_deco.seed = hash(zone_id) + 5
 	_index()
-	_st = SurfaceTool.new()
-	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_begin_chunks()
 	_gst = SurfaceTool.new()
 	_gst.begin(Mesh.PRIMITIVE_TRIANGLES)
 	kit = CityKit.new(hash(zone_id) + 11)
@@ -68,11 +67,9 @@ func _ready() -> void:
 		var crowd := Node3D.new()
 		crowd.name = "Pedestrians"
 		add_child(crowd)
-		CrowdKit.populate(crowd, _ped, [] as Array[Vector3], SHIRTS_INNER, _night, hash(zone_id) % 997)
-		_tile_crowd(crowd)
+		CrowdKit.populate(crowd, _ped, [] as Array[Vector3], SHIRTS_INNER, _night, hash(zone_id) % 997, "street", CrowdKit.STREET_CELL, CrowdKit.STREET_VIS)
 	_use_spine()
-	_st.generate_normals()
-	_tile_scenery(_st.commit())
+	_commit_chunks()
 	_gst.generate_normals()
 	var gm := MeshInstance3D.new()
 	gm.name = "SceneryGlow"
@@ -963,7 +960,7 @@ func block_edge(e: int) -> void:
 ## The yard's scripted change: a crane lets go of a stack over the aisle between the nodes
 ## nearest `a` and `b`. Three containers fall end-on across the aisle, land in dust and a bang,
 ## and the aisle is shut from then on. Returns the edge it closed (-1: none).
-func drop_stack(a: Vector3, b: Vector3) -> int:
+func drop_stack(a: Vector3, b: Vector3, hang := 0.0, on_land := Callable()) -> int:
 	var na := nearest_node(a)
 	var nb := nearest_node(b)
 	var e: int = pair_edge.get(Vector2i(na, nb), -1)
@@ -995,8 +992,39 @@ func drop_stack(a: Vector3, b: Vector3) -> int:
 	fall.add_child(mi)
 	_st = save
 	var tw := create_tween()
-	tw.tween_property(fall, "global_position", mid, 1.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	var shadow: MeshInstance3D = null
+	var sw: Tween = null
+	if hang > 0.0:
+		# The warning (ch1 review v2: the crane is the yard's peak): the stack hangs and sways over
+		# the aisle with its shadow on the ground, long enough to get out from under or lure
+		# someone in, then drops.
+		fall.global_position = mid + Vector3.UP * 18.0
+		shadow = MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(7.8, 13.0)
+		shadow.mesh = pm
+		var sm := StandardMaterial3D.new()
+		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sm.albedo_color = Color(0.0, 0.0, 0.0, 0.0)
+		shadow.material_override = sm
+		add_child(shadow)
+		shadow.global_transform = Transform3D(basis, mid + Vector3.UP * 0.06)
+		sw = fall.create_tween().set_loops(int(ceil(hang / 1.2)))
+		sw.tween_property(fall, "rotation:z", deg_to_rad(4.0), 0.6).set_trans(Tween.TRANS_SINE)
+		sw.tween_property(fall, "rotation:z", deg_to_rad(-4.0), 0.6).set_trans(Tween.TRANS_SINE)
+		tw.parallel().tween_property(sm, "albedo_color:a", 0.55, hang)
+		tw.parallel().tween_property(fall, "global_position", mid + Vector3.UP * 22.0, hang * 0.7).set_trans(Tween.TRANS_SINE)
+		tw.tween_interval(hang * 0.3)
+		Sfx.at("crash_heavy_2", mid + Vector3.UP * 20.0, 1.0, 0.4)
+	tw.tween_property(fall, "global_position", mid, 1.1 if hang <= 0.0 else 0.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
+		if shadow:
+			shadow.queue_free()
+		if sw:
+			sw.kill()
+		fall.rotation = Vector3.ZERO
+		fall.global_transform = Transform3D(basis.rotated(Vector3.UP, deg_to_rad(8.0)), mid)
 		var xf := Transform3D(basis, mid + Vector3.UP * 2.6)
 		var sb := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
@@ -1011,7 +1039,9 @@ func drop_stack(a: Vector3, b: Vector3) -> int:
 		Sfx.at("crash_heavy_2", mid + Vector3.UP * 3.0, 2.0, 0.08)
 		Effects.crash_debris(self, mid + Vector3.UP * 1.0, 80.0)
 		Feel.add_trauma(0.5)
-		block_edge(e))
+		block_edge(e)
+		if on_land.is_valid():
+			on_land.call(mid, basis, Vector3(7.8, 5.2, 13.0)))
 	return e
 
 

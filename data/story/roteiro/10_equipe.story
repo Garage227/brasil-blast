@@ -12,7 +12,7 @@ on: hub
 if: !grande_fuga_feita !queda_feita preso_tiao !aviso_preso_tiao
 note: Antes da queda, um parceiro preso vai pro mesmo Galpão Sete do Chico. A fuga resolve.
 [shot: heads left=juca right=seu_dito]
-Seu Dito: Levaram o Tião pro cais. O mesmo galpão do teu irmão. Pelo menos agora o Chico tem com quem brigar.
+Seu Dito: O Tião dançou. Levaram ele pro cais. O mesmo galpão do teu irmão. Pelo menos agora o Chico tem com quem brigar.
 [set: aviso_preso_tiao]
 
 # ================================================================ presos (depois da fuga: resgate num bico)
@@ -24,7 +24,7 @@ speaker: Major Sousa
 if: grande_fuga_feita preso_sonia !aviso_preso_sonia
 note: O Major usa o preso como isca. Tom de O Agente Secreto.
 [ring]
-Major Sousa: A senhora Sônia está conosco de novo. Ela é muito educada. Não disse nada.
+Major Sousa: A senhora Sônia está conosco de novo. Elemento muito educado. Não disse nada.
 Major Sousa: O senhor sabe onde me encontrar. Eu também sei onde encontrar o senhor. É uma relação de confiança.
 [hangup]
 [set: aviso_preso_sonia]
@@ -52,7 +52,7 @@ Seu Dito: O Ademar vai descobrir pra onde. E tu vai buscar. Sem ela eu não sei 
 on: hub
 if: grande_fuga_feita preso_tiao !aviso_preso_tiao
 [shot: heads left=juca right=sonia]
-Sônia Faísca: Pegaram o Tião. Ele vai falar, Juca. Ele vai falar tudo. Do Major, da mãe dele, do Flamengo.
+Sônia Faísca: Pegaram o Tião. Ele vai falar, Juca. Ele vai falar tudo. Ele é dedo-duro de nascença. Do Major, da mãe dele, do Flamengo.
 Sônia Faísca: A gente tira ele antes que ele conte a vida inteira.
 [set: aviso_preso_tiao]
 
@@ -76,7 +76,7 @@ Sônia Faísca: Tu voltou por mim. Ninguém nunca voltou por mim. Não se acostu
 on: hub
 if: salvou_zeze aviso_preso_zeze !preso_zeze
 once: no
-Dona Zezé: Meu filho, o chá daquele homem era uma desgraça. Obrigada. Agora me leva pra casa que eu preciso de um conhaque.
+Dona Zezé: Meu filho, o chá daquele homem era uma desgraça. Obrigada. Agora me leva pra casa que eu preciso de uma birita. Conhaque.
 [clear: aviso_preso_zeze]
 
 === salvou_lia_beat
@@ -102,7 +102,7 @@ Tião Cromado: Eu não falei nada! Quer dizer, falei do Flamengo. Mas do resto n
 on: hub
 if: salvou_ademar aviso_preso_ademar !preso_ademar
 once: no
-Ademar: Agora a gente tá quite, garoto. Quase. Eu ainda te devo umas caixas de uísque.
+Ademar: Agora a gente tá quite, meu chapa. Quase. Eu ainda te devo umas caixas de uísque.
 [clear: aviso_preso_ademar]
 
 # ================================================================ mortos (definitivo, depois da fuga)

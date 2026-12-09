@@ -10,7 +10,7 @@ const EVENTS := ["wait", "wait_half", "alarm_early", "escape", "crew_hit", "stag
 	"go", "heli_hover", "heli_rockets", "heli_phase2", "heli_phase3", "heli_down",
 	"boss_hidden", "boss_strike", "boss_weak", "boss_phase2", "boss_phase3", "boss_escape",
 	"wave_2", "wave_3", "boss_drums", "boss_volley", "boss_call", "boss_glare", "boss_harpoon", "boss_free", "boss_slab", "boss_pinch", "boss_twin_down",
-	"pickup", "loaded", "alarm", "crane", "reveal"]   # zone jobs (mission/zone_job.gd)
+	"pickup", "loaded", "alarm", "crane", "reveal", "surprise"]   # zone jobs (mission/zone_job.gd)
 const SHOT_KEYS := ["district", "tod", "weather", "at", "cam", "move", "cars", "burn", "people", "landmark", "fov", "time", "img", "left", "right", "wear",
 	"chase", "speed", "gap", "on", "driver", "park", "bars", "mus", "shake", "pass", "seat_y", "seat_z",
 	"lens", "zoom", "cover", "who", "single", "block", "spot", "hold", "car", "from", "to", "face", "gun_h", "prop", "focus"]   # 2026-12-08 coverage/lens kit

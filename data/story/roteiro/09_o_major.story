@@ -21,7 +21,7 @@ Estela: A Sônia tinha cronometrado tudo. Quatro minutos. A gente faz em quatro,
 [label: dentro]
 Estela: Ninguém se machuca, ninguém fala nome. Isso aqui é expropriação, não é assalto.
 Chico Ventania: Pra mim tem cara de assalto.
-Estela: Então tu fica no carro. Juca, tu para na porta e espera.
+Estela: Então tu fica frio no carro. Juca, tu para na porta e espera.
 Juca: Já fiz isso antes.
 Estela: Fez pra dinheiro. Hoje é pra ti.
 
@@ -30,7 +30,7 @@ on: job_won copa_banco
 note: O caderno sai do cofre. Emenda na Fuga do Posto Seis (aterro_ultima_fuga).
 > Três minutos e cinquenta. A Estela saiu com uma pasta de couro. Dentro, um caderno escolar de capa azul.
 Chico Ventania: É ele. A minha letra feia.
-Rádio PX: Todas as unidades: assalto no Posto Seis, fastback laranja, dois ocupantes iguais. Autorizado o uso de força.
+Rádio PX: QTC, todas as unidades: assalto no Posto Seis, fastback laranja, dois elementos iguais. Autorizado o uso de força.
 [set: caderno_recuperado]
 [clear: caderno_com_major]
 
@@ -53,13 +53,13 @@ title: O Gavião do Major
 note: Akira: a ponte como pista de luz; Fury Road: o inimigo vem do céu. O Chico volta ao volante (chico_livre liga o Chico como parceiro). Stand-ins: sem a Lia, o Seu Dito montou o carro; sem a Zezé, a Sônia fala da ponte.
 [set: chico_livre]
 [if: morto_lia -> dito_monta]
-Lia: Remontei o Cometa do Tião pro Chico. Tem metralhadora, tem foguete e tem freio. Quase sempre.
+Lia: Remontei o Cometa do Tião pro Chico. Tem metralhadora, tem foguete e tem freio. Quase sempre. Gambiarra de primeira.
 [goto: gaviao]
 [label: dito_monta]
 Seu Dito: Montei o Cometa pro Chico com o que a Lia deixou na bancada. Ficou torto. Ela ia rir.
 [label: gaviao]
 Chico Ventania: Escuta isso. Pá, pá, pá, pá. É o Gavião do Major. Helicóptero do tempo da guerra, com metralhadora na porta.
-Juca: E eu vou fazer o quê, jogar pedra?
+Juca: E eu vou fazer o quê, bicho? Jogar pedra?
 Chico Ventania: Ele precisa parar no ar pra mirar. Quando parar na tua frente, levanta o cano e esvazia. Se subir longe e mergulhar, sai da pista: é foguete.
 [if: morto_zeze -> sonia_ponte]
 Dona Zezé: A gráfica de Niterói tá com as máquinas quentes. Na ponte não tem prédio, nem túnel, nem esconderijo. Só vocês e ele.
@@ -76,7 +76,7 @@ note: Planta a ferida. O Chico abandona o Cometa em chamas e entra no carro do J
 > O Gavião do Major caiu no meio da ponte e queimou até o fim da tarde. O Cometa do Chico queimou do lado dele. A gráfica de Niterói rodou o caderno inteiro.
 Chico Ventania: Abre a porta, irmão. O meu carro tá ocupado pegando fogo.
 Juca: Chico. Tu tá branco.
-Chico Ventania (escondendo): Não é nada. Pisa.
+Chico Ventania (escondendo): Não é nada. Pé na tábua.
 > No banco do carona, uma mancha escura que o Juca não vê.
 [set: chico_ferido]
 [shot: heads left=juca right=major_sousa]
@@ -94,7 +94,7 @@ note: Bacurau: a comunidade inteira fecha as ruas. Os mortos da equipe estão pr
 [shot: stage district=aterro tod=dusk at=150 cam=wide move=push cars=hero_coupe people=mestre_surdo,seu_dito,chico,sonia,tiao]
 [music: foi_um_rio]
 > De Madureira veio o caminhão de som do Trovão Black. Atrás dele, a oficina queimada inteira, o bar do Ademar e metade da Lapa.
-Mestre Surdo: As ruas do lado são nossas. Nenhum carro do Major entra no Aterro por elas.
+Mestre Surdo: As ruas do lado são da equipe, brother. Nenhum carro do Major entra no Aterro por elas.
 [if: morto_lia -> sem_lia]
 Lia: A Neusa tá cheia, a Dalva tá cheia, e eu soldei uma chapa onde tu costuma levar tiro.
 [goto: tiao]
@@ -141,7 +141,7 @@ rodape: Nota oficial: o Major Sousa foi transferido, a pedido, para Tabatinga.
 [shot: stage district=ponte tod=dawn at=1200 cam=side move=pan time=30 cars=hero_coupe]
 Chico Ventania (fraco): Juca. Bota a minha fita. Tá no porta-luvas, onde eu mandei tu guardar.
 [tape: curvas_santos]
-Zé Agulha: Bom dia, Rio. O jornal de vocês saiu com receita de bolo. O meu não.
+Zé Agulha: Bom dia, Rio. A matéria caiu e o jornal de vocês saiu com receita de bolo. O meu não.
 Zé Agulha: Página um do caderno. Delegacia do Porto, apreensão de março, revendida em abril. Assinado: Major Sousa.
 Chico Ventania: Tu dirige melhor que eu. Sempre dirigiu. Só faltava coragem.
 Juca: Chico?
@@ -160,7 +160,7 @@ Zé Agulha: o Ventania vive. Essa vai pros dois.
 > De noite, no esqueleto da oficina do Seu Dito, só quem sabia.
 Seu Dito: Ao Chico.
 [if: morto_lia -> brinde_lia]
-Lia: Ao Chico, que quebrava tudo e me pagava em pastel.
+Lia: Ao Chico, que quebrava tudo e me pagava fiado, em pastel.
 [goto: sonia]
 [label: brinde_lia]
 Seu Dito: E à Lia, que soldava melhor que eu e nunca deixou eu esquecer.

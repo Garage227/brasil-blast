@@ -256,7 +256,14 @@ func _ready() -> void:
 		countdown = 4.0
 		_hold_all(true)
 	radio("start")
-	Sfx.music(_music_cue(), -11.0)
+	if def.type == "pega" and not Game.quick_mode:
+		# Engines only off the line (ch1 review v2): the pega cue comes in 6 s after the go.
+		Sfx.music("", -11.0)
+		get_tree().create_timer(countdown + 6.0).timeout.connect(func():
+			if is_inside_tree() and state == "live":
+				Sfx.music(_music_cue(), -11.0))
+	else:
+		Sfx.music(_music_cue(), -11.0)
 	CarRadio.resume()
 	CarRadio.changed.connect(_on_radio_changed)
 	CarRadio.talk.connect(_on_radio_talk)
@@ -337,7 +344,9 @@ func _music_cue() -> String:
 	# hour; a landmark set piece (Mauá, the Arcos) gets the big one. Heat still mixes calm/full.
 	if def.type == "rabo":
 		return "music_noturno"
-	if def.landmark != "":
+	# The big cue is kept for the cold open, the chapter's set piece and finals (ch1 review v2:
+	# it was used up in Mauá, the Arcos and Pedra do Sal before the pega).
+	if def.dev_slot == "set_piece":
 		return "music_chefe"
 	if _tod() == "night":
 		return "music_noturno"
@@ -525,8 +534,18 @@ func _spawn_enemy(kind: String, offset: float, lane: float, role: String, model 
 			a.cruise_kmh = 58.0
 		"rival":
 			a.mode = "race"
-			a.top_kmh = {"aterro_pega_marcao": 171.0, "aterro_pega": 170.0}.get(def.id, 178.0)   # Copacabana's long straights favour the V8; Tião is the first pega, on a stock car
+			a.top_kmh = {"aterro_pega_marcao": 171.0, "aterro_pega": 165.0}.get(def.id, 178.0)   # Copacabana's long straights favour the V8; Tião is the first pega, on a stock car
 			a.corner_grip = {"aterro_pega": 0.79}.get(def.id, 0.84) * Game.rival_grip_mult()    # the long twisty Lapa made 0.9 unbeatable for anyone short of perfect
+			# The rival tunes up too (ch1 review v2 2026-12-08: three tier-2 parts bought before
+			# Tião's pega won it by 325 m). Each speed part (engine, gearbox, tyres) above the job's
+			# tier gives him +1.5% speed and grip, up to +6%, so the shop still helps but doesn't buy
+			# the race. Handling parts don't count: they already cost the player handling (D6).
+			var over := 0
+			for slot in ["engine", "gearbox", "tyres"]:
+				over += maxi(0, int(Game.upgrades.get(slot, 1)) - def.tier)
+			var tune_k := 1.0 + minf(0.015 * over, 0.06)
+			a.top_kmh *= tune_k
+			a.corner_grip *= tune_k
 			a.can_shoot = def.weapons_allowed
 	add_child(a)
 	# Loadouts: the base gun, plus tier extras (oil for escorts from tier 2, smoke for cargo).
@@ -788,6 +807,48 @@ func _tick_intercept() -> void:
 		var a: AIDriver = ai[e]
 		if a.mode == "flee":
 			a.cruise_kmh = 92.0 if ai[e].s - ps < 320.0 else 66.0
+		# Oh-shit beat (ch1 review v2, item 13): a hurt van sheds its load out of the back doors,
+		# crates tumbling at you at speed. Twice: at 65% and 35% health.
+		var shed := int(e.get_meta("shed", 0))
+		var hf: float = e.health_fraction()
+		if (shed == 0 and hf < 0.65) or (shed == 1 and hf < 0.35):
+			e.set_meta("shed", shed + 1)
+			_shed_crates(e, 3 if shed == 0 else 4)
+
+
+var crates_shed := 0                     ## tests read it
+
+func _shed_crates(e: BBVehicle, n: int) -> void:
+	var back: Vector3 = e.global_transform.basis.z
+	var side: Vector3 = e.global_transform.basis.x
+	for i in n:
+		var rb := RigidBody3D.new()
+		rb.mass = 45.0
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(0.9, 0.7, 1.1)
+		cs.shape = bs
+		rb.add_child(cs)
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = bs.size
+		mi.mesh = bm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.55, 0.40, 0.22).darkened(randf() * 0.25)
+		m.roughness = 0.9
+		mi.material_override = m
+		rb.add_child(mi)
+		rb.set_meta("surface_name", "wood")
+		district.add_child(rb)
+		rb.global_position = e.global_position + back * (2.9 + 0.6 * i) + side * randf_range(-0.6, 0.6) + Vector3.UP * (1.0 + 0.3 * i)
+		rb.rotation = Vector3(randf() * 0.5, randf() * TAU, randf() * 0.5)
+		# Out the back doors: the van's speed minus a shove backwards, so they land in your lane.
+		rb.linear_velocity = e.linear_velocity + back * randf_range(5.0, 9.0) + side * randf_range(-2.5, 2.5) + Vector3.UP * randf_range(1.5, 3.0)
+		rb.angular_velocity = Vector3(randf_range(-4, 4), randf_range(-3, 3), randf_range(-4, 4))
+		get_tree().create_timer(18.0).timeout.connect(rb.queue_free)
+		crates_shed += 1
+	Sfx.at("crash_heavy_2", e.global_position, -2.0)
+	hud.flair("CAIXOTE NA PISTA!")
 
 
 func _tick_getaway(delta: float) -> void:
@@ -970,7 +1031,7 @@ func _tick_pancadaria(delta: float) -> void:
 	var marks := def.medal_marks()
 	var medal := "OURO" if n >= marks[2] else ("PRATA" if n >= marks[1] else ("BRONZE" if n >= marks[0] else ""))
 	var next: int = marks[0] if n < marks[0] else (marks[1] if n < marks[1] else marks[2])
-	objective = "Takedowns: %d / %d%s" % [n, next, ("  ·  " + medal) if medal != "" else ""]
+	objective = "Dançaram: %d / %d%s" % [n, next, ("  ·  " + medal) if medal != "" else ""]
 	objective_sub = "%d:%02d  ·  sem armas: muro, trânsito, capotada" % [int(maxf(time_left, 0.0)) / 60, int(maxf(time_left, 0.0)) % 60]
 	if time_left < 20.0:
 		radio("hurry")
@@ -996,9 +1057,9 @@ func _tick_pancadaria(delta: float) -> void:
 	if time_left <= 0.0 or ps >= goal:
 		var why := "Tempo!" if time_left <= 0.0 else "Fim da pista!"
 		if n >= marks[0]:
-			_end(true, "%s %d takedowns: %s." % [why, n, medal.to_lower()])
+			_end(true, "%s %d dançaram: %s." % [why, n, medal.to_lower()])
 		else:
-			_end(false, "%s %d de %d takedowns." % [why, n, marks[0]])
+			_end(false, "%s %d de %d dançaram." % [why, n, marks[0]])
 
 
 ## A zone job's start marker: objectives {"kind": "start", "marker": ...}, else "start".

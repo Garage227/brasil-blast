@@ -8,6 +8,7 @@ extends RefCounted
 ## Everything bolted on after the body (guns, mounts, mascot, aero, charm) joins this group so the
 ## wreck pass can soot it and CarDeform can carry it with the panel it sits on.
 const ATTACH_GROUP := &"car_attach"
+const CarFX := preload("res://art/car_fx.gd")
 
 static var _templates := {}
 static var _wheels := {}
@@ -227,4 +228,6 @@ static func display(kind: String, paint: Color) -> Node3D:
 			w.mesh = wm
 			w.position = Vector3(sx * float(spec.track), r, z)
 			root.add_child(w)
+	# On the road: AO blob under the body and a print under each tyre (2026-12-09).
+	CarFX.attach_display(root, m, ax, float(spec.track), r)
 	return root

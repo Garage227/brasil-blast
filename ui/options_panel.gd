@@ -76,6 +76,11 @@ func _choice_row(parent: Control, key: String, options: Array, default: Variant 
 			Game.save_settings()
 			if key == "text_scale":
 				_retheme()
+			if key == "ui_style":
+				UIStyle.apply_style()
+				UIStyle.reopen_page = "options"
+				_retheme()
+				UIStyle.restyle_screens()
 			_build.call_deferred())
 		if on:
 			UIStyle.mark_chosen(b)
@@ -195,10 +200,12 @@ func _build() -> void:
 	vb.add_child(_sub("Sensação de impacto"))
 	_choice_row(vb, "shake", [[0.0, "Câmera parada"], [0.5, "Tremor leve"], [1.0, "Tremor cheio"]])
 	_choice_row(vb, "hitstop", [[true, "Pausa de impacto"], [false, "Sem pausa de impacto"]])
-	_choice_row(vb, "cinema", [[true, "Câmera lenta nos takedowns"], [false, "Sem câmera lenta"]])
+	_choice_row(vb, "cinema", [[true, "Câmera lenta nas batidas"], [false, "Sem câmera lenta"]])
 	vb.add_child(_sub("Tempo nos trampos (chuva deixa a pista lisa e paga adicional)"))
 	_choice_row(vb, "weather", [[true, "Clima variável: sol, nublado, chuva, temporal"], [false, "Sempre céu limpo"]])
 	_section("Interface")
+	vb.add_child(_sub("Estilo da interface (playtest: F10 troca em qualquer tela)"))
+	_choice_row(vb, "ui_style", [["faixa_dossie", "Faixa + Dossiê"], ["faixa", "Faixa"], ["dossie", "Dossiê"]], "faixa_dossie")
 	vb.add_child(_sub("Largura do HUD (em telas ultrawide)"))
 	_choice_row(vb, "hud_width", [["16:9", "16:9 no centro"], ["21:9", "21:9"], ["full", "Tela inteira"]], "16:9")
 	vb.add_child(_sub("Tamanho do texto"))
@@ -288,7 +295,7 @@ func _pad_section(vb: Control) -> void:
 		pg.add_child(UIStyle.button(t, func():
 			_listening_pad = a
 			_build.call_deferred(), true, 150))
-	vb.add_child(UIStyle.label("Trocar um botão já usado troca os dois de lugar. Gatilhos: RT acelera, LT freia e dá ré; analógico esquerdo esterça, direito mira. Paletas traseiras (Elite, DualSense Edge, Steam Deck) repetem A, X, B e RB quando o controle as informa.", 13, UIStyle.DIM))
+	vb.add_child(UIStyle.wrap("Trocar um botão já usado troca os dois de lugar. Gatilhos: RT acelera, LT freia e dá ré; analógico esquerdo esterça, direito mira. Paletas traseiras (Elite, DualSense Edge, Steam Deck) repetem A, X, B e RB quando o controle as informa.", 13, UIStyle.DIM, 1100))
 	vb.add_child(UIStyle.button("Restaurar botões do esquema", func():
 		GameInput.reset_pad_binds()
 		Game.save_settings()

@@ -25,14 +25,14 @@ Seu Dito: O carro anda. Pra quem sabe dirigir, o telefone dessa oficina não par
 on: debt_missed 1
 kind: phone
 once: no
-Seu Dito: Juca, a parcela venceu e eu não vi a cor do dinheiro. Juros de dez por cento, que é pra aprender.
-Seu Dito: E eu mandei o Tonhão dar uma olhada em você no próximo trampo. Ele não é de conversa.
+Seu Dito: Juca, a parcela venceu e eu não vi a cor do dinheiro. Juros de dez por cento, que é pra aprender a não dar mole.
+Seu Dito: E eu mandei o Tonhão dar uma olhada em você no próximo serviço. Ele não é de papo.
 
 === conta_atrasada_2
 on: debt_missed 2
 kind: phone
 once: no
-Seu Dito: Outra parcela, garoto? O teu irmão pelo menos pagava atrasado. Mais juros.
+Seu Dito: Outra parcela, garoto? O teu irmão pelo menos pagava atrasado. Tá na pindaíba de novo? Mais juros.
 Seu Dito: O Tonhão vai de novo. E dessa vez leva o primo.
 
 === conta_atrasada_3

@@ -29,13 +29,13 @@ Chico Ventania: Vai, vai, vai!
 on: job_event aterro_ultima_fuga backup
 kind: radio
 note: reforço chegou
-Rádio PX: Mais duas unidades a caminho da Atlântica!
+Rádio PX: QRV, mais duas unidades a caminho da Atlântica!
 
 === aterro_ultima_fuga_r_heat_down
 on: job_event aterro_ultima_fuga heat_down
 kind: radio
 note: calor baixou
-Chico Ventania: Despistamos esses. Continua.
+Chico Ventania: Esses comeram poeira. Continua.
 
 === aterro_ultima_fuga_r_half
 on: job_event aterro_ultima_fuga half

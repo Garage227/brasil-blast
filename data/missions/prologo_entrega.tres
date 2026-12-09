@@ -60,6 +60,11 @@ time_limit = 70.0
 weather = "clear"
 layout = "porto_saude"
 objectives = Array[Dictionary]([{
+"ahead": 90.0,
+"do": "headon",
+"kind": "surprise",
+"on": "pickup_2"
+}, {
 "kind": "start",
 "marker": "s_entrega"
 }, {

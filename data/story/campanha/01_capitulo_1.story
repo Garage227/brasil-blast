@@ -12,14 +12,14 @@ title: A primeira entrega
 Seu Dito: Motor de seis cilindros, câmbio de quatro e uma metralhadora no capô que o Chico nunca me explicou. Cuidado com ela.
 Seu Dito: Hoje é só entrega. Três caixotes, três armazéns da Saúde, a ordem tu escolhe. Tudo na porta do Ademar, no cais.
 Seu Dito: Cada caixote no porta-malas te dá um tempinho a mais, mas o carro fica pesado. E tem uma rádio-patrulha rodando o bairro: não encosta nela.
-Seu Dito: Segura o carro nas curvas, que ele é pesado. Pisa fundo saindo delas e a traseira vem junto. Isso é feature, não defeito.
+Seu Dito: Segura o carro nas curvas, que ele é pesado. Pisa fundo saindo delas e a traseira vem junto. Isso não é defeito, é tocada.
 
 === prologo_entrega_outro
 on: job_won prologo_entrega
 kind: scene
 Ademar: Então tu é o irmão do Chico. Tem a mesma cara de quem dirige rápido demais.
-Ademar: O Chico me fazia uns serviços. Peruas de contrabando, gente que não paga imposto nem respeito. Ele parava elas no Aterro.
-Ademar: Tô com um trampo desses agora. Paga bem, e o que sobrar no asfalto é teu pra levar pro Seu Dito.
+Ademar: O Chico me fazia uns serviços. Peruas de muamba, gente que não paga imposto nem respeito. Ele parava elas no Aterro.
+Ademar: Tô com um bico desses agora. Paga bem, e o que sobrar no asfalto é teu pra levar pro Seu Dito.
 
 === prologo_entrega_r_start
 on: job_start prologo_entrega
@@ -43,19 +43,19 @@ Seu Dito: Tudo carregado. Agora desce pro cais, porta do Ademar.
 on: job_event prologo_entrega alarm
 kind: radio
 note: bateu na patrulha
-Seu Dito: Encostou na polícia? Tá maluco? Some daí, garoto!
+Seu Dito: Encostou na cana? Tá maluco? Se manda daí, garoto!
 
 === prologo_entrega_r_hurry
 on: job_event prologo_entrega hurry
 kind: radio
 note: tempo acabando
-Seu Dito: Tá em cima da hora, garoto! Corta esse trânsito!
+Seu Dito: Tá em cima da hora, garoto! Costura esse trânsito!
 
 === prologo_entrega_r_win
 on: job_event prologo_entrega win
 kind: radio
 note: venceu
-Ademar: Chegou. Na marca. Gostei.
+Ademar: Chegou. Na marca. Joia.
 
 === prologo_entrega_r_lose
 on: job_event prologo_entrega lose
@@ -106,13 +106,13 @@ Ademar: Metade do Aterro. O túnel não espera.
 on: job_event aterro_intercept win
 kind: radio
 note: venceu
-Ademar: Beleza. Passa no ferro-velho que eu acerto contigo.
+Ademar: Joia. Passa no ferro-velho que eu acerto contigo.
 
 === aterro_intercept_r_lose
 on: job_event aterro_intercept lose
 kind: radio
 note: perdeu
-Ademar: Que vergonha, rapaz.
+Ademar: Que mancada, rapaz.
 
 # ---------------------------------------------------------------- O comprador (lapa_comprador)
 
@@ -199,7 +199,7 @@ Ademar: Levaram tudo. E anotaram a placa do teu carro, garoto.
 on: job_accept aterro_pega
 kind: scene
 title: Pega com o Tião Cromado
-Tião Cromado: Então o irmão do Chico quer conversa? Aqui conversa se faz no asfalto, laranjinha.
+Tião Cromado: Então o irmão do Chico quer papo? Aqui papo se faz no asfalto, laranjinha.
 Tião Cromado: Do Monumento até o túnel, sem tiro. Se tu ganhar, leva o Cometa e o que eu sei. Se perder, o Ventania é meu.
 Seu Dito: Pega não é guerra: arma travada. É curva, freio e coragem. E o Cometa dele tem mais motor que o teu.
 
@@ -214,7 +214,7 @@ Tião Cromado: Quem sabe o resto é a Dona Zezé, lá em Santa Teresa. O Chico c
 on: job_start aterro_pega
 kind: radio
 note: início
-Tião: Três, dois, um... e não chora depois.
+Tião: Três, dois, um... e não chora quando comer poeira.
 
 === aterro_pega_r_go
 on: job_event aterro_pega go
@@ -226,13 +226,13 @@ Tião: Vai!
 on: job_event aterro_pega half
 kind: radio
 note: metade do caminho
-Tião: Tá me vendo pelo retrovisor?
+Tião: Tá me vendo pelo retrovisor, barbeiro?
 
 === aterro_pega_r_win
 on: job_event aterro_pega win
 kind: radio
 note: venceu
-Tião: Tá bom, tá bom. A chave é tua.
+Tião: Tá limpo, tá limpo. A chave é tua.
 
 === aterro_pega_r_lose
 on: job_event aterro_pega lose

@@ -104,14 +104,18 @@ func _process(delta: float) -> void:
 				p.volume_db = move_toward(p.volume_db, -80.0, delta * 60.0)
 		for l in _rec_on + _rec_off:
 			l[0].volume_db = move_toward(l[0].volume_db, -80.0, delta * 60.0)
+		_gate()
 		return
-	var rpm := clampf(vehicle.engine_rpm, 500.0, 6200.0)
-	var pitch := rpm / 2000.0 * vehicle.engine_pitch
+	# Signal-11 hunt (2026-12-08): the cloud crashes were on the audio mixing thread. A NaN
+	# pitch (a car whose physics went non-finite in a pile-up) passes clampf and the setter's
+	# <= 0 check, and the WAV mixer turns it into a wild read position. Never hand it one.
+	var rpm := clampf(vehicle.engine_rpm if is_finite(vehicle.engine_rpm) else 900.0, 500.0, 6200.0)
+	var pitch := Sfx.safe_pitch(rpm / 2000.0 * vehicle.engine_pitch)
 	var thr := vehicle.throttle_input
 	_load = lerpf(_load, thr, clampf(delta * 8.0, 0.0, 1.0))
 	_on.pitch_scale = pitch
 	if lite:
-		_on.pitch_scale = rpm / (2200.0 if not _rec_on.is_empty() or REC.has(vehicle.model_kind) else 2000.0)
+		_on.pitch_scale = Sfx.safe_pitch(rpm / (2200.0 if not _rec_on.is_empty() or REC.has(vehicle.model_kind) else 2000.0))
 		_on.volume_db = linear_to_db(0.3 + 0.7 * _load) - 10.0
 	elif not _rec_on.is_empty():
 		_on.volume_db = -80.0
@@ -138,14 +142,42 @@ func _process(delta: float) -> void:
 	_tyre.volume_db = linear_to_db(maxf(_squeal * _squeal, 0.0001)) - (20.0 if lite else 13.0)
 	# Heavy bodies squeal lower.
 	var heavy := clampf((vehicle.mass - 1500.0) / 6000.0, 0.0, 1.0)
-	_tyre.pitch_scale = (0.9 + 0.2 * clampf(absf(vehicle.speed) / 40.0, 0.0, 1.0)) * (1.0 - 0.35 * heavy)
+	_tyre.pitch_scale = Sfx.safe_pitch((0.9 + 0.2 * clampf(absf(vehicle.speed) / 40.0, 0.0, 1.0)) * (1.0 - 0.35 * heavy))
 	if _gravel:
 		var gv := float(rough) / maxf(vehicle.wheels.size(), 1) * clampf(absf(vehicle.speed) / 15.0, 0.0, 1.0) * (0.5 + 0.5 * clampf(slip, 0.0, 1.0))
 		_gravel.volume_db = linear_to_db(maxf(gv, 0.0001)) - 6.0
-		_gravel.pitch_scale = 0.85 + 0.3 * clampf(absf(vehicle.speed) / 30.0, 0.0, 1.0)
+		_gravel.pitch_scale = Sfx.safe_pitch(0.85 + 0.3 * clampf(absf(vehicle.speed) / 30.0, 0.0, 1.0))
 	if _wind:
 		var spd := clampf(absf(vehicle.speed) / 50.0, 0.0, 1.0)
 		_wind.volume_db = linear_to_db(maxf(spd * spd, 0.0001)) - 10.0
+	_gate()
+
+
+## Signal-11 hunt (2026-12-08): the crash is in the engine's audio mixer, copying a playback's
+## bus details while the main thread swaps them (every playing 3D player re-sends its bus volumes
+## each physics tick, 120 Hz). Most of a car's loops sit at -80 dB (the rec layers away from the
+## current rpm, squeal and gravel at rest, the synth pair under the rec layers), so stop the
+## silent ones and restart them when they come back up: far fewer live playbacks, same sound.
+const GATE_DB := -50.0
+
+func _gate() -> void:
+	# Out of earshot (past the players' 300 m max distance, with margin): all of them off.
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var far := cam != null and global_position.distance_to(cam.global_position) > 280.0
+	for p in [_on, _off, _tyre, _gravel, _wind]:
+		_gate_one(p, far)
+	for l in _rec_on + _rec_off:
+		_gate_one(l[0], far)
+
+
+func _gate_one(p: AudioStreamPlayer3D, far: bool) -> void:
+	if p == null:
+		return
+	if far or p.volume_db < GATE_DB:
+		if p.playing:
+			p.stop()
+	elif not p.playing and p.is_inside_tree():
+		p.play(randf() * 0.5)
 
 
 func _shift_and_pops(rpm: float, thr: float, delta: float) -> void:
@@ -195,6 +227,6 @@ func _rec_mix(layers: Array, rpm: float, vol_db: float) -> void:
 			w = 1.0 if i == 0 else clampf((x - lo) / (c - lo), 0.0, 1.0)
 		else:
 			w = 1.0 if i == layers.size() - 1 else clampf((hi - x) / (hi - c), 0.0, 1.0)
-		p.pitch_scale = clampf(rpm / r * vehicle.engine_pitch, 0.5, 2.0)
+		p.pitch_scale = Sfx.safe_pitch(clampf(rpm / r * vehicle.engine_pitch, 0.5, 2.0))
 		# Equal-power crossfade.
 		p.volume_db = vol_db + linear_to_db(maxf(sin(w * PI * 0.5), 0.0001)) if w > 0.0 else -80.0

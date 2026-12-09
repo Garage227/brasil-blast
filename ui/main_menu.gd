@@ -101,6 +101,10 @@ func _ready() -> void:
 	else:
 		bcar.grab_focus.call_deferred()
 	_intro_page()
+	# Back from a UI style switch made on the Options page: land on Options again.
+	if UIStyle.reopen_page == "options":
+		UIStyle.reopen_page = ""
+		_options_page()
 
 
 var _panel: PanelContainer
@@ -289,7 +293,9 @@ func _options_page() -> void:
 func _credits_page() -> void:
 	_clear()
 	_page.add_child(UIStyle.heading("Créditos", 22))
-	# Scrolls: the third-party notices a Steam release has to carry (docs/COMPLIANCE.md), 2026-12-08.
+	# A 70s Brazilian film's credit roll (Daniel 2026-12-09: real film credits, not the joke ones),
+	# then the third-party notices a Steam release has to carry (docs/COMPLIANCE.md, 2026-12-08).
+	# The cast is invented: actor names for the characters, like a film's elenco.
 	var sc := ScrollContainer.new()
 	sc.custom_minimum_size = Vector2(600, 520)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -298,10 +304,44 @@ func _credits_page() -> void:
 	col.add_theme_constant_override("separation", 4)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(col)
+	col.add_child(_credit_center("um filme de", 14, UIStyle.DIM))
+	col.add_child(_credit_center("DANIEL MONASTERO", 22, UIStyle.TEXT))
+	col.add_child(_credit_gap(14))
+	col.add_child(_credit_center("BRASIL BLAST", 34, UIStyle.YELLOW, "display"))
+	col.add_child(_credit_center("Rio de Janeiro, 1974", 15, UIStyle.DIM))
+	col.add_child(_credit_gap(18))
+	col.add_child(_credit_center("ELENCO", 16, UIStyle.DIM))
+	var cast := [
+		["Celso Varanda", "Chico e Juca Ventania"],
+		["Dalva Moreno", "Lia Chave-de-Boca"],
+		["Otávio Trindade", "Seu Dito"],
+		["Teresa Amaral", "Sônia Faísca"],
+		["Iolanda Prates", "Dona Zezé"],
+		["Nelson Bastos", "Ademar do Caju"],
+		["Ricardo Alencar", "Tião Cromado"],
+		["Didi Ramalho", "Zé Agulha"],
+		["Waldir Fontes", "Marcão Turbo"],
+		["Wilson Grilo", "o Bigode"],
+		["Edson Batuque", "Mestre Surdo"],
+		["Almir Tavares", "Sargento Brasa"],
+		["Rosa Viana", "Estela"],
+		["Moacyr Brito", "Tonhão"],
+		["Paulinho Sereno", "o jornaleiro"],
+		["Cid Moraes", "a voz da Rádio PX"],
+	]
+	for c in cast:
+		col.add_child(_cast_row(c[0], c[1]))
+	col.add_child(_credit_gap(8))
+	col.add_child(_credit_center("e", 14, UIStyle.DIM))
+	col.add_child(_cast_row("Hugo Monteverde", "Major Sousa"))
+	col.add_child(_credit_gap(18))
+	col.add_child(_credit_center("escrito e dirigido por", 14, UIStyle.DIM))
+	col.add_child(_credit_center("DANIEL MONASTERO", 24, UIStyle.TEXT))
+	col.add_child(_credit_gap(10))
+	col.add_child(_credit_center("Todos os personagens, carros e facções são inventados. A cidade é de verdade.", 13, UIStyle.DIM))
+	col.add_child(_credit_gap(22))
+	col.add_child(UIStyle.label("Sons, música e software de terceiros", 14, UIStyle.DIM))
 	var pairs := [
-		["Criação e direção", "Daniel"],
-		["Código, carros, cidade e música", "feitos à mão para este jogo"],
-		["Carros", "todos inventados; qualquer semelhança é homenagem à rua"],
 		["Sons gravados", "Sonniss #GameAudioGDC Bundle (royalty-free)"],
 		["Rotor do helicóptero", "Freesound #156906, Rmutt (CC0)"],
 		["Instrumentos da trilha", "GeneralUser GS, de S. Christian Collins"],
@@ -313,10 +353,39 @@ func _credits_page() -> void:
 	for l in pairs:
 		col.add_child(UIStyle.label(l[0], 14, UIStyle.DIM))
 		col.add_child(UIStyle.wrap(l[1], 18, UIStyle.TEXT, 560))
-	col.add_child(UIStyle.wrap("Rio de Janeiro, anos 70: Aterro do Flamengo, Arcos da Lapa e muito asfalto quente.", 15, UIStyle.DIM, 560))
 	col.add_child(UIStyle.label("Licença do Godot Engine", 14, UIStyle.DIM))
 	col.add_child(UIStyle.wrap(Engine.get_license_text(), 11, UIStyle.DIM, 560))
 	col.add_child(UIStyle.wrap("As licenças completas das fontes estão em art/fonts/ dentro do jogo.", 11, UIStyle.DIM, 560))
+
+
+func _credit_center(text: String, size: int, c: Color, face := "") -> Label:
+	var l := UIStyle.wrap(text, size, c, 560)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if face != "":
+		l.add_theme_font_override("font", UIStyle.font(face))
+	return l
+
+
+func _credit_gap(h: float) -> Control:
+	var g := Control.new()
+	g.custom_minimum_size = Vector2(0, h)
+	return g
+
+
+## One elenco line, as on a 70s title card: actor right-aligned, dotted gap, character left-aligned.
+func _cast_row(actor: String, role: String) -> Control:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	var a := UIStyle.label(actor.to_upper(), 17, UIStyle.TEXT)
+	a.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	a.size_flags_stretch_ratio = 1.0
+	h.add_child(a)
+	var r := UIStyle.label(role, 16, UIStyle.DIM)
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.size_flags_stretch_ratio = 1.0
+	h.add_child(r)
+	return h
 
 
 ## Darkens the left side under the menu so it reads over the street.

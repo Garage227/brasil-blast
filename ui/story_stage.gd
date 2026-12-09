@@ -9,7 +9,10 @@ extends SubViewportContainer
 ## district: aterro, lapa, copacabana, porto, santa_teresa, ponte (World District ids)
 ## tod: noon, dusk, night, dawn (dawn = dusk light)      weather: clear, overcast, rain, storm
 ## at: metres along the district path (default 400)       landmark: a world/landmarks.gd set piece
-## cam: wide, low, side, front, sky, skyline, cockpit, close, single, insert
+## cam: wide, low, side, front, sky, skyline, cockpit, close, single, insert, orelhao, orelhao_wide
+## spot: orelhao (the first of people= is at a street orelhão on the pavement, on the phone),
+##   orelhao_dial (the same, dialling); cam=orelhao frames them under the hood (50 mm),
+##   cam=orelhao_wide the booth on its street (35 mm), on=orelhao an insert on the dial
 ## move: none, push, pull, pan, orbit, rise, zoom, zoomout (a 70s zoom on the lens, Bacurau row)
 ## lens: focal length in mm, full-frame equivalent (18, 24, 35, 50, 85, 135, 300); fov= still wins
 ## zoom: the lens a zoom move ends on (default lens x2.4)
@@ -24,6 +27,7 @@ extends SubViewportContainer
 
 const _IDLE := preload("res://art/people/idle_motion.gd")
 const _RIG := preload("res://ui/cine_rig.gd")
+const _STREET := preload("res://art/street_props_art.gd")   ## orelhão set + bancas (2026-12-08)
 const TOD_ALIAS := {"dawn": "dusk", "sunrise": "dusk", "day": "noon", "": "dusk"}
 const KIND_COLOURS := {"sedan": Color(0.62, 0.10, 0.08), "pickup": Color(0.10, 0.10, 0.10), "van": Color(0.30, 0.36, 0.26),
 	"blindado": Color(0.22, 0.24, 0.20), "patrol": Color(0.06, 0.06, 0.07), "wagon": Color(0.30, 0.42, 0.26)}
@@ -57,11 +61,13 @@ var oficina := false              ## district=oficina: the built shed instead of
 var rig: Node3D = null            ## ui/cine_rig.gd when the shot has chase=: moving cars, rigged camera
 var _cache := {}                  ## built stages by key, so a cut between districts never rebuilds
 var set_root: Node3D
+var _orelhao: Dictionary = {}     ## the street orelhão set (art/street_props_art.gd orelhao_set) when spot=orelhao
 ## Where the cast stands in the shed, in order, with a pose each (people=a,b,c...).
 ## Default lens per camera (mm, full-frame equivalent). The 2026-12-08 review found one 23 mm lens
 ## on everything; the film guide's references cut between a wide master and long singles.
 const LENS := {"wide": 24.0, "low": 24.0, "side": 35.0, "front": 35.0, "sky": 35.0, "skyline": 85.0,
-	"cockpit": 18.0, "close": 50.0, "single": 85.0, "insert": 50.0, "phone": 35.0, "behind": 35.0}
+	"cockpit": 18.0, "close": 50.0, "single": 85.0, "insert": 50.0, "phone": 35.0, "behind": 35.0,
+	"orelhao": 50.0, "orelhao_wide": 35.0}
 const PHONE_AT := Vector3(-6.28, 0.0, 0.6)   ## the oficina's wall phone, on the left wall
 const PARK_LAT := -5.9             ## kerb lane, where a stage parks its cars
 const MAX_CAST := 4                ## Character Art Bible: at most 4 people in frame
@@ -328,6 +334,7 @@ func _place(kv: Dictionary) -> void:
 		if is_instance_valid(pr):
 			pr.queue_free()
 	_props.clear()
+	_orelhao = {}
 	_cockpit = null
 	_park_cockpits()
 	if oficina:
@@ -405,6 +412,66 @@ func _place(kv: Dictionary) -> void:
 		p.set_meta("cast_id", who[i])
 		_people.append(p)
 		_IDLE.attach.call_deferred(p)
+	if str(kv.get("spot", "")).begins_with("orelhao"):
+		_place_orelhao(kv, s)
+
+
+## spot=orelhao: a street orelhão on the pavement a few metres on from the cars, and the first of
+## the cast under its hood with the handset at the ear (the character thread's "phone" clip when it
+## exists, a held receiver otherwise). spot=orelhao_dial: the same, a hand on the dial.
+func _place_orelhao(kv: Dictionary, s: float) -> void:
+	var o := _STREET.orelhao_set(0, false)
+	var booth: Node3D = o.node
+	root.add_child(booth)
+	_props.append(booth)
+	var f := district.frame_at(s + float(kv.get("booth", 5.0)), -(District.ROAD_HALF + 1.7), 0.0)
+	var x := f.basis.x                     # from this pavement toward the road
+	booth.global_transform = Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), f.origin)
+	_orelhao = o
+	_focus = booth.global_transform * (o.look as Vector3)
+	if _people.is_empty():
+		return
+	var p: Node3D = _people[0]
+	# On a call the caller turns out of the hood to the street, back to the phone, the cord across
+	# the shoulder (the film shot: the face framed by the orange shell). Dialling faces the phone.
+	var dialling := str(kv.get("spot", "")) == "orelhao_dial"
+	p.global_position = booth.global_transform * ((o.stand as Vector3) + (Vector3.ZERO if dialling else Vector3(-0.06, 0, 0)))
+	var face := booth.global_basis * (Vector3(cos(deg_to_rad(25.0)), 0.0, sin(deg_to_rad(25.0))) if dialling
+		else Vector3(-cos(deg_to_rad(30.0)), 0.0, sin(deg_to_rad(30.0))))
+	p.global_basis = Basis.looking_at(face, Vector3.UP)
+	p.set_meta("keep_facing", true)
+	var clip := "dial" if dialling else "phone"
+	var call_pose := func() -> void:
+		if not is_instance_valid(p):
+			return
+		var m: Node = _IDLE.attach(p)
+		if m and m.has_method("play"):
+			m.call("play", clip)
+			if m.has_method("tether"):
+				# The cord from the phone to the receiver in the hand (idle_motion draws it).
+				m.call("tether", booth.global_transform * (_STREET.PHONE_C + Vector3(-0.07, -0.14, 0.12)))
+			if dialling:
+				# The right hand goes to the dial face (idle_motion aims the arm at it).
+				m.set("reach_at", booth.global_transform * (_STREET.PHONE_C + Vector3(-0.135, -0.03, -0.02)))
+		elif clip == "phone":
+			var hs := _STREET.handset_mesh()
+			p.add_child(hs)
+			hs.position = Vector3(-0.12, 1.58, -0.03)
+			hs.rotation_degrees = Vector3(15.0, 0.0, -10.0)
+			# The coiled cord from the phone to the receiver, slack across the shoulder.
+			var a: Vector3 = p.to_local(booth.global_transform * (_STREET.PHONE_C + Vector3(-0.07, -0.14, 0.12)))
+			var b := hs.position + Vector3(0.0, -0.12, 0.0)
+			var cord := MeshInstance3D.new()
+			var im := ImmediateMesh.new()
+			im.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
+			for k in 13:
+				var t := float(k) / 12.0
+				im.surface_add_vertex(a.lerp(b, t) + Vector3.DOWN * sin(t * PI) * 0.22)
+			im.surface_end()
+			cord.mesh = im
+			cord.material_override = _prop_mat(Color(0.04, 0.04, 0.04))
+			p.add_child(cord)
+	call_pose.call_deferred()
 
 
 ## A moving chase (ui/cine_rig.gd) and the cast standing where it passes.
@@ -429,7 +496,7 @@ func _place_chase(kv: Dictionary, tod: String) -> void:
 	for i in who.size():
 		var p := _person(who[i])
 		root.add_child(p)
-		p.global_transform = district.frame_at(s - 0.9 + 1.4 * i, float(spot.lat) + signf(float(spot.lat)) * 0.5 * (i % 2), 0.0)
+		p.global_transform = _grounded(district.frame_at(s - 0.9 + 1.4 * i, float(spot.lat) + signf(float(spot.lat)) * 0.5 * (i % 2), 0.0))
 		p.set_meta("cast_id", who[i])
 		_people.append(p)
 		_IDLE.attach.call_deferred(p)
@@ -445,7 +512,10 @@ func _place_chase(kv: Dictionary, tod: String) -> void:
 		var ps := s + (5.5 if i == 0 else -6.5 - 5.5 * (i - 1))
 		if i == 0 and str(kv.get("prop", "")) == "paredao":
 			ps = s + 17.0        # down the street, in the depth of the shot: a truck up close fills the lens
-		var pf := district.frame_at(ps, float(spot.get("park_lat", -(District.ROAD_HALF - 1.3))), 0.0)
+		# On the road, never in a kerb extension: the Lapa narrow's paving stands 18 cm proud, and
+		# the paredão truck parked in it sat with its wheels sunk in the stones (playtest 2026-12-08).
+		var pl := _road_lat(ps, float(spot.get("park_lat", -(District.ROAD_HALF - 1.3))), 4.0 if model in ["truck", "bus"] else 2.4)
+		var pf := district.frame_at(ps, pl, 0.0)
 		# Facing on down the street, so its tail and the speaker wall face the lens.
 		car.global_transform = pf
 		_cars.append(car)
@@ -551,6 +621,42 @@ func _person(id: String) -> Node3D:
 	tag.no_depth_test = true
 	n.add_child(tag)
 	return n
+
+
+## Stand a frame on whatever is under it (pavement, kerb extension, road).
+func _grounded(xf: Transform3D) -> Transform3D:
+	var space := district.get_world_3d().direct_space_state if district.is_inside_tree() else null
+	if space == null:
+		return xf
+	var q := PhysicsRayQueryParameters3D.create(xf.origin + Vector3.UP * 2.0, xf.origin + Vector3.DOWN * 2.0)
+	q.collision_mask = 1
+	var hit := space.intersect_ray(q)
+	if hit:
+		xf.origin.y = float(hit.position.y)
+	return xf
+
+
+## The nearest lateral to `lat` (stepping toward the crown) where a parked car of this half
+## length sits on flat road: the collision under its four corners is at road height.
+func _road_lat(s: float, lat: float, half_len: float) -> float:
+	var space := district.get_world_3d().direct_space_state if district.is_inside_tree() else null
+	if space == null:
+		return lat
+	var step := -signf(lat) * 0.25
+	for k in 16:
+		var l := lat + step * k
+		var flat := true
+		for dz in [-half_len, half_len]:
+			for dx in [-1.0, 1.0]:
+				var at := district.point_at(s + dz, l + dx)
+				var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.0, at + Vector3.DOWN * 2.0)
+				q.collision_mask = 1
+				var hit := space.intersect_ray(q)
+				if hit and float(hit.position.y) > at.y + 0.05:
+					flat = false
+		if flat:
+			return l
+	return lat
 
 
 func _place_oficina(kv: Dictionary) -> void:
@@ -823,7 +929,7 @@ func _camera(kv: Dictionary) -> void:
 		_master = {"from": _cam_from, "to": _cam_to, "fov0": _fov_from, "fov1": _fov_to, "move": _move}
 	if cn != "insert":
 		_cover = str(kv.get("cover", "auto")) != "off" and _people.size() >= 2 \
-			and cn in ["wide", "low", "side", "front", "close", "phone", "single"]
+			and cn in ["wide", "low", "side", "front", "close", "phone", "single", "orelhao", "orelhao_wide"]
 	if _camera_kv_single:
 		var sp := _camera_kv_single
 		_camera_kv_single = null
@@ -874,6 +980,18 @@ func _camera_setup(kv: Dictionary) -> void:
 			var sp := _cast_node(str(kv.get("who", "")))
 			if sp:
 				_camera_kv_single = sp
+		"orelhao", "orelhao_wide":
+			# Under the hood from the pavement side, a touch below eye height: the caller in
+			# three-quarter with the phone and the street behind; the wide holds the booth on its block.
+			if not _orelhao.is_empty():
+				var bx: Transform3D = (_orelhao.node as Node3D).global_transform
+				if str(kv.cam) == "orelhao":
+					look = bx * Vector3(-0.15, 1.55, 0.0)
+					pos = bx * Vector3(-2.1, 1.45, 0.95)
+				else:
+					# Down the pavement: the booth side-on, the street on one side, the shops on the other.
+					look = bx * Vector3(-0.1, 1.5, 0.0)
+					pos = bx * Vector3(-0.9, 1.7, 7.5)
 		"close":
 			# On the people: a two-shot square to their eyeline from the road side, so both
 			# faces read in 3/4 (a lens down the eyeline showed one of them from behind).
@@ -895,7 +1013,8 @@ func _camera_setup(kv: Dictionary) -> void:
 	var to := pos
 	match _move:
 		"push":
-			to = pos + (look - pos).normalized() * 3.0
+			# Under an orelhão hood the push is a breath, not a dolly (the caller is 2 m away).
+			to = pos + (look - pos).normalized() * (0.45 if str(kv.get("cam", "")) == "orelhao" else 3.0)
 		"pull":
 			to = pos - (look - pos).normalized() * 3.0
 		"pan":
@@ -1051,11 +1170,22 @@ func _insert(kv: Dictionary) -> void:
 			tw.tween_interval(0.7)
 			tw.tween_property(m, "rotation_degrees:x", 95.0, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		"banca":
+			# A standalone banca (the district's own are MultiMesh street props since 2026-12-08).
 			var f := district.frame_at(float(kv.get("at", 400.0)) - 3.0, -(District.ROAD_HALF + 2.6), 0.0) if district else Transform3D()
 			if district:
-				district._banca(f.origin, f.basis, -1.0)
-				_props.append(district.get_child(district.get_child_count() - 1))
+				var b := _STREET.node("banca", 0)
+				root.add_child(b)
+				b.global_transform = Transform3D(Basis(f.basis.x, Vector3.UP, f.basis.x.cross(Vector3.UP)), f.origin)
+				_props.append(b)
 			return
+		"orelhao":
+			# The dial and the handset, close: whose hand, which number.
+			if _orelhao.is_empty():
+				return
+			var bx: Transform3D = (_orelhao.node as Node3D).global_transform
+			look = bx * (_STREET.PHONE_C + Vector3(-0.08, -0.02, 0.0))
+			pos = bx * (_STREET.PHONE_C + Vector3(-0.85, 0.08, 0.28))
+			mm = float(kv.get("lens", 85.0))
 		_:
 			return
 	_cam_from = Transform3D(Basis(), pos).looking_at(look, Vector3.UP)

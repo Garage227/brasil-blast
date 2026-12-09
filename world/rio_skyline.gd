@@ -52,9 +52,15 @@ func _ready() -> void:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	for sm in _statues:
+		add_child(sm)
 
 
 var _caps: Array = []      ## [centre, radius, thickness] of each cloud cap
+const _CRISTO := preload("res://world/cristo.gd")
+var _statues: Array = []   ## the statue's MeshInstance3D, added after the skyline mesh
+var cristo_top := Vector3.ZERO   ## the statue's feet (vista_shots frames it)
+var cristo_size := 30.0          ## the statue's height in metres, as built
 
 
 ## Cloud caps: a ring of flattened puffs around each listed peak, one transparent mesh.
@@ -197,60 +203,62 @@ func _ring(c: Vector3) -> void:
 ## A granite dome rock: a superellipse profile (squareness > 2 = sheer sides, rounded cap),
 ## lathed with a lean so it reads differently from each side.
 func _rock(p: Vector3, radius: float, height: float, square: float, lean: float) -> void:
-	# 2026-12-07: finer facets and smooth colour (granite streaks by angle) instead of a random
-	# shade per quad, which read as blocky stretched pixels on the ultrawide.
-	var seg := 40
-	var rings := 14
+	# 2026-12-08: per-vertex colour so the facets blend (the per-quad shades read as a blocky,
+	# pixelated rock on the cold open's Urca).
+	var seg := 44
+	var rings := 16
 	var ph := _rng.randf() * TAU
-	var prof := []
-	for j in rings + 1:
-		var y := float(j) / rings
-		var r := pow(maxf(1.0 - pow(y, square), 0.0), 1.0 / square)
-		prof.append([y * height, r * radius])
 	var lean_dir := Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)).normalized() * radius * 0.25 * lean
+	var grid := []
+	var cols := []
+	for j in rings + 1:
+		var t := float(j) / rings
+		var r := pow(maxf(1.0 - pow(t, square), 0.0), 1.0 / square)
+		var row := []
+		var crow := []
+		for i in seg:
+			var a := TAU * i / seg
+			var rr := r * radius * (1.0 + 0.06 * sin(a * 3.0 + t * 6.0))
+			row.append(p + lean_dir * t + Vector3(cos(a) * rr, t * height, sin(a) * rr))
+			var streak := 0.5 + 0.18 * sin(a * 5.0 + ph) * smoothstep(0.15, 0.6, t) + 0.07 * sin(a * 13.0 + ph * 2.0)
+			var c := GRANITE.lerp(GRANITE_DARK, clampf(streak, 0.15, 0.85))
+			var veg := 0.18 - t + 0.08 * sin(a * 4.0 + ph)
+			var cap := t - 0.9 + 0.05 * sin(a * 3.0)
+			if veg > 0.0 or cap > 0.0:
+				c = c.lerp(FOREST.lerp(FOREST_LIT, 0.35), clampf(maxf(veg, cap) * 10.0, 0.0, 1.0))
+			crow.append(c)
+		grid.append(row)
+		cols.append(crow)
 	for j in rings:
 		for i in seg:
-			var a0 := TAU * i / seg
-			var a1 := TAU * (i + 1) / seg
-			var y0: float = prof[j][0]
-			var y1: float = prof[j + 1][0]
-			var r0: float = prof[j][1] * (1.0 + 0.06 * sin(a0 * 3.0 + j))
-			var r1: float = prof[j + 1][1] * (1.0 + 0.06 * sin(a0 * 3.0 + j + 1))
-			var o0 := lean_dir * (y0 / height)
-			var o1 := lean_dir * (y1 / height)
-			var q0 := p + o0 + Vector3(cos(a0) * r0, y0, sin(a0) * r0)
-			var q1 := p + o0 + Vector3(cos(a1) * r0, y0, sin(a1) * r0)
-			var q2 := p + o1 + Vector3(cos(a1) * r1, y1, sin(a1) * r1)
-			var q3 := p + o1 + Vector3(cos(a0) * r1, y1, sin(a0) * r1)
-			var slope := (y1 - y0) / maxf(absf(r0 - r1), 1.0)
-			# Forest skirts the foot and caps the top; the sheer middle is granite.
-			var am := (a0 + a1) * 0.5
-			var streak := 0.5 + 0.22 * sin(am * 7.0 + ph) + 0.12 * sin(am * 17.0 + ph * 2.0 + float(j) * 0.25)
-			var col := GRANITE.lerp(GRANITE_DARK, clampf(streak, 0.1, 0.9))
-			if j == 0 or (j >= rings - 1 and slope < 0.5):
-				col = FOREST.lerp(FOREST_LIT, 0.25 + 0.2 * sin(am * 5.0 + ph))
-			_quad(q0, q1, q2, q3, col)
+			var i1 := (i + 1) % seg
+			_quadc(grid[j][i], grid[j][i1], grid[j + 1][i1], grid[j + 1][i], cols[j][i], cols[j][i1], cols[j + 1][i1], cols[j + 1][i])
 
 
 ## A steep forested peak with a granite crown.
 func _peak(p: Vector3, radius: float, height: float, sharp: float) -> void:
-	var seg := 28
-	var rings := 6
-	for j in rings:
-		var y0 := float(j) / rings
-		var y1 := float(j + 1) / rings
-		var r0 := pow(1.0 - y0, sharp) * radius
-		var r1 := pow(1.0 - y1, sharp) * radius * (1.0 if j < rings - 1 else 0.0) + (8.0 if j == rings - 1 else 0.0)
+	# 2026-12-08 playtest pass: 28 segments read as melon stripes in low sun. Finer facets and
+	# per-vertex colour so the forest blends from face to face.
+	var seg := 64
+	var rings := 12
+	var grid := []
+	var cols := []
+	for j in rings + 1:
+		var y := float(j) / rings
+		var r := pow(maxf(1.0 - y, 0.0), sharp) * radius + (8.0 if j == rings else 0.0)
+		var row := []
+		var crow := []
 		for i in seg:
-			var a0 := TAU * i / seg
-			var a1 := TAU * (i + 1) / seg
-			var w0 := 1.0 + 0.18 * sin(a0 * 2.0 + p.x)
-			var w1 := 1.0 + 0.18 * sin(a1 * 2.0 + p.x)
-			_quad(p + Vector3(cos(a0) * r0 * w0, y0 * height, sin(a0) * r0 * w0),
-				p + Vector3(cos(a1) * r0 * w1, y0 * height, sin(a1) * r0 * w1),
-				p + Vector3(cos(a1) * r1 * w1, y1 * height, sin(a1) * r1 * w1),
-				p + Vector3(cos(a0) * r1 * w0, y1 * height, sin(a0) * r1 * w0),
-				_col(FOREST, 0.0 if j < 3 else 1.0, y1))
+			var a := TAU * i / seg
+			var w := 1.0 + 0.18 * sin(a * 2.0 + p.x)
+			row.append(p + Vector3(cos(a) * r * w, y * height, sin(a) * r * w))
+			crow.append(_col(FOREST, 0.0 if y < 0.5 else 1.0, y))
+		grid.append(row)
+		cols.append(crow)
+	for j in rings:
+		for i in seg:
+			var i1 := (i + 1) % seg
+			_quadc(grid[j][i], grid[j][i1], grid[j + 1][i1], grid[j + 1][i], cols[j][i], cols[j][i1], cols[j + 1][i1], cols[j + 1][i])
 
 
 ## A morro's favela (art pass 2026-12-05): a few hundred small brick and painted houses
@@ -281,6 +289,119 @@ func _favela(p: Vector3, radius: float, height: float, sharp: float) -> void:
 			_box(c + Vector3.UP * (bh - 0.6), Vector3(1.6, 1.4, 1.6), tank)
 
 
+## A morro (rebuilt 2026-12-08 after playtest: "morro precisa melhorar"). Environment bible /
+## Cidade de Deus target: an irregular, lumpy silhouette with a main hump and shoulders, granite
+## faces breaking through the forest on the steep upper slopes, and a favela of raw brick and
+## grey block climbing the street-facing side in clusters along the contours, slab roofs and blue
+## water tanks, a scatter of lit windows at night. Smooth per-vertex colour, no blocky facets.
+var _m := {}
+
+
+func _morro(p: Vector3, radius: float, height: float) -> void:
+	var toward := _centre() - p
+	toward.y = 0.0
+	toward = toward.normalized()
+	var nz := FastNoiseLite.new()
+	nz.seed = _rng.randi()
+	nz.frequency = 0.3              # 0.9 x 5 octaves rippled the outline every facet: melon stripes in low sun
+	nz.fractal_octaves = 2
+	_m = {"p": p, "r": radius, "h": height, "n": nz, "ph": _rng.randf() * TAU}
+	var seg := 56
+	var rings := 16
+	var grid := []
+	var cols := []
+	for j in rings + 1:
+		var t := float(j) / rings
+		var row := []
+		var crow := []
+		for i in seg:
+			var a := TAU * i / seg
+			var v := _msurf(a, t)
+			row.append(v)
+			# Granite where the slope is steep and high and the noise says rock; forest elsewhere,
+			# darker in the folds; a scrubby pale band at the foot.
+			var rock := nz.get_noise_2d(cos(a) * 9.0 + 7.0, t * 12.0)
+			var steep := smoothstep(0.30, 0.65, t)
+			var c := FOREST.lerp(FOREST_LIT, 0.5 + 0.5 * nz.get_noise_2d(cos(a) * 15.0, sin(a) * 15.0 + t * 9.0))
+			c = c.darkened(0.10 * (0.5 + 0.5 * nz.get_noise_2d(cos(a) * 18.0 + 40.0, sin(a) * 18.0 + t * 6.0)))
+			if rock > 0.12 - 0.25 * steep and t > 0.25:
+				c = c.lerp(GRANITE.lerp(GRANITE_DARK, 0.5 + 0.4 * rock), clampf((rock - 0.05) * 5.0, 0.0, 1.0) * steep)
+			if t < 0.06:
+				c = c.lerp(Color(0.42, 0.44, 0.30), 0.5)
+			crow.append(c)
+		grid.append(row)
+		cols.append(crow)
+	for j in rings:
+		for i in seg:
+			var i1 := (i + 1) % seg
+			_quadc(grid[j][i], grid[j][i1], grid[j + 1][i1], grid[j + 1][i], cols[j][i], cols[j][i1], cols[j + 1][i1], cols[j + 1][i])
+	_favela_clusters(atan2(toward.z, toward.x), 1.25, 0.03, 0.55, 30)
+
+
+## A point on the current morro: angle a around it, t = 0 at the foot to 1 at the crest.
+func _msurf(a: float, t: float) -> Vector3:
+	var nz: FastNoiseLite = _m.n
+	var p: Vector3 = _m.p
+	var rad: float = _m.r
+	var h: float = _m.h
+	var lobe := 1.0 + 0.22 * nz.get_noise_2d(cos(a) * 2.0, sin(a) * 2.0)            # lumpy outline
+	var crest := 1.0 + 0.18 * nz.get_noise_2d(cos(a) * 1.3 + 20.0, sin(a) * 1.3)     # a main hump and shoulders
+	# Rio morros: steep flanks, a rounded top (not a cone). Height rises fast at the foot and
+	# flattens towards the crest; the outline pulls in a little faster near the top.
+	var w := pow(maxf(1.0 - t, 0.0), 0.75)
+	var y := h * (1.0 - pow(1.0 - t, 2.2)) * lerpf(1.0, crest, smoothstep(0.3, 1.0, t)) + 5.0 * nz.get_noise_2d(cos(a) * 2.5 + 60.0, sin(a) * 2.5 + t * 3.0) * t
+	return p + Vector3(cos(a), 0, sin(a)) * rad * w * lobe + Vector3.UP * maxf(y, 0.0)
+
+
+## Favela clusters on the current morro: n clusters spread over +-spread radians around angle
+## a0, between heights t0 and t1. Houses step along the contours, alleys left between rows.
+func _favela_clusters(a0: float, spread: float, t0: float, t1: float, n: int) -> void:
+	# Mostly unrendered grey block and cement, some raw brick, a few painted fronts.
+	var walls := [Color(0.56, 0.36, 0.28), Color(0.58, 0.57, 0.54), Color(0.66, 0.65, 0.60), Color(0.50, 0.49, 0.46),
+		Color(0.62, 0.42, 0.33), Color(0.74, 0.71, 0.64), Color(0.70, 0.60, 0.50), Color(0.58, 0.66, 0.70),
+		Color(0.80, 0.74, 0.56), Color(0.60, 0.59, 0.55), Color(0.72, 0.56, 0.52)]
+	var rad: float = _m.r
+	for c in n:
+		var ca := a0 + _rng.randf_range(-spread, spread)
+		var ct := lerpf(t0, t1, pow(_rng.randf(), 1.4))
+		var rows := _rng.randi_range(2, 4)
+		var per := _rng.randi_range(4, 9)
+		for rr in rows:
+			var t := ct + rr * 0.025
+			if t > t1 + 0.05:
+				break
+			var a := ca - per * 0.5 * (7.0 / (rad * (1.0 - t) + 30.0))
+			for k in per:
+				var bw := _rng.randf_range(4.5, 7.5)
+				a += (bw + _rng.randf_range(0.3, 1.5)) / (rad * (1.0 - t) * 1.05 + 30.0)
+				var base := _msurf(a, t)
+				var out := Vector3(cos(a), 0, sin(a))
+				var bh := 2.9 * _rng.randi_range(1, 3)
+				var col: Color = walls[_rng.randi() % walls.size()]
+				col.a = 0.5 if _rng.randf() < 0.7 else 1.0
+				var b := Basis(Vector3.UP, -a + _rng.randf_range(-0.15, 0.15))
+				var cxf := Transform3D(b, base + Vector3.UP * (bh * 0.5 - 2.0) + out * 1.0)
+				_obox_t(cxf, Vector3(bw, bh + 4.0, _rng.randf_range(4.5, 7.0)), col)
+				var roof := Color(0.52, 0.51, 0.48) if _rng.randf() < 0.7 else Color(0.66, 0.66, 0.62)
+				_obox_t(Transform3D(b, base + Vector3.UP * (bh + 0.05) + out * 1.0), Vector3(bw + 0.3, 0.2, 6.0), roof)
+				if _rng.randf() < 0.3:
+					_obox_t(Transform3D(b, base + Vector3.UP * (bh + 0.8) + out * 1.0), Vector3(1.3, 1.2, 1.3), Color(0.22, 0.36, 0.56))
+
+
+func _obox_t(xf: Transform3D, size: Vector3, col: Color) -> void:
+	var h := size * 0.5
+	var v := []
+	for corner in [Vector3(-1, -1, -1), Vector3(1, -1, -1), Vector3(1, 1, -1), Vector3(-1, 1, -1),
+			Vector3(-1, -1, 1), Vector3(1, -1, 1), Vector3(1, 1, 1), Vector3(-1, 1, 1)]:
+		v.append(xf * (corner * h))
+	for f in [[0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7], [1, 5, 6, 2], [3, 2, 6, 7]]:
+		var cc := col
+		if f[0] == 3:
+			cc = col.darkened(0.2)
+			cc.a = 1.0
+		_quad(v[f[0]], v[f[1]], v[f[2]], v[f[3]], cc)
+
+
 func _hill(p: Vector3, radius: float, height: float) -> void:
 	_peak(p, radius, height, 1.6)
 
@@ -304,17 +425,91 @@ func _ridge(p: Vector3, span: float, height: float) -> void:
 		_quad(a + Vector3.UP * maxf(h0, 2.0), b + Vector3.UP * maxf(h1, 2.0), b + away, a + away, FOREST.darkened(0.25))
 
 
-## The statue on the steep peak: arms open, readable only as a silhouette against the sky.
-## Cityscape pass 2026-12-08: a proper figure (pedestal, robe widening to the feet, head, arms
-## with hands) and floodlit at night (alpha 0.25 faces glow in render/skyline.gdshader).
-func _statue(top: Vector3, k: float) -> void:
-	var white := Color(0.90, 0.90, 0.86, 0.25)
-	_box(top + Vector3.UP * 4.0 * k, Vector3(9, 8, 9) * k, white)            # pedestal
-	_box(top + Vector3.UP * 13.0 * k, Vector3(7.0, 10, 5.0) * k, white)      # robe, lower
-	_box(top + Vector3.UP * 22.0 * k, Vector3(5.6, 8, 4.2) * k, white)       # robe, upper
-	_box(top + Vector3.UP * 27.5 * k, Vector3(28, 3.0, 3.2) * k, white)      # arms
-	_box(top + Vector3.UP * 28.0 * k, Vector3(4.4, 4, 3.6) * k, white)       # shoulders
-	_box(top + Vector3.UP * 32.0 * k, Vector3(2.6, 3.6, 2.8) * k, white)     # head
+## The statue on the peak (2026-12-08, Daniel: "one of the 7 modern wonders"): its own mesh and
+## material (world/cristo.gd, render/cristo.gdshader), real proportions, facing the city below,
+## floodlit from the terrace at night. k scales it up so the figure reads at distance.
+func _statue(top: Vector3, k: float, toward: Vector3) -> void:
+	cristo_top = top
+	cristo_size = _CRISTO.H * k
+	var mi := MeshInstance3D.new()
+	mi.name = "Cristo"
+	mi.mesh = _CRISTO.build(k)
+	var face := Vector3(toward.x, 0.0, toward.z).normalized()
+	if face.length() < 0.5:
+		face = Vector3.BACK
+	mi.transform = Transform3D(Basis.looking_at(-face, Vector3.UP), top)    # local +Z faces the city
+	var m := ShaderMaterial.new()
+	m.shader = load("res://render/cristo.gdshader")
+	m.set_shader_parameter("height", _CRISTO.H * k)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 64.0
+	_statues.append(mi)
+
+
+## The Corcovado: a steep granite peak, not a cone. Concave forested flanks flaring at the foot,
+## the upper third bare rock on the faces turned to the city (the sheer face), leaning a little
+## toward the viewer, a small summit terrace for the statue, and the Tijuca ridge running away
+## to one side in lower forested shoulders. Smooth per-vertex colour.
+func _corcovado(p: Vector3, k: float, toward: Vector3) -> Vector3:
+	var nz := FastNoiseLite.new()
+	nz.seed = 710
+	nz.frequency = 0.35
+	nz.fractal_octaves = 2
+	var h := 710.0 * k
+	var rad := 400.0 * k
+	var side := toward.cross(Vector3.UP).normalized()
+	var ta := atan2(toward.z, toward.x)
+	var seg := 72
+	var rings := 28
+	var grid := []
+	var cols := []
+	for j in rings + 1:
+		var t := float(j) / rings
+		var row := []
+		var crow := []
+		# Convex shoulders and a steep crown (a concave profile read as a circus tent).
+		var w := pow(maxf(1.0 - pow(t, 2.0), 0.0), 0.85) * (1.0 + 0.25 * pow(1.0 - t, 3.0)) + 0.045 * t
+		var lean := toward * rad * 0.22 * t * t                  # the head of the peak hangs toward the city
+		for i in seg:
+			var a := TAU * i / seg
+			var dir := Vector3(cos(a), 0, sin(a))
+			var face := cos(a - ta)                              # 1 = turned to the viewer
+			var lobe := 1.0 + 0.16 * nz.get_noise_2d(cos(a) * 2.0, sin(a) * 2.0 + t * 1.5)
+			# The ridge: one side runs out long and low.
+			var ridge := 0.65 * pow(maxf(dir.dot(side), 0.0), 3.0) * pow(1.0 - t, 2.0)
+			var r := rad * w * lobe * (1.0 + ridge) * (0.92 if face > 0.3 else 1.0)
+			var y := t * h + 8.0 * nz.get_noise_2d(cos(a) * 3.0 + 30.0, t * 6.0) * t * (1.0 - t)
+			row.append(p + lean + dir * r + Vector3.UP * y)
+			var rock := nz.get_noise_2d(cos(a) * 6.0 + 11.0, sin(a) * 6.0 + t * 5.0)
+			var c := FOREST.lerp(FOREST_LIT, 0.5 + 0.5 * nz.get_noise_2d(cos(a) * 9.0, sin(a) * 9.0 + t * 7.0))
+			var bare := smoothstep(0.62, 0.88, t) * (0.45 + 0.55 * face) + 0.30 * rock - 0.12
+			if t > 0.95:
+				bare = 1.0
+			# Weathered, dark-streaked granite: pale rock vanished into the haze at dusk and noon.
+			c = c.lerp(Color(0.30, 0.29, 0.28).lerp(Color(0.19, 0.18, 0.19), 0.5 + 0.5 * rock), clampf(bare * 2.2, 0.0, 1.0))
+			if t < 0.05:
+				c = c.lerp(Color(0.30, 0.34, 0.22), 0.4)
+			crow.append(c)
+		grid.append(row)
+		cols.append(crow)
+	for j in rings:
+		for i in seg:
+			var i1 := (i + 1) % seg
+			_quadc(grid[j][i], grid[j][i1], grid[j + 1][i1], grid[j + 1][i], cols[j][i], cols[j][i1], cols[j + 1][i1], cols[j + 1][i])
+	# The summit: close the top ring with a flat terrace.
+	var top: Array = grid[rings]
+	var tc := Vector3.ZERO
+	for v in top:
+		tc += v
+	tc /= top.size()
+	for i in seg:
+		_quadc(top[i], top[(i + 1) % seg], tc, tc, GRANITE_DARK, GRANITE_DARK, GRANITE_DARK, GRANITE_DARK)
+	# The Tijuca massif behind and to the side: lower forested shoulders.
+	_peak(p + side * 820.0 * k - toward * 260.0 * k, 560.0 * k, 450.0 * k, 0.75)
+	_peak(p + side * 1500.0 * k - toward * 520.0 * k, 650.0 * k, 390.0 * k, 0.8)
+	_peak(p - side * 640.0 * k - toward * 380.0 * k, 460.0 * k, 320.0 * k, 0.75)
+	return tc
 
 
 func _box(c: Vector3, s: Vector3, col: Color) -> void:
@@ -401,7 +596,7 @@ func _legacy_landmarks() -> void:
 				_rock(p, 200.0 * l[3], 220.0 * l[3], 1.8, 0.6)
 			"corcovado":
 				_peak(p, 520.0 * l[3], 710.0 * l[3], 0.55)
-				_statue(p + Vector3.UP * 710.0 * l[3], 1.6 * l[3])
+				_statue(p + Vector3.UP * 710.0 * l[3], 1.6 * l[3], (_centre() - p).normalized())
 			"irmaos":
 				_peak(p, 260.0, 530.0, 0.5)
 				_peak(p + (district.right_at(district.route_length * 0.5) * 380.0), 230.0, 470.0, 0.5)
@@ -410,8 +605,7 @@ func _legacy_landmarks() -> void:
 			"niteroi":
 				_ridge(p, 2600.0, 240.0)
 			"morro":
-				_hill(p, 360.0 * l[3], 260.0 * l[3])
-				_favela(p, 360.0 * l[3], 260.0 * l[3], 1.6)
+				_morro(p, 360.0 * l[3], 260.0 * l[3])
 
 
 # ---------------------------------------------------------------- the shared Rio map
@@ -456,13 +650,22 @@ const ANCHORS := {
 }
 
 const LOCAL := {"niemeyer": ["irmaos", "gavea"], "niteroi": ["icarai"]}   ## landmarks a district builds itself
+const LAND_ONLY := ["morro", "corcovado", "tijuca", "irmaos", "gavea"]
+const SEA_RIGHT := ["aterro", "copacabana", "porto", "niemeyer", "niteroi"]   ## districts whose water is on the right
 const COMPRESS := 0.5          ## game distance = real distance x this (landmarks come in)
 const MAX_DIST := 4300.0       ## and never further than this (inside the hill ring)
 ## Silhouette scale: keep each landmark at least this many degrees tall from the route
 ## (research doc section 4: hero landmarks >= 8 deg). Clamped so nothing turns cartoonish.
 const TARGET_DEG := {"pao": 12.0, "urca": 7.0, "corcovado": 13.0, "irmaos": 10.0, "gavea": 9.0, "morro": 6.0, "tijuca": 7.0}
 const REAL_H := {"pao": 396.0, "urca": 220.0, "corcovado": 710.0, "irmaos": 533.0, "gavea": 844.0, "morro": 230.0, "tijuca": 500.0}
-const STATUE_DEG := 2.2        ## the statue alone, so the cross reads at any distance
+const STATUE_DEG := 2.3        ## the statue alone (real ~0.5 deg at 4 km): big enough that robe, arms and head read, small enough to stay a statue on a mountain
+## Forced perspective (research doc: move landmarks a little): [degrees off the route's forward
+## direction (- = left, inland), fraction of the route the bearing is taken from, distance m].
+## The real Corcovado is behind the cold open. The street's buildings hide anything off the
+## road's axis, so it is moved to stand 2 km past the end of the avenue, a touch left, over the
+## city: it fills the vanishing point the whole run, inland, never over the water (playtest
+## 2026-12-08). Fraction 1.0 = the bearing and distance are taken from the route's end.
+const NUDGE := {"aterro": {"corcovado": [-8.0, 1.0, 2000.0]}}
 
 
 func _shared_map(c: Vector3) -> void:
@@ -486,12 +689,29 @@ func _shared_map(c: Vector3) -> void:
 		var mirror := -1.0 if a.size() > 2 and a[2] else 1.0
 		var dir := (f * v.dot(head) + r * v.dot(rgt) * mirror).normalized()
 		var game_d := minf(real_d * COMPRESS, MAX_DIST)
-		var min_clear := 420.0 if kind == "morro" else 900.0
+		var min_clear := 900.0       # 2026-12-08 playtest: at 420 m a morro filled half the screen
 		var p := c + dir * game_d
+		if NUDGE.get(district.district_id, {}).has(key):
+			var nd: Array = NUDGE[district.district_id][key]
+			var s0 := minf(district.route_length * float(nd[1]), district.length)
+			var f0 := district.forward_at(s0).rotated(Vector3.DOWN, deg_to_rad(float(nd[0])))
+			p = district.point_at(s0) + f0 * float(nd[2])
+			dir = (p - c).normalized()
+			if OS.has_environment("BB_SKY_DEBUG"):
+				print("nudge ", key, " start ", district.point_at(s0), " fwd ", f0, " p ", p, " len ", district.length, " end ", district.point_at(district.length), " c ", c)
 		p.y = 0.0
+		# Mountains and morros stand inland, never between the road and the water (Daniel,
+		# playtest 2026-12-08: "não tem morro na frente do mar"). The sea is on the right.
+		var nudged: bool = NUDGE.get(district.district_id, {}).has(key)
+		if kind in LAND_ONLY and district.district_id in SEA_RIGHT and not nudged:    # a nudge is placed inland by hand
+			var so := district.offset_of(p)
+			var lat := district.lateral_of(p, so)
+			if lat > -min_clear:
+				p -= district.right_at(so) * (lat + maxf(absf(lat), min_clear))
+				dir = (p - c).normalized()
 		# Push out until clear of the route (long routes pass close to the centre's ring).
 		for i in 30:
-			if _clear_of_route(p, min_clear):
+			if min_clear <= 0.0 or _clear_of_route(p, min_clear):
 				break
 			p += dir * 120.0
 		var view_d := _view_dist(p)
@@ -514,6 +734,14 @@ func _clear_of_route(p: Vector3, dist: float) -> bool:
 	return true
 
 
+## Where a player typically stands: the mean of five points along the route.
+func _view_point() -> Vector3:
+	var t := Vector3.ZERO
+	for i in 5:
+		t += district.point_at(district.route_length * (0.1 + 0.2 * i))
+	return t / 5.0
+
+
 ## Typical distance a player sees it from: the mean over five points along the route.
 func _view_dist(p: Vector3) -> float:
 	var t := 0.0
@@ -533,10 +761,9 @@ func _build(kind: String, p: Vector3, k: float, view_d: float, c: Vector3) -> vo
 		"urca":
 			_rock(p, 230.0 * k, 220.0 * k, 1.7, 0.5)
 		"corcovado":
-			_peak(p, 470.0 * k, 710.0 * k, 0.62)
+			var summit := _corcovado(p, k, toward)
 			var sk := clampf(STATUE_DEG / rad_to_deg(atan(38.0 / view_d)), 1.0, 4.0)
-			_statue(p + Vector3.UP * 708.0 * k, sk)
-			_caps.append([p + Vector3.UP * 600.0 * k, 260.0 * k, 90.0 * k])
+			_statue(summit + Vector3.UP * 1.0, sk, _view_point() - summit)
 		"irmaos":
 			var side := toward.cross(Vector3.UP)
 			_peak(p - side * 210.0 * k, 240.0 * k, 533.0 * k, 0.45)
@@ -546,8 +773,7 @@ func _build(kind: String, p: Vector3, k: float, view_d: float, c: Vector3) -> vo
 			_tabletop(p, 520.0 * k, 844.0 * k)
 			_caps.append([p + Vector3.UP * 760.0 * k, 380.0 * k, 110.0 * k])
 		"morro":
-			_hill(p, 380.0 * k, 230.0 * k)
-			_favela(p, 380.0 * k, 230.0 * k, 1.6)
+			_morro(p, 380.0 * k, 230.0 * k)
 		"tijuca":
 			_hill(p, 900.0 * k, 500.0 * k)
 			_caps.append([p + Vector3.UP * 440.0 * k, 700.0 * k, 120.0 * k])

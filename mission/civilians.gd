@@ -18,6 +18,8 @@ const CAR_HALF := 1.0                   ## half the width of a car (m)
 const HIT_AHEAD := 1.7                  ## nose contact distance (m)
 const MIN_SPEED := 4.0                  ## slower cars are walked around, not dived from (m/s)
 const SCAN_RANGE := 160.0               ## only cars this close to the player move people (m)
+const SCARE_MIN_R := 7.0                ## the player's car scares people this close from 15 km/h (m)
+const SCARE_MAX_R := 22.0               ## ... and this far out at speed
 const DIVE_TIME := 0.45
 const LIE_TIME := 1.2
 const GETUP_TIME := 0.55
@@ -26,10 +28,19 @@ const SHOT_DEDUPE := 4.0                ## one shot incident per civilian car pe
 
 enum { IDLE, ALERT, DIVE, LIE, GETUP, DOWN }
 
+## GPU-animated crowds (people_gpu.gd, 2026-12-08): the figure plays the "dive" clip (launch, land,
+## arms over the head, push up) or "knocked", turned to face the way it goes; the whole-body tilt
+## below is only for static figures. The clip's lie and get-up set these state times.
+const _GPU := preload("res://art/people/people_gpu.gd")
+const ANIM_LIE_TIME := 1.5
+const ANIM_GETUP_TIME := 0.85
+
 var run: Node                           ## RunController
 
 # --- pedestrians (parallel arrays, one entry per crowd figure)
 var _mmi: Array[MultiMeshInstance3D] = []
+var _mmi_anim := PackedByteArray()      ## per MMI: 1 when its mesh carries GPU clips
+var _rest_cd := {}                      ## ped id -> custom data to go back to after a dive
 var _inv: Array[Transform3D] = []       ## per MMI: world -> local
 var _owner_mmi := PackedInt32Array()
 var _index := PackedInt32Array()
@@ -99,6 +110,7 @@ func add_crowd(mi: MultiMeshInstance3D, local: Array = []) -> void:
 	var mm := mi.multimesh
 	var k := _mmi.size()
 	_mmi.append(mi)
+	_mmi_anim.append(1 if mm.mesh != null and mm.mesh.has_meta("clips") and mm.use_custom_data else 0)
 	var gx := mi.global_transform
 	_inv.append(gx.affine_inverse())
 	for i in mm.instance_count:
@@ -163,6 +175,8 @@ func _watch_paths() -> void:
 		var side := Vector3(fwd.z, 0.0, -fwd.x)
 		var reach := sp * LOOK_AHEAD + HIT_AHEAD
 		var is_player: bool = run != null and car == run.get("player")
+		if is_player:
+			_player_scare(car, p, fwd, sp)
 		# Cells under the swept box (car now -> reach ahead, flank margins).
 		var m := CAR_HALF + REACT_LAT
 		var a := p - fwd * 2.0
@@ -202,6 +216,46 @@ func _watch_paths() -> void:
 						_active[id] = true
 
 
+## The player's car scares everyone near it, wherever they stand (Daniel 2026-12-08: "just use
+## distance to the player car"): pavement, crossing, road, beach. Anyone inside a radius that grows
+## with speed, and not well behind the car, throws themselves clear of its line. Faster = from
+## further out and a bigger leap, so a car mounting the kerb at speed sends a whole pavement flying.
+## Hook for character animation: dive_started(id, world_pos, dir) fires as each one leaves the ground.
+signal dive_started(id: int, at: Vector3, dir: Vector3)
+
+func _player_scare(car: BBVehicle, p: Vector3, fwd: Vector3, sp: float) -> void:
+	var r := clampf(3.5 + sp * 0.5, SCARE_MIN_R, SCARE_MAX_R)
+	var side := Vector3(fwd.z, 0.0, -fwd.x)
+	var c0 := _cell(p - Vector3(r, 0, r))
+	var c1 := _cell(p + Vector3(r, 0, r))
+	for cx in range(c0.x, c1.x + 1):
+		for cz in range(c0.y, c1.y + 1):
+			for id in _grid.get(Vector2i(cx, cz), PackedInt32Array()):
+				if _state[id] != IDLE:
+					continue
+				var rel := _pos[id] - p
+				if absf(rel.y) > 2.5:
+					continue
+				rel.y = 0.0
+				var d := rel.length()
+				var along := rel.dot(fwd)
+				if d > r or along < -2.0:
+					continue                  # out of range, or already behind the car
+				var lat := rel.dot(side)
+				# Too late to react: the contact check in _watch_paths knocks them down instead.
+				if along < HIT_AHEAD and absf(lat) < CAR_HALF + 0.3:
+					continue
+				_state[id] = ALERT
+				# Closer = a split-second flinch; further out = a beat to look up first.
+				_timer[id] = _rng.randf_range(0.03, 0.12) + 0.18 * clampf(d / r, 0.0, 1.0)
+				var away := signf(lat) if absf(lat) > 0.3 else (1.0 if _rng.randf() < 0.5 else -1.0)
+				var leap := clampf(CAR_HALF + 2.6 - absf(lat) + sp * 0.04, 2.0, 4.8)
+				var dir := (side * away * 1.0 + fwd * _rng.randf_range(-0.15, 0.35)).normalized()
+				_dir[id] = side * away
+				_to[id] = _pos[id] + dir * leap
+				_active[id] = true
+
+
 func _focus() -> Vector3:
 	if run and is_instance_valid(run.get("player")):
 		return (run.player as Node3D).global_position
@@ -218,6 +272,7 @@ func _knock(id: int, fwd: Vector3, sp: float, by_player: bool, car: Node) -> voi
 	_dir[id] = d
 	_to[id] = _pos[id] + d * throw
 	_active[id] = true
+	_play(id, "knocked", -d)       # thrown backwards: they face the car
 	Sfx.at("impact", _pos[id], -8.0, 0.12, 0.08)
 	if by_player:
 		ped_n += 1
@@ -239,6 +294,8 @@ func _animate(delta: float) -> void:
 					_state[id] = DIVE
 					_timer[id] = 0.0
 					_from[id] = _pos[id]
+					dive_started.emit(id, _pos[id], _dir[id])
+					_play(id, "dive", _dir[id])
 				continue
 			DIVE:
 				_timer[id] += delta
@@ -254,16 +311,17 @@ func _animate(delta: float) -> void:
 			LIE:
 				_timer[id] += delta
 				tilt = PI * 0.5
-				if _timer[id] >= LIE_TIME + _rng.randf_range(0.0, 0.02):
+				if _timer[id] >= (ANIM_LIE_TIME if _animated(id) else LIE_TIME) + _rng.randf_range(0.0, 0.02):
 					_state[id] = GETUP
 					_timer[id] = 0.0
 			GETUP:
 				_timer[id] += delta
-				k = minf(_timer[id] / GETUP_TIME, 1.0)
+				k = minf(_timer[id] / (ANIM_GETUP_TIME if _animated(id) else GETUP_TIME), 1.0)
 				tilt = (1.0 - smoothstep(0.0, 1.0, k)) * PI * 0.5
 				if k >= 1.0:
 					_state[id] = IDLE
 					done.append(id)
+					_play(id, "", Vector3.ZERO)
 			DOWN:
 				_timer[id] += delta
 				k = minf(_timer[id] / 0.5, 1.0)
@@ -272,9 +330,38 @@ func _animate(delta: float) -> void:
 				tilt = minf(k * 1.4, 1.0) * PI * 0.5
 				if k >= 1.0:
 					done.append(id)
+		if _animated(id):
+			tilt = 0.0                # the clip lies them down
+			lift *= 0.5
 		_write(id, tilt, lift)
 	for id in done:
 		_active.erase(id)
+
+
+func _animated(id: int) -> bool:
+	return _mmi_anim.size() > _owner_mmi[id] and _mmi_anim[_owner_mmi[id]] == 1
+
+
+## Switch a GPU-animated figure's clip ("" = back to what it was doing) and turn it to face `face`.
+func _play(id: int, clip: String, face: Vector3) -> void:
+	if not _animated(id):
+		return
+	var mi := _mmi[_owner_mmi[id]]
+	if not is_instance_valid(mi):
+		return
+	var mm := mi.multimesh
+	if clip == "":
+		if _rest_cd.has(id):
+			mm.set_instance_custom_data(_index[id], _rest_cd[id])
+			_rest_cd.erase(id)
+		return
+	if not _rest_cd.has(id):
+		_rest_cd[id] = mm.get_instance_custom_data(_index[id])
+	if face != Vector3.ZERO:
+		# People face -Z in their own space; _yaw is the angle of +Z.
+		_yaw[id] = atan2(-face.x, -face.z)
+	# Skip most of the dive's crouch: the leap starts now.
+	mm.set_instance_custom_data(_index[id], _GPU.clip_data(mm.mesh as ArrayMesh, clip, 0.1 if clip == "dive" else 0.0))
 
 
 func _set_pos(id: int, p: Vector3) -> void:

@@ -89,7 +89,7 @@ func _show(it: Dictionary) -> void:
 	# the typed note under it.
 	var file_box := PanelContainer.new()
 	var fsb := StyleBoxFlat.new()
-	fsb.bg_color = UIDossie.MANILA
+	fsb.bg_color = UIDossie.MANILA if UIStyle.story_dossie() else UIStyle.PANEL_HI
 	fsb.set_content_margin_all(18)
 	fsb.shadow_color = Color(0, 0, 0, 0.45)
 	fsb.shadow_size = 8
@@ -101,16 +101,16 @@ func _show(it: Dictionary) -> void:
 	file_box.add_child(doc)
 	var head := HBoxContainer.new()
 	doc.add_child(head)
-	var tl := UIStyle.label(str(it.title).to_upper(), 22, UIDossie.INK)
+	var tl := UIStyle.label(str(it.title).to_upper(), 22, _ink())
 	tl.add_theme_font_override("font", UIStyle.font("stamp"))
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	head.add_child(tl)
-	var kind_l := UIStyle.label("FICÇÃO" if it.get("fiction", false) else "HISTÓRIA REAL", 14, UIDossie.STAMP)
+	var kind_l := UIStyle.label("FICÇÃO" if it.get("fiction", false) else "HISTÓRIA REAL", 14, _stamp_c())
 	kind_l.add_theme_font_override("font", UIStyle.font("stamp"))
 	head.add_child(kind_l)
 	var ln := ColorRect.new()
-	ln.color = UIDossie.INK_SOFT
+	ln.color = _ink_soft()
 	ln.custom_minimum_size.y = 2
 	doc.add_child(ln)
 	var outer := _detail
@@ -154,7 +154,7 @@ func _show_body(it: Dictionary) -> void:
 				ap.play()
 				_detail.add_child(UIStyle.button("Ouvir de novo", func(): ap.play(), true, 160))
 			else:
-				_detail.add_child(UIStyle.label("Gravação em breve", 14, UIDossie.INK_SOFT))
+				_detail.add_child(UIStyle.label("Gravação em breve", 14, _ink_soft()))
 		"news", "ad":
 			if has_file:
 				var tr2 := TextureRect.new()
@@ -169,17 +169,17 @@ func _show_body(it: Dictionary) -> void:
 			sb.bg_color = Color(0.86, 0.82, 0.70)
 			sb.set_content_margin_all(18)
 			p.add_theme_stylebox_override("panel", sb)
-			sb.bg_color = UIDossie.PAPER
-			var l := UIStyle.wrap(str(it.text), 18, UIDossie.INK, 400)
+			sb.bg_color = UIDossie.PAPER if UIStyle.story_dossie() else UIStyle.PANEL
+			var l := UIStyle.wrap(str(it.text), 18, _ink(), 400)
 			l.add_theme_font_override("font", UIStyle.font("type"))
 			p.add_child(l)
 			_detail.add_child(p)
 			return
-	var body := UIStyle.wrap(str(it.get("text", "")), 16, UIDossie.INK, 440)
+	var body := UIStyle.wrap(str(it.get("text", "")), 16, _ink(), 440)
 	body.add_theme_font_override("font", UIStyle.font("type"))
 	_detail.add_child(body)
 	if str(it.get("source", "")) != "":
-		var src := UIStyle.label("Fonte: " + str(it.source), 13, UIDossie.INK_SOFT)
+		var src := UIStyle.label("Fonte: " + str(it.source), 13, _ink_soft())
 		src.add_theme_font_override("font", UIStyle.font("type"))
 		_detail.add_child(src)
 
@@ -191,3 +191,16 @@ func _placeholder(text: String) -> Control:
 	p.add_child(cc)
 	cc.add_child(UIStyle.label(text, 18, UIStyle.DIM))
 	return p
+
+
+## UI style picker: the archive files are manila in the Dossiê styles, Faixa plates in Faixa.
+func _ink() -> Color:
+	return UIDossie.INK if UIStyle.story_dossie() else UIStyle.TEXT
+
+
+func _ink_soft() -> Color:
+	return UIDossie.INK_SOFT if UIStyle.story_dossie() else UIStyle.DIM
+
+
+func _stamp_c() -> Color:
+	return UIDossie.STAMP if UIStyle.story_dossie() else UIStyle.YELLOW

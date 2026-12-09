@@ -94,7 +94,7 @@ func _ready() -> void:
 	if r.scrap_cash > 0:
 		lines.append(["Sucata vendida na hora", Game.money(r.scrap_cash), true])
 	if int(r.get("takedown_cash", 0)) > 0:
-		lines.append(["Takedowns ×%d" % int(r.get("takedowns", 0)), Game.money(int(r.takedown_cash)), true])
+		lines.append(["Dançaram ×%d" % int(r.get("takedowns", 0)), Game.money(int(r.takedown_cash)), true])
 	if r.totalled:
 		lines.append(["Guincho", "- " + Game.money(Game.tow_fee()), false])
 	var grid := GridContainer.new()
@@ -202,7 +202,7 @@ func _ready() -> void:
 	if not Game.quick_mode:
 		var trig := ("job_won:" if r.success else "job_lost:") + str(r.job)
 		var paper := func():
-			if r.success and (def.landmark != "" or def.pink_slip != "" or def.final):
+			if r.success and UIStyle.story_dossie() and (def.landmark != "" or def.pink_slip != "" or def.final):
 				Newspaper.show_over(self, def, r, lines, delta, func(): b.grab_focus())
 			else:
 				b.grab_focus()

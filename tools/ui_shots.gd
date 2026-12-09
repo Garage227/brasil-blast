@@ -18,6 +18,8 @@ func _ready() -> void:
 			GameInput.using_pad = true
 			GameInput.pad_style = a.substr(6)
 			Game.settings["pad_glyphs"] = a.substr(6)
+		elif a.begins_with("--style="):
+			UIStyle.apply_style(a.substr(8))
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	Game.save_path = "user://save_ui_shots.json"
 	Game.reset_new_game()
@@ -68,12 +70,22 @@ func _ready() -> void:
 				d.queue_free()
 			"news":
 				var d := MissionDef.load_id("lapa_arcos")
-				var lines := [["Pagamento", Game.money(d.pay), true], ["Takedowns ×2", Game.money(300), true], ["Guincho", "- " + Game.money(325), false]]
+				var lines := [["Pagamento", Game.money(d.pay), true], ["Dançaram ×2", Game.money(300), true], ["Guincho", "- " + Game.money(325), false]]
 				var bgc := ColorRect.new()
 				bgc.color = Color.BLACK
 				bgc.set_anchors_preset(Control.PRESET_FULL_RECT)
 				add_child(bgc)
-				var n := Newspaper.show_over(bgc, d, {"reason": "Os Arcos ficaram de pé; a escolta, não.", "salvage": [{"slot": "gearbox", "tier": 2}]}, lines, 1885, Callable())
+				if not UIStyle.story_dossie():
+					# Faixa style: no newspaper after the job; the story news beat is a Faixa plate.
+					var np := CutscenePlayer.NewsPlate.new()
+					np.fields = {"jornal": "A Notícia", "data": "Rio de Janeiro, 1974", "manchete": "Os Arcos ficaram de pé", "sub": "Comboio atacado na Lapa; a escolta não chegou ao fim da Mem de Sá."}
+					np.anchor_left = 0.20
+					np.anchor_right = 0.80
+					np.anchor_top = 0.30
+					np.anchor_bottom = 0.55
+					bgc.add_child(np)
+				else:
+					Newspaper.show_over(bgc, d, {"reason": "Os Arcos ficaram de pé; a escolta, não.", "salvage": [{"slot": "gearbox", "tier": 2}]}, lines, 1885, Callable())
 				await _frames(8)
 				await _shot(s[1])
 				bgc.queue_free()
@@ -92,7 +104,8 @@ func _ready() -> void:
 				fc.offset_right = 330
 				fc.offset_top = -200
 				fc.offset_bottom = 200
-				fc.rotation = deg_to_rad(-1.5)
+				fc.faixa = not UIStyle.story_dossie()
+				fc.rotation = 0.0 if fc.faixa else deg_to_rad(-1.5)
 				fc.pivot_offset = Vector2(330, 200)
 				bgc2.add_child(fc)
 				await _frames(4)

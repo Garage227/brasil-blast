@@ -28,8 +28,8 @@ note: Gone in 60 Seconds + filmes de assalto: cada um ganha um papel, uma especi
 > O Seu Dito desenhou o Galpão Sete com giz no chão queimado, com as mãos ainda enfaixadas.
 Seu Dito: Portão de chapa, guarita, pátio dos guindastes, as celas no fundo. Troca de guarda à meia-noite.
 Tião Cromado: Eu e o Juca entramos pelo portão. De frente. Com carro. É o meu único plano e eu gosto dele.
-Mestre Surdo: E pra polícia não chegar, o Trovão Black faz um baile na Avenida Brasil. Sem licença. Com briga.
-Bigode: E o bicho paga uns carros pra fechar as transversais. Pro Chico eu faço preço de amigo.
+Mestre Surdo: E pra cana não chegar, a equipe do Trovão Black solta o som na Avenida Brasil, brother. Sem licença. Com briga.
+Bigode: E a banca paga uns carros pra fechar as transversais. Pro Chico eu faço preço de amigo. Tá na pule.
 Juca: ...
 Bigode: Engordou na cadeia, hein, Chico? Lá dentro dão comida boa?
 Juca: Dão.
@@ -41,7 +41,7 @@ Estela: A gente sabe onde fica cada porta. A cela das mulheres é a do meio. O t
 Seu Dito: E o Zé Agulha põe no ar um alarme falso da polícia. Ele imita delegado melhor que delegado.
 [sfx: car_door]
 > Alguém bate na porta dos fundos. É o Ademar, de chapéu na mão.
-Ademar: Eles tinham a minha mulher, Juca. Tinham o bar, os meus filhos, a minha dívida. Eu vendi vocês.
+Ademar: Eu dei uma de dedo-duro, Juca. Eles tinham a minha mulher. Tinham o bar, os meus filhos, a minha dívida. Eu vendi vocês.
 Ademar: Eu tenho a escala da guarda do Galpão Sete. Hora por hora. Sem isso vocês morrem no pátio.
 ? Deixar o Ademar entrar. -> entra
 ? Fechar a porta. -> fora
@@ -52,7 +52,7 @@ Seu Dito (seco): Depois a gente acerta.
 [end]
 [label: fora]
 > O Juca fecha a porta. Um minuto depois, a escala da guarda passa por baixo dela, dobrada em quatro.
-Tião Cromado: Ele escreve bonito, o desgraçado.
+Tião Cromado: Ele escreve bonito, o alcaguete.
 [set: ademar_banido]
 
 # ================================================================ a fuga (cena provisória até o trampo existir)
@@ -73,8 +73,8 @@ Seu Dito: Não deu tempo de desenhar bonito, então escuta: o Tião e tu no port
 > Meia-noite. Na Praça Mauá, a troca de guarda passa de Kombi, como a escala do Ademar dizia.
 Juca: Rabo neles. Sem farol. Distância de três postes.
 [shot: stage district=porto tod=night at=1400 cam=wide move=push people=mestre_surdo]
-> Na Avenida Brasil, o caminhão do Trovão Black liga o paredão no meio da pista. Em dois minutos são mil pessoas dançando e trinta brigando.
-Zé Agulha: Atenção, todas as viaturas, aqui é o delegado... Deodoro. Confusão grave na Avenida Brasil. Todo mundo pra lá. Agora.
+> Na Avenida Brasil, o caminhão do Trovão Black liga a parede de caixas no meio da pista. Em dois minutos são mil pessoas dançando e trinta brigando.
+Zé Agulha: QAP, todas as viaturas, aqui é o doutor... Deodoro. Delegado. Confusão grave na Avenida Brasil. Todo mundo pra lá. Agora.
 Rádio PX: ...Delegado quem?
 [shot: stage district=porto tod=night at=2200 cam=low move=push cars=hero_coupe,cometa_gt,blindado]
 > No cais, o Juca e o Tião entram no portão de chapa a cem por hora.
@@ -82,7 +82,7 @@ Tião Cromado: Eu falei que era um bom plano!
 [sfx: crash_heavy]
 [shot: heads left=juca right=radio_px]
 > Lá dentro, um recruta de dezenove anos, um rádio de pilha e um molho de chaves.
-Rádio PX: Ué. Como é que tu saiu da cela?
+Rádio PX: Ué. Como é que tu saiu do xadrez?
 Juca: ...Esqueci minha escova de dentes.
 > O recruta abre a grade. Leva uns bons dez segundos pra perceber que tem dois.
 [shot: heads left=juca right=chico]
@@ -91,13 +91,13 @@ Chico Ventania (fraco): Tu demorou, irmão. E engordou. E tá usando a minha jaq
 Juca: Tu sumiu sem avisar. Tamo quite.
 [shot: heads left=sonia right=zeze]
 Sônia Faísca: Demorou também, mas trouxe barulho. Gostei.
-Dona Zezé: Me tira daqui antes que eu me acostume com esse colchão.
+Dona Zezé: Me tira desse xilindró antes que eu me acostume com esse colchão.
 Lia: Cadê a minha chave? Alguém viu a minha chave?
 [clear: preso_sonia preso_zeze preso_lia preso_tiao preso_ademar]
 [set: grande_fuga_feita chico_resgatado]
 [shot: stage district=porto tod=night at=3000 cam=sky move=rise cars=hero_coupe,cometa_gt,wagon]
 > Saíram do cais com gente pendurada em todo carro, e o Rabecão Preto do Brasa acendendo o farol atrás deles.
-Sargento Brasa: Fecha o cais! Fecha a porra do cais!
+Sargento Brasa: Fecha o cais! Fecha a porra do cais! QTC pra todo mundo!
 [letterbox: off]
 Juca: Foi a primeira vez que a rua inteira trabalhou pro mesmo lado. Não ia ser a última.
 
@@ -114,8 +114,8 @@ note: Fury Road: o vilão transforma a perda em ritual público. PROVISÓRIO no 
 [shot: heads left=juca right=major_sousa]
 [sfx: radio_static]
 Major Sousa: Aqui é o Major Sousa, em todas as frequências. Para os que saíram do Galpão Sete esta noite.
-Major Sousa: Até hoje eu prendia. A partir de hoje eu não prendo mais ninguém. Não existe mais preso. Existe baixa.
-Major Sousa: Cada um de vocês tem nome, endereço e mãe. Eu tenho tudo isso numa pasta.
+Major Sousa: Até hoje eu prendia. A partir de hoje eu não prendo mais ninguém. Não existe mais preso. Existe elemento. E elemento vira baixa.
+Major Sousa: Cada um de vocês tem nome, endereço e mãe. Eu tenho tudo isso numa pasta. Segurança nacional.
 Sônia Faísca: Ele perdeu o galpão. Agora só sobrou o caderno. E o caderno a gente vai buscar.
 [card: Daqui pra frente | Parceiro que cair em trampo não volta.]
 [set: major_declarou_guerra]
@@ -132,7 +132,7 @@ Juca: Na cadeia tu emagreceu. Eu engordei de preocupação. Agora a gente tá qu
 Chico Ventania: Quase. Tu ainda penteia pro lado errado.
 Chico Ventania: A Marlene do teatro... ela...
 Juca: Ela achou que era tu. Eu deixei ela achar.
-Chico Ventania: Ladrão. Gostei. Guarda a minha fita no porta-luvas, tá? Um dia tu bota pra mim.
+Chico Ventania: Come-quieto. Gostei. Guarda a minha fita no porta-luvas, tá? Um dia tu bota pra mim.
 [set: fita_guardada]
 
 === dj_fuga
@@ -141,7 +141,7 @@ kind: dj
 station: suingue
 if: grande_fuga_feita
 note: O Zé Agulha comemora sem poder comemorar.
-Zé Agulha: Suingue noventa e quatro e um. Ontem à noite um delegado chamado Deodoro mandou a polícia toda pra Avenida Brasil.
+Zé Agulha: Alô, alô, rapaziada! Suingue noventa e quatro e um. Ontem à noite um delegado chamado Deodoro mandou a polícia toda pra Avenida Brasil.
 Zé Agulha: Ninguém conhece esse delegado. Que pena. Era um homem de muita visão.
 Zé Agulha: Essa vai pra quem voltou pra casa.
 [music: maria_fumaca]
@@ -158,7 +158,7 @@ note: Gone in 60 Seconds: o quadro do plano. Agora a Sônia planeja a volta do c
 [music: noturno]
 Sônia Faísca: O Major tirou o caderno do galpão. Tá num cofre de banco, em algum lugar da cidade. Pra saber qual, a gente aperta onde dói: no dinheiro.
 Sônia Faísca: Toda terça de madrugada o dinheiro dele sai do porto num cofre sobre rodas. Se o cofre sumir, ele vai mudar tudo de lugar. E alguém vai ter que dirigir pra ele.
-Lia: Canhão no teu carro, Juca. Pesa. Escolhe o que tu leva.
+Lia: Canhão no teu carro, Juca. Pesa que nem carroça. Escolhe o que tu leva.
 Sônia Faísca: E ninguém fala o nome do Major no telefone. Ninguém.
 
 === aterro_noturno_intro_v3
@@ -182,7 +182,7 @@ Seu Dito: Eu mesmo soldei o suporte do canhão. A Lia fazia melhor. Reza.
 === aterro_noturno_outro_v3
 on: job_won aterro_noturno
 replaces: aterro_noturno_outro
-Rádio PX: ...repito, comboio perdido. Ordem do Major: o material do arquivo vai pro cofre do banco na Atlântica. Hoje.
+Rádio PX: ...QSL, repito, comboio perdido. Ordem do Major: o material do arquivo vai pro cofre do banco na Atlântica. Hoje.
 Sônia Faísca: O caderno. Ele tá mudando o caderno de lugar.
 Ademar: Quem dirige pro Major em Copacabana é o Marcão Turbo. Ele sabe qual banco. E o Marcão nunca recusou um pega.
 
@@ -195,7 +195,7 @@ priority: 5
 note: O Agente Secreto. Educado, sem pressa, sabe demais. A escolha só muda o tom; a história segue igual.
 [ring]
 Major Sousa: Boa noite. É da oficina do senhor Benedito? Ah, é verdade, a oficina não existe mais. Então é de onde o senhor estiver.
-Major Sousa: O Juca, não é? O gêmeo. Nos arquivos o senhor aparece pouco. Funcionário de cartório, quatro anos. Nenhuma multa.
+Major Sousa: O Juca, não é? O gêmeo. Nos arquivos o senhor aparece pouco. Funcionário de cartório, quatro anos. Nenhuma multa. Um elemento careta.
 Major Sousa: O senhor me tirou um galpão, sete presos e um comboio. O caderno o senhor não tira. Ele dorme num lugar onde nem eu entro sem hora marcada.
 ? "E se eu entrar sem hora marcada?" -> desafia
 ? Desligar sem dizer nada. -> desliga
@@ -214,7 +214,7 @@ Major Sousa: Aí eu continuo ligando. O senhor ouviu o clique quando atendeu? Va
 on: job_won aterro_pega_marcao
 replaces: aterro_pega_marcao_outro
 note: O Marcão entrega o banco por orgulho ferido. Abre o capítulo 4: a Expropriação.
-Marcão Turbo: Tá, tá. Palavra é palavra. Banco Comercial da Guanabara, Posto Seis. Cofre de aluguel duzentos e catorze.
+Marcão Turbo: Tá limpo, tá limpo. Palavra é palavra. Banco Comercial da Guanabara, Posto Seis. Cofre de aluguel duzentos e catorze.
 Marcão Turbo: Eu levo o Major lá toda sexta. Ele desce sozinho e volta com a pasta.
 Marcão Turbo: E presta atenção: o Major mandou a cidade inteira atrás de vocês. Viatura, rádio-patrulha, barreira. Tudo.
 [set: sabe_do_banco]
@@ -229,7 +229,7 @@ note: GATILHO: on: job_accept porto_galpao_sete
 Seu Dito: Meia-noite em ponto. O Tião e tu no portão. O Surdo na Avenida Brasil. O Zé Agulha no ar.
 Ademar: A guarda troca às doze e quatro. Vocês têm onze minutos. Depois eles fecham o cais.
 Juca: Onze minutos pra tirar seis pessoas de uma cadeia do Exército.
-Tião Cromado: Dá e sobra. Eu tiro a roupa em menos.
+Tião Cromado: Dá e sobra, bicho. Eu tiro a roupa em menos.
 
 === galpao_r_start
 on: job_start porto_galpao_sete
@@ -241,8 +241,8 @@ Ademar: A Kombi da guarda saiu da Mauá. Três postes de distância. Sem farol.
 on: job_event porto_galpao_sete stage_2
 kind: radio
 note: GATILHO: on: job_event porto_galpao_sete <etapa Postos>
-Mestre Surdo: Paredão ligado na Avenida Brasil! Já tem mil dançando e trinta brigando!
-Zé Agulha: Atenção, viaturas, aqui é o delegado Deodoro. Todo mundo pra Avenida Brasil.
+Mestre Surdo: Som na caixa na Avenida Brasil, brother! Já tem mil dançando e trinta brigando!
+Zé Agulha: QAP, viaturas, aqui é o doutor Deodoro. Todo mundo pra Avenida Brasil. QSL?
 
 === galpao_r_cerco
 on: job_event porto_galpao_sete stage_3
@@ -261,7 +261,7 @@ Sônia Faísca: Tão em cima do Tião! Juca, volta!
 on: job_event porto_galpao_sete stage_4
 kind: radio
 note: GATILHO: on: job_event porto_galpao_sete <etapa Fuga>
-Chico Ventania: Tô no banco de trás de um carro que não é meu, com o meu irmão dirigindo mal. Que saudade.
+Chico Ventania: Tô no banco de trás de um carro que não é meu, com o meu irmão dirigindo feito barbeiro. Que saudade.
 Rádio PX: Rabecão Preto em perseguição! Todas as unidades pro cais!
 
 === galpao_r_win

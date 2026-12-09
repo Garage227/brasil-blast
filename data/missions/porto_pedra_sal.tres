@@ -36,6 +36,12 @@ weather = "clear"
 landmark = "pedra_do_sal"
 layout = "porto_saude"
 objectives = Array[Dictionary]([{
+"ahead": 90.0,
+"do": "headon",
+"kind": "surprise",
+"on": "posto_2",
+"sub": "A patrulha subiu a ladeira na contramão"
+}, {
 "kind": "start",
 "marker": "s_pedra"
 }, {

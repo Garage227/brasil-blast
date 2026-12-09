@@ -11,7 +11,7 @@ requires = PackedStringArray("porto_furgao")
 district = "porto"
 time_of_day = "night"
 phone_text = "Ademar: \"Eles vieram buscar os caixotes no cais, garoto. Meus homens tão a caminho. Segura o pátio até a gente chegar.\""
-brief = "Segure o pátio do cais até a turma do Ademar chegar. A Lia veio junto na caçamba da oficina: se ela cair, não deixa os homens do Major chegarem no carro. Os homens do Major entram pelos dois portões e rodam os contêineres; eles vêm em três ondas, e cada carro destruído tira 10 s do relógio. No meio da briga, o guindaste derruba uma pilha e corta o pátio."
+brief = "Segure o pátio do cais até a turma do Ademar chegar. A Lia veio junto na caçamba da oficina: se ela cair, não deixa os homens do Major chegarem no carro. Os homens do Major entram pelos dois portões e rodam os contêineres; eles vêm em três ondas, e cada carro destruído tira 10 s do relógio. Quando a última onda entra, o guindaste solta uma pilha no meio do pátio: sai de baixo, ou traz eles pra baixo."
 pay = 4000
 reputation = 9
 time_limit = 150.0
@@ -21,7 +21,7 @@ radio = Array[Dictionary]([{
 "who": "Ademar"
 }, {
 "event": "crane",
-"text": "Cuidado com o guindaste! O pátio fechou no meio!",
+"text": "O guindaste soltou a pilha! Sai de baixo!",
 "who": "Ademar"
 }, {
 "event": "hurry",
@@ -53,7 +53,8 @@ objectives = Array[Dictionary]([{
 "spawn_markers": ["y_b1", "y_b2", "y_b3", "y_b4"]
 }, {
 "a": "y_drop_a",
-"after": 35.0,
+"after": "wave_3",
+"hang": 3.0,
 "b": "y_drop_b",
 "kind": "crane"
 }])

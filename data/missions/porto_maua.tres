@@ -10,7 +10,7 @@ requires = PackedStringArray("aterro_intercept")
 district = "porto"
 time_of_day = "noon"
 phone_text = "Ademar: \"Um cargueiro no Cais descarregou uísque que não passou na alfândega. Duas peruas tão carregando debaixo dos guindastes. Entra pelo portão e não deixa nenhuma sair do pátio.\""
-brief = "Entre no pátio do Cais e destrua as duas peruas que carregam o uísque do cargueiro. Um sedã vermelho escolta. Os guindastes trabalham no meio da briga: olho em cima. O prédio branco do jornal fica pra trás logo na largada."
+brief = "Entre no pátio do Cais e destrua as duas peruas que carregam o uísque do cargueiro. Um sedã vermelho escolta. Derrubou a primeira, o navio apita: vem reforço pela rampa. O prédio branco do jornal fica pra trás logo na largada."
 pay = 2600
 reputation = 6
 enemies = Array[Dictionary]([{
@@ -61,10 +61,13 @@ objectives = Array[Dictionary]([{
 "kind": "area",
 "rect": Rect2(-6, 13, 372, 213)
 }, {
-"kind": "crane",
-"a": "y_drop_a",
-"after": "target_down",
-"b": "y_drop_b"
+"ahead": 75.0,
+"do": "cutoff",
+"horn": "ship_horn",
+"kind": "surprise",
+"on": "kill_1",
+"sub": "O navio apitou e o reforço desceu a rampa",
+"title": "REFORÇO DO MAJOR!"
 }])
 dev_slot = "landmark"
 dev_archetype = "Caca"

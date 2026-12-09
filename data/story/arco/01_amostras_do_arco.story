@@ -58,8 +58,8 @@ priority: 10
 title: Baile da Pedreira
 [shot: stage district=lapa tod=night at=300 cam=side move=orbit cars=besouro_turbo people=sonia,mestre_surdo]
 [music: mandamentos_black]
-> Sábado, baile do Trovão Black. A paredão de caixas faz tremer o asfalto da Lapa.
-Mestre Surdo: Olha quem chegou! O Ventania! Ah, não. É o outro.
+> Sábado, baile do Trovão Black. A parede de caixas da equipe faz tremer o asfalto da Lapa.
+Mestre Surdo: Olha quem chegou, brother! O Ventania! Ah, não. É o outro.
 Juca: É o outro mesmo. Cadê a Sônia?
 [freeze]
 [card: Esta é a Sônia Faísca. | Besouro verde, envenenado em casa. Namorou o Chico, ganhou do Chico, devolveu o Chico. Não nessa ordem. | who=sonia]
@@ -81,9 +81,9 @@ priority: 10
 on: chapter 3
 kind: dj
 station: suingue
-Zé Agulha: Suingue noventa e quatro e um, a rádio que não dorme. Recado pro scanner da polícia:
+Zé Agulha: Suingue noventa e quatro e um, a rádio que não dorme. Recado pra escuta da polícia:
 Zé Agulha: o laranjinha ganhou do Tião e ganhou da Sônia. Laranjinha, não. De hoje em diante é Juca Ventania.
-Zé Agulha: Essa vai pro Juca Ventania!
+Zé Agulha: É uma brasa, mora! Essa vai pro Juca Ventania!
 [music: br3]
 [set: juca_ventania]
 
@@ -93,7 +93,7 @@ on: job_event aterro_noturno half
 kind: radio
 once: yes
 if: juca_ventania
-Rádio PX: Fastback laranja no comboio. Confirmado: é o tal Juca Ventania.
+Rádio PX: QSL, central. Fastback laranja no comboio. Confirmado: é o tal Juca Ventania.
 Sônia: Ouviu? Agora tu tem nome. Não estraga.
 
 # ================================================================ os gêmeos: confusão que cai no colo
@@ -105,7 +105,7 @@ speaker: Bigode
 if: tier>=2 !done:aterro_noturno
 Bigode: Chico! Até que enfim, rapaz. Achei que os homens tinham te sumido.
 Juca: ...
-Bigode: O envelope do mês tá na banca do Seu Dito. Oitocentos. Aquele serviço da Penha tu fez bonito.
+Bigode: O envelope do mês tá com o apontador da esquina do Seu Dito. Oitocentos. Aquele serviço da Penha tu fez bonito.
 ? Não corrigir. Pegar o envelope. -> pegou
 ? Dizer que é o Juca. -> corrigiu
 [label: pegou]

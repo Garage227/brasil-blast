@@ -10,7 +10,7 @@ replaces: cap4_cartao
 title: Capítulo 4 — O Major
 [shot: stage district=copacabana tod=night at=700 cam=sky move=rise cars=hero_coupe,patrol,patrol]
 [music: canto_ossanha]
-Rádio PX: Todas as unidades, ordem do Major. O fastback laranja não sai de Copacabana esta noite.
+Rádio PX: QTC, todas as unidades, ordem do Major: o fastback laranja não sai de Copacabana esta noite.
 Juca: Ele tá ali dentro. Meu irmão tá ali dentro.
 
 # ================================================================ Resgate no Posto Seis: a confusão salva
@@ -20,7 +20,7 @@ on: job_won aterro_ultima_fuga
 replaces: aterro_ultima_fuga_outro
 Chico Ventania: Limpo. Nunca vi ninguém dirigir assim. Nem eu.
 Dona Zezé: A gráfica do jornal fica em Niterói. Se o caderno atravessar a ponte, amanhã cedo o nome do Major sai na primeira página.
-Rádio PX: Gavião do Major decolando do Santos Dumont. Alvo: fastback laranja, dois ocupantes.
+Rádio PX: Gavião do Major decolando do Santos Dumont. Alvo: fastback laranja, dois elementos. QSL.
 
 === aterro_ultima_fuga_perdeu
 on: job_lost aterro_ultima_fuga
@@ -40,8 +40,8 @@ note: O Agente Secreto: o medo não tem tiro. Tem clique no telefone, rádio que
 [music: stop]
 [sfx: radio_static]
 > O telefone da oficina faz um clique antes de dar linha. Faz isso desde ontem.
-Chico Ventania (fraco): Grampo. Coisa de amador. O Major nem esconde mais.
-Lia: Tem um Fusca bege na esquina desde as seis. Dois caras dentro, lendo o mesmo jornal.
+Chico Ventania (fraco): Grampo. Sujou. E é coisa de amador. O Major nem esconde mais.
+Lia: Tem um Fusca bege na esquina desde as seis. Dois tiras dentro, lendo o mesmo jornal.
 Juca: O Zé Agulha saiu do ar no meio da vinheta. Ninguém sabe dele.
 Seu Dito: E a vizinha da frente não tira o olho daqui. Trinta anos que ela não me dá bom dia.
 Sônia Faísca: Ninguém dorme em casa hoje. Ninguém fala o nome do Major no telefone. Nem pra xingar.
@@ -69,8 +69,8 @@ title: O Major
 note: Fury Road (o vilão em pessoa, uniforme, o carro preto como altar) + O Agente Secreto (nunca levanta a voz). Primeira vez que o Major aparece de corpo inteiro.
 [shot: stage district=aterro tod=dusk weather=rain at=120 cam=front move=pull cars=viuva_negra people=major_sousa]
 [music: chefe]
-> O Major Sousa chega de uniforme de passeio, como quem vai a um casamento. A Viúva Negra atrás dele, pingando chuva.
-Major Sousa: O senhor me custou um comboio, um caderno, um helicóptero e um preso. Eu não guardo rancor. Guardo recibo.
+> O Major Sousa chega de terno de tergal e óculos grossos, cigarro aceso, como quem vai a um casamento. A Viúva Negra atrás dele, pingando chuva.
+Major Sousa: O senhor me custou um comboio, um caderno, um helicóptero e um preso. Eu não guardo rancor, senhor. Guardo recibo.
 Major Sousa: Do Monumento ao túnel. Com arma. Se o senhor ganhar, a cidade esquece o meu nome. Se eu ganhar, esquece o de vocês dois.
 [shot: heads left=juca right=chico]
 Chico Ventania (fraco): A Viúva é blindada e solta óleo na traseira. Não cola atrás dela. Ataca do lado e pela frente.
@@ -106,7 +106,7 @@ Major Sousa: ...Anotado.
 on: job_event final_coronel lose
 kind: radio
 replaces: final_coronel_r_lose
-Major Sousa: Ninguém ganha do Major. Arquivem.
+Major Sousa: Negativo. Ninguém ganha do Major. Arquivem.
 
 === final_dj_no_ar
 on: job_event final_coronel half
@@ -137,15 +137,15 @@ Seu Dito: Oficina. ...É. Ele mesmo. Um minuto.
 Seu Dito: Tão perguntando se é o Chico ou o Juca.
 Juca: Fala que é o Ventania.
 Seu Dito: É o Ventania. ...Sim senhor. Amanhã cedo. Avenida Brasil.
-Lia: Tem trampo?
-Seu Dito: Sempre tem trampo. Esse telefone não para.
+Lia: Tem serviço?
+Seu Dito: Sempre tem serviço. Esse telefone não para.
 [hangup]
 
 # ================================================================ trampos extras do capítulo (desfechos curtos)
 
 === lapa_blindados_outro
 on: job_won lapa_blindados
-Ademar: Os dois blindados viraram sucata na Avenida Brasil. Agora o Major vai ter que aparecer pessoalmente. Era isso que tu queria, né?
+Ademar: Os dois blindados foram pro ferro-velho na Avenida Brasil. Agora o Major vai ter que aparecer pessoalmente. Era isso que tu queria, né?
 
 === ponte_comboio_outro
 on: job_won ponte_comboio
