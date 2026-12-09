@@ -148,6 +148,7 @@ func setup(kv: Dictionary) -> void:
 	if key != _built_key:
 		_use(key, did, tod, wx, str(kv.get("landmark", "")))
 		_built_key = key
+		_set_beds(did, tod, wx)
 	if rig and is_instance_valid(rig):
 		rig.stop_audio()
 		rig.queue_free()
@@ -1369,3 +1370,55 @@ func _mask(who: Node3D) -> Node3D:
 	for x in [-0.13, 0.13]:
 		_prop_box(hinge, Vector3(x, -0.08, -0.02), Vector3(0.02, 0.04, 0.24), Color(0.10, 0.10, 0.09))
 	return hinge
+
+
+# ---------------------------------------------------------------- ambience
+
+var _beds: Array[AudioStreamPlayer] = []
+var _beds_key := ""
+
+## The place under every shot (Daniel 2026-12-09: cutscenes need full sound): the same street beds
+## a run in that district plays (city life, traffic, the bay, a botequim at night, rain), on the SFX
+## bus so the Options sliders hold. Crossfades when a cut changes place or time of day.
+func _set_beds(did: String, tod: String, wx: String) -> void:
+	var night := tod in ["night", "dusk"]
+	var amb: Array = []
+	if did == "oficina":
+		amb = [["city_day", -26.0], ["traffic_bed", -30.0]]
+	else:
+		amb = [["city_day", -22.0 if night else -16.0], ["traffic_bed", -24.0]]
+		match did:
+			"aterro", "copacabana":
+				amb.append(["sea_bed", -22.0])
+			"porto":
+				amb.append(["sea_bed", -25.0])
+			"lapa":
+				if night:
+					amb.append(["samba_bar", -28.0])
+	if wx in ["rain", "storm"]:
+		amb.append(["rain_ext", -16.0])
+	if wx == "storm":
+		amb.append(["storm_bed", -20.0])
+	var key := str(amb)
+	if key == _beds_key:
+		return
+	_beds_key = key
+	for b in _beds:
+		if is_instance_valid(b):
+			var tw := b.create_tween()
+			tw.tween_property(b, "volume_db", -60.0, 0.6)
+			tw.tween_callback(b.queue_free)
+	_beds.clear()
+	for a in amb:
+		var st := Sfx.stream(str(a[0]))
+		if st == null:
+			continue
+		var p := AudioStreamPlayer.new()
+		p.stream = st
+		p.bus = "SFX"
+		p.volume_db = -50.0
+		add_child(p)
+		p.play(randf() * maxf(st.get_length() - 1.0, 0.0))
+		var tw2 := p.create_tween()
+		tw2.tween_property(p, "volume_db", float(a[1]), 0.8)
+		_beds.append(p)
