@@ -68,7 +68,11 @@ const FULL_MAX := 7.0           ## and at most (Daniel 2026-12-06: see the wreck
 const STILL_KMH := 9.0          ## the wreck counts as settled below this speed...
 const STILL_S := 0.45           ## ...held this long (real seconds), with the tank gone if it burns
 const FULL_MAX_LIVE := 4.5      ## a car that rolls and drives on gets this long at most
-const SKIP_AFTER := 0.35        ## real seconds before C / handbrake can skip the crash cam
+## Real seconds before C can skip the crash cam. Playtest 2026-12-09 ("that takedown didn't even
+## run a full scene"): the skip also listened to handbrake and ui_accept, which a player in a fight
+## is tapping anyway (Space is the handbrake; pad A fires and is ui_accept), so the scene got
+## skipped by accident a third of a second in. Now only the camera button skips, after 1 s.
+const SKIP_AFTER := 1.0
 var _cine_still := 0.0
 var _cine_dip := 0.0            ## real seconds left of the small slow-mo on the tank blast
 const FULL_BLEND := 0.7         ## real seconds to glide back into the player's camera
@@ -481,7 +485,7 @@ func _full_crash_step(real: float) -> void:
 		var done_burning := not wrecked or tank
 		var cap := FULL_MAX if wrecked else FULL_MAX_LIVE
 		settled = _cine_t >= cap or _cine_t > FULL_MIN and done_burning and (_cine_still >= STILL_S or (_cine_boom_t >= 0.0 and _cine_t - _cine_boom_t > 3.2))
-	var skip := _cine_t > SKIP_AFTER and (Input.is_action_just_pressed("camera_toggle") or Input.is_action_just_pressed("handbrake") or Input.is_action_just_pressed("ui_accept"))
+	var skip := _cine_t > SKIP_AFTER and Input.is_action_just_pressed("camera_toggle")
 	if gone or settled or skip or _cine_t >= FULL_MAX:
 		_cine_crash = false
 		_cine_from = cine_cam.global_position

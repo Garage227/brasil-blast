@@ -42,9 +42,9 @@ static func by_name(n: String) -> Dictionary:
 static func crew() -> Array:
 	return [
 		{"name": "Juca", "head_shape": "block", "nose_shape": "broad", "role": "Hero. Chico's twin, heavier, short hair, the quiet one",
-			"skin": SKIN.pardo, "height": 1.76, "girth": 1.22, "build": 1.04, "hair": "crop", "hair_col": BLACK_HAIR,
+			"skin": SKIN.pardo, "height": 1.76, "girth": 1.08, "build": 1.12, "hair": "crop", "hair_col": BLACK_HAIR,
 			"top": "shirt_open", "top_col": Color(0.55, 0.68, 0.78), "pattern": "plain", "sleeves": "short",
-			"bottom": "jeans", "bottom_col": Color(0.20, 0.27, 0.45), "shoe_col": Color(0.85, 0.83, 0.78), "age": 0.3, "stubble": true,
+			"bottom": "jeans", "bottom_col": Color(0.20, 0.27, 0.45), "shoe_col": Color(0.32, 0.21, 0.12), "age": 0.3, "stubble": true,
 			"extras": ["watch"]},
 		{"name": "Chico", "head_shape": "wedge", "nose_shape": "pointy", "role": "The legend. Slimmer, longer hair, mustache, gold, Ray-Bans",
 			"skin": SKIN.pardo, "height": 1.77, "girth": 0.92, "hair": "medium", "hair_col": BLACK_HAIR, "facial": "mustache",

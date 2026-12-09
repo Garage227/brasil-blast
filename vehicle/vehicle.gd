@@ -18,6 +18,7 @@ signal taken_down(by: Node, kind: String)
 
 const G := 9.81
 const SUBSTEPS := 8
+const CarFX := preload("res://art/car_fx.gd")
 const COUNTER_MARGIN_DEG := 6.0   ## counter-steer may reach body slip + this, beyond the speed lock
 const FACINGS := ["front", "rear", "left", "right", "top"]
 const WHEEL_IDS := ["fl", "fr", "rl", "rr"]
@@ -269,6 +270,8 @@ func _build_body() -> void:
 	if CarParts.detail:
 		Occupants.fill(self, model)
 		CarUnder.fill(self, model)      # closed wheel wells, suspension, floor, engine bay (2026-12-07)
+	# Contact shadow on the road under the body and each tyre; tyre smoke, dust, spray (2026-12-09).
+	add_child(CarFX.VehicleFX.new())
 	update_wear()
 
 

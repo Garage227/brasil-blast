@@ -26,6 +26,7 @@ extends Node3D
 ## Loaded by path from StoryStage (no class_name).
 
 const _IDLE := preload("res://art/people/idle_motion.gd")
+const _CarFX := preload("res://art/car_fx.gd")
 const LANE := 3.5
 const RIGS := ["heli", "bumper", "track", "chase", "hood", "cockpit", "passenger", "passby", "across", "ground"]
 
@@ -93,6 +94,19 @@ func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionar
 			if w is MeshInstance3D and w.name != "Model":
 				(c.wheels as Array).append(w)
 				c.r = maxf(0.2, (w as MeshInstance3D).position.y)
+		# Rear-wheel puffs: a faint road-dust wake at speed, tyre smoke on the hard lane changes
+		# (2026-12-09). The cockpit car is a real BBVehicle and brings its own.
+		if _CarFX.Lib.enabled and not (node is BBVehicle) and i < 5:
+			var rear: Array = []
+			var zmax := -INF
+			for w in c.wheels:
+				zmax = maxf(zmax, (w as Node3D).position.z)
+			for w in c.wheels:
+				if (w as Node3D).position.z > zmax - 0.1:
+					rear.append(w)
+			# No dust wake at night (lamp-lit specks read as fireflies) or on the rigs riding with the car
+			# (the puffs it leaves stream through the lens).
+			c["fx"] = _CarFX.CineWheels.new(node, rear, not night and rig not in ["chase", "bumper", "hood", "cockpit", "passenger"])
 		if night and i < 5:
 			# A lens in front of the lead looks straight down its beams: the fog glow washed the
 			# orange Ventania to cream (2026-12-08 review). Those rigs get dry beams on the lead.
@@ -117,6 +131,13 @@ func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionar
 			# Hands on the wheel, glances, breathing (idle_motion plays "drive" for a seated figure).
 			_IDLE.attach(fig)
 	on = clampi(on, 0, maxi(0, cars.size() - 1))
+	# A lens riding on the car turns every lane change into a swing of the whole frame: the filmed
+	# car holds its line there (weave= overrides), the pack behind still weaves.
+	if not cars.is_empty():
+		if kv.has("weave"):
+			cars[on].weave = float(kv.weave)
+		elif rig in ["bumper", "chase", "hood", "cockpit", "passenger"]:
+			cars[on].weave = 0.3
 	# Locked-off rigs: where the lead car is halfway through the shot.
 	_pass_s = at + v * dur * float(kv.get("pass", 0.5))
 	match rig:
@@ -290,11 +311,14 @@ func _car_frame(c: Dictionary, tt: float) -> Array:
 	# Lane weave: a lead car changing lanes, the pack mirroring it a beat late.
 	var w: float = c.weave
 	var ph: float = c.phase
-	var lat: float = clampf(c.lat0 + w * sin(tt * 1.25 + ph) + 0.35 * sin(tt * 2.9 + ph * 2.0), 1.4, District.ROAD_HALF - 1.2)
+	# The quick second wiggle scales with the weave: at a fixed 0.35 m every 2.2 s it kept the car
+	# swinging side to side all through the final chase (Daniel 2026-12-09 playtest).
+	var j: float = 0.12 * clampf(w, 0.0, 1.0)
+	var lat: float = clampf(c.lat0 + w * sin(tt * 1.25 + ph) + j * sin(tt * 2.9 + ph * 2.0), 1.4, District.ROAD_HALF - 1.2)
 	# Out of closed lanes and off islands (narrows, branch and pier islands), eased in step().
 	lat += float(c.get("ofs", 0.0))
-	var dlat: float = w * 1.25 * cos(tt * 1.25 + ph) + 0.35 * 2.9 * cos(tt * 2.9 + ph * 2.0)
-	var alat: float = -w * 1.5625 * sin(tt * 1.25 + ph) - 0.35 * 8.41 * sin(tt * 2.9 + ph * 2.0)
+	var dlat: float = w * 1.25 * cos(tt * 1.25 + ph) + j * 2.9 * cos(tt * 2.9 + ph * 2.0)
+	var alat: float = -w * 1.5625 * sin(tt * 1.25 + ph) - j * 8.41 * sin(tt * 2.9 + ph * 2.0)
 	var f := district.frame_at(s, lat, 0.0)
 	var yaw := -atan2(dlat, c.v)
 	var b := f.basis * Basis(Vector3.UP, yaw)
@@ -302,7 +326,7 @@ func _car_frame(c: Dictionary, tt: float) -> Array:
 	# (rolling the whole car about the road lifted one pair of tyres and sank the other 6 cm).
 	var roll := clampf(alat * 0.018, -0.06, 0.06)
 	var body := Basis(Vector3.FORWARD, roll) * Basis(Vector3.RIGHT, 0.012)
-	return [Transform3D(b, f.origin), s, lat, body]
+	return [Transform3D(b, f.origin), s, lat, body, alat]
 
 
 func step(delta: float) -> void:
@@ -337,6 +361,8 @@ func step(delta: float) -> void:
 		if not frozen:
 			for w in c.wheels:
 				(w as Node3D).rotate_x(-c.v * delta / c.r)
+		if c.has("fx"):
+			(c.fx as RefCounted).update(float(c.v), float(fr[4]), frozen)
 		if c.beacon != null:
 			var on_ := fmod(t * 2.6 + float((c.beacon as Node).get_meta("phase")), 1.0) < 0.45
 			(c.beacon as OmniLight3D).light_energy = 3.5 if on_ else 0.0
@@ -362,13 +388,16 @@ func _camera(delta: float) -> void:
 	var road := district.frame_at(cars[on].s0 + cars[on].v * t, 0.0, 0.0)
 	var fwd := -road.basis.z
 	var right := road.basis.x
+	# Bumper and chase mounts take only part of the car's yaw: hard-mounted, every heading change
+	# swung the whole frame (2026-12-09 playtest). The car still visibly turns in the frame.
+	var Tm := Transform3D(road.basis.orthonormalized().slerp(T.basis.orthonormalized(), 0.35), T.origin)
 	match rig:
 		"heli":
 			pos = T.origin - fwd * lerpf(34.0, 22.0, k) + right * lerpf(16.0, 8.0, k) + Vector3.UP * lerpf(30.0, 14.0, k)
 			look = T.origin + fwd * 14.0
 		"bumper":
-			pos = T * Vector3(0.35, 0.7, -6.5)
-			look = T * Vector3(0.0, 0.85, 10.0)
+			pos = Tm * Vector3(0.35, 0.7, -6.5)
+			look = Tm * Vector3(0.0, 0.85, 10.0)
 		"track":
 			# A camera car on the shoulder at the same speed (Bullitt), long lens, drifting back.
 			var side := 1.0 if float(cars[on].lat0) > 0.0 else -1.0
@@ -377,8 +406,8 @@ func _camera(delta: float) -> void:
 			pos = district.point_at(hs + lerpf(1.5, -1.5, k), tl) + Vector3.UP * 0.9
 			look = T.origin + Vector3.UP * 0.7 + fwd * 0.6
 		"chase":
-			pos = T * Vector3(0.0, 1.25, 7.0)
-			look = T * Vector3(0.0, 0.9, -14.0)
+			pos = Tm * Vector3(0.0, 1.25, 7.0)
+			look = Tm * Vector3(0.0, 0.9, -14.0)
 		"hood":
 			pos = T * Vector3(0.2, 1.22, -2.0)
 			look = T * Vector3(-0.36, 1.05, 0.35)
