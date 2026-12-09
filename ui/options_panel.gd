@@ -345,10 +345,10 @@ func _video_tab(vb: Control) -> void:
 func _audio_tab(vb: Control) -> void:
 	_section("Volume")
 	_volume(vb, "master_volume", "Volume geral", "", 1.0)
-	_volume(vb, "music_volume", "Música", "Trilha sonora, rádio do carro e fitas.", 0.7)
-	_volume(vb, "sfx_volume", "Efeitos", "Tiros, batidas, explosões, lataria, rua, chuva, vozes e menus.", 0.9)
-	_volume(vb, "car_volume", "Carros", "Motores, pneus, vento, sirenes, marchas, escapamento e o ronco da cabine.", 0.9)
-	vb.add_child(UIStyle.label("Setas ou analógico ajustam o volume selecionado; o som muda na hora.", 13, UIStyle.DIM))
+	_volume(vb, "music_volume", "Música", "Trilha sonora, rádio do carro e fitas.", 1.0)
+	_volume(vb, "sfx_volume", "Efeitos", "Tiros, batidas, explosões, lataria, rua, chuva, vozes e menus.", 1.0)
+	_volume(vb, "car_volume", "Carros", "Motores, pneus, vento, sirenes, marchas, escapamento e o ronco da cabine.", 1.0)
+	vb.add_child(UIStyle.label("100% é a mixagem do jogo; abaixe só o que incomodar. Setas ou analógico ajustam o volume selecionado.", 13, UIStyle.DIM))
 
 
 func _jogo_tab(vb: Control) -> void:

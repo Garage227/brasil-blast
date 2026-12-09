@@ -6,7 +6,7 @@ extends Node
 ## the "Volume geral" slider reaches).
 
 var fails := 0
-const SLIDER_BUSES := ["SFX", "Cars", "Score", "Radio", "Music"]
+const SLIDER_BUSES := ["SFX", "Cars", "Score", "Radio", "Music", "UI", "Voice"]
 
 
 func _ok(cond: bool, what: String) -> void:
@@ -35,12 +35,13 @@ func _ready() -> void:
 	var cars := AudioServer.get_bus_index("Cars")
 	_ok(cars >= 0, "Cars bus exists")
 	_ok(AudioServer.get_bus_send(cars) == &"Master", "Cars sends to Master (not through SFX)")
-	_ok(AudioServer.get_bus_effect_count(AudioServer.get_bus_index("Master")) == 1, "master has only the limiter")
+	_ok(AudioServer.get_bus_effect_count(cars) == 0, "no compressor ahead of the Carros fader")
 	Game.settings["car_volume"] = 0.25
 	Game.settings["sfx_volume"] = 1.0
 	Sfx.apply_volumes()
-	_ok(absf(AudioServer.get_bus_volume_db(cars) - linear_to_db(0.25)) < 0.01, "car_volume drives Cars")
-	_ok(absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX"))) < 0.01, "SFX untouched by car_volume")
+	_ok(absf(AudioServer.get_bus_volume_db(cars) - Sfx.TRIM.Cars - linear_to_db(0.25)) < 0.01, "car_volume drives Cars")
+	_ok(absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")) - Sfx.TRIM.SFX) < 0.01, "SFX untouched by car_volume")
+	_ok(absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Voice")) - Sfx.TRIM.Voice) < 0.01, "Voice follows the Efeitos slider")
 	Game.settings["car_volume"] = 0.0
 	Sfx.apply_volumes()
 	_ok(AudioServer.is_bus_mute(cars), "car_volume 0 mutes the cars")

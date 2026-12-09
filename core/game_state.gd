@@ -163,10 +163,10 @@ var last_result := {}               ## filled by the run, read by the debrief
 ## Player settings (user://settings.json). The picture is locked to the art bibles' look (GameRoot):
 ## only render_scale (Escala 3D), auto_res (Resolução dinâmica), dither_on (Pontilhado, midpoint strength), vsync and fps_cap touch it. Options lists every key a player sets.
 var settings := {"radio_source": "trilha", "tape": "fita_do_chico", "weather": true, "camera": "cockpit", "chase_zoom": 0, "cam_orbit": true, "pad_glyphs": "auto",
-	"render_scale": 1.0, "auto_res": true, "dither_on": false, "vsync": true, "fps_cap": 0, "mouse_sensitivity": 0.12, "master_volume": 1.0, "music_volume": 0.7, "sfx_volume": 0.9, "car_volume": 0.9, "mirror": true,
+	"render_scale": 1.0, "auto_res": true, "dither_on": false, "vsync": true, "fps_cap": 0, "mouse_sensitivity": 0.12, "master_volume": 1.0, "music_volume": 1.0, "sfx_volume": 1.0, "car_volume": 1.0, "mirror": true,
 	"window_mode": "borderless", "window_size": [1600, 900], "gearbox": "auto", "ui_scale": 1.0,
 	"shake": 1.0, "rumble": true, "hitstop": true, "cinema": true, "difficulty": "normal", "assists": "standard"}
-const SETTINGS_REV := 2
+const SETTINGS_REV := 3
 ## Keys from older builds that nothing reads any more (2026-12-07 options lockdown): the pixel
 ## look (pixel_scale, picture, picture_last, Clássico), dither, the grade switch and the old aspect.
 const SETTINGS_RETIRED := ["pixel_scale", "picture", "picture_last", "picture_rev", "dither", "look", "aspect"]
@@ -530,6 +530,11 @@ func load_settings() -> void:
 		# say chase without anyone picking it: back to the cockpit default once (D1).
 		if int(settings.get("settings_rev", 0)) < 2:
 			settings["camera"] = "cockpit"
+		# Mix review 2026-12-09: 100 % on every group slider is now the designed balance (Sfx.trim),
+		# so the old slider positions (set to fight the old, unbalanced mix) go back to 100 % once.
+		if int(settings.get("settings_rev", 0)) < 3:
+			for k in ["music_volume", "sfx_volume", "car_volume"]:
+				settings[k] = 1.0
 		settings["settings_rev"] = SETTINGS_REV
 		save_settings()
 
