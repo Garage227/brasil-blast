@@ -257,6 +257,11 @@ func _beacon(node: Node3D, i: int) -> OmniLight3D:
 ## recorded engine (the same loops the game drives, CarAudio maps, Game.CARS engine for the named
 ## cars), tyres squeal on the hard lane changes, wind and road roar on the rigs riding with a car.
 ## Engines and tyres play on the Cars bus, the siren on SFX, so the Options sliders hold here too.
+## Mix review 2026-12-09: these levels were set against the old untrimmed buses; the Cars and SFX
+## buses now carry trims of -7.5 and -9 dB (Sfx.TRIM) and story music plays 4 dB lower, so the chase
+## keeps the balance it was tuned to (engines just under the score, siren under the engines).
+const MIX_LIFT := 5.0
+
 func _audio() -> void:
 	for i in mini(cars.size(), 6):
 		var name := _engine_loop(cars[i])
@@ -502,19 +507,19 @@ func _sound(delta: float) -> void:
 			var d := eye.distance_to((cars[i].node as Node3D).global_position)
 			var db := -16.0 + 6.0 * clampf((a - 1.6) / 2.5, 0.0, 1.0) - 18.0 * log(maxf(d, 4.0) / 4.0) / log(10.0)
 			best = maxf(best, db)
-		_tyre.volume_db = lerpf(_tyre.volume_db, clampf(best, -60.0, -10.0), 0.2)
+		_tyre.volume_db = lerpf(_tyre.volume_db, clampf(best, -60.0, -10.0) + MIX_LIFT, 0.2)
 	if _wind:
-		_wind.volume_db = clampf(-30.0 + v * 0.35, -30.0, -12.0) if onboard or rig == "track" else -60.0
+		_wind.volume_db = clampf(-30.0 + v * 0.35, -30.0, -12.0) + MIX_LIFT if onboard or rig == "track" else -60.0
 		_wind.pitch_scale = Sfx.safe_pitch(clampf(0.8 + v / 120.0, 0.8, 1.3))
 	if _road:
-		_road.volume_db = -12.0
+		_road.volume_db = -12.0 + MIX_LIFT
 	if _siren:
 		var best := 1e9
 		for c in cars:
 			if c.beacon != null and is_instance_valid(c.node):
 				best = minf(best, eye.distance_to((c.node as Node3D).global_position))
 		# Kept under the engines: a cue of who is chasing, not a lead instrument.
-		_siren.volume_db = clampf(-12.0 - 20.0 * log(maxf(best, 6.0) / 6.0) / log(10.0), -40.0, -12.0)
+		_siren.volume_db = clampf(-12.0 - 20.0 * log(maxf(best, 6.0) / 6.0) / log(10.0), -40.0, -12.0) + MIX_LIFT
 
 
 func _drive_player(p: AudioStreamPlayer, eye: Vector3, i: int, top_db: float) -> void:
@@ -530,7 +535,7 @@ func _drive_player(p: AudioStreamPlayer, eye: Vector3, i: int, top_db: float) ->
 	var db := top_db - 16.0 * log(maxf(d, 4.0) / 4.0) / log(10.0)
 	if onboard:
 		db = top_db - 1.0
-	p.volume_db = clampf(db, -50.0, top_db)
+	p.volume_db = clampf(db, -50.0, top_db) + MIX_LIFT
 	var dop := 1.0 if onboard else clampf(343.0 / (343.0 - clampf(closing, -60.0, 60.0)), 0.82, 1.2)
 	# Single-loop engines (flat four, four, diesel) are made at 2,000 rpm: chase revs are ~3,800.
 	var base := 1.0

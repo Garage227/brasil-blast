@@ -104,7 +104,7 @@ func _buses() -> void:
 		hp.cutoff_hz = 90.0
 		AudioServer.add_bus_effect(r, hp)
 		var amp := AudioEffectAmplify.new()            # 4: level match against the score
-		amp.volume_db = -4.0
+		amp.volume_db = -11.5
 		AudioServer.add_bus_effect(r, amp)
 	_band_fx("fm")
 
@@ -117,7 +117,9 @@ func _band_fx(band: String) -> void:
 	var lp := AudioServer.get_bus_effect(r, 2) as AudioEffectLowPassFilter
 	lp.cutoff_hz = 8500.0 if band == "tape" else 13000.0
 	var amp := AudioServer.get_bus_effect(r, 4) as AudioEffectAmplify
-	amp.volume_db = 2.0 if band == "am" else -4.0
+	# Mix review 2026-12-09: the Music bus now carries +4 dB (Sfx.TRIM); the radio sits at ~-22 dBFS
+	# RMS in a run, a little over the score and under the engine.
+	amp.volume_db = -5.5 if band == "am" else -11.5
 
 
 func _load() -> void:
@@ -492,7 +494,7 @@ func _col_loaded(s: AudioStream, ticket: int) -> void:
 		return
 	_player.stream = s
 	_player.pitch_scale = 1.0
-	_player.volume_db = -1.0
+	_player.volume_db = -5.0          # commercial masters run ~5 dB hotter than our stations
 	_player.play()
 
 

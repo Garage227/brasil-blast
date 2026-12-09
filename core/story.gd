@@ -515,7 +515,7 @@ static func _load_audio(p: String) -> AudioStream:
 
 
 ## Play a music cue as the score ("stop" fades it out). Returns the cue's label for a subtitle.
-func play_music(cue: String, volume_db := -7.0) -> String:
+func play_music(cue: String, volume_db := -11.0) -> String:   # -11: the Music bus trim is +4 (mix review 2026-12-09)
 	if cue == "stop" or cue == "":
 		Sfx.music("", volume_db)
 		return ""

@@ -40,7 +40,7 @@ var _warm_busy: Array[String] = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for bus in ["Music", "SFX", "Score", "Cars"]:
+	for bus in ["Music", "SFX", "Score", "Cars", "UI", "Voice"]:
 		if AudioServer.get_bus_index(bus) < 0:
 			AudioServer.add_bus()
 			var i := AudioServer.bus_count - 1
@@ -63,7 +63,7 @@ func _ready() -> void:
 		_pool_car.append(p)
 	for i in 6:
 		var p := AudioStreamPlayer.new()
-		p.bus = "SFX"
+		p.bus = "UI"              # flat cues: menus, HUD beeps, pickups, squelch, far thunder
 		add_child(p)
 		_pool2d.append(p)
 	_music_a = AudioStreamPlayer.new()
@@ -106,12 +106,18 @@ func _warm_step() -> void:
 			_warm_busy.append(p)
 
 
-## The late-90s card's mix: a short street slap on effects, a gentle glue compressor on the
-## effects and on the cars, and a limiter on the master so guns, engines and the band sit together
-## loud without clipping. The compressors sit on the group buses, ahead of their faders (a bus's
-## volume is applied after its effects), so each Opções slider changes its group by the full amount.
-## (On the master, the compressor squeezed a slider's cut back down to a third above -14 dB: the
-## car volume "did nothing", Daniel 2026-12-09.)
+## The mix (docs/AUDIO_MIX.md has the targets and the measured levels). Each group bus has a fixed
+## trim (TRIM) that sets the designed balance with every Opções slider at 100 %; a slider only takes
+## its group down from there. No compressor sits on a group bus: ahead of the fader it squashed the
+## cars by ~9 dB at 100 % (Daniel 2026-12-09: "car volume is way lower even on 100%"). The master
+## carries one gentle glue compressor (only the loudest moments: guns over an engine, explosions)
+## and the limiter, so nothing clips. Effects keep their short street slap.
+## Measured 2026-12-09 with tools/mix_probe.gd (sliders 100 %): raw, cars sat at -10.5 dBFS RMS
+## and a gunfight at -7, while the score sat at -28. Targets into Master: cars -19 (player engine, cockpit), gunfight -16,
+## score -24, UI and voices as recorded. "UI" and "Voice" follow the Efeitos slider.
+const TRIM := {"Master": 0.0, "Music": 4.0, "SFX": -9.0, "Cars": -7.5, "UI": 0.0, "Voice": 0.0}
+var trim := TRIM.duplicate()
+
 func _mix_chain() -> void:
 	var sfx := AudioServer.get_bus_index("SFX")
 	if AudioServer.get_bus_effect_count(sfx) == 0:
@@ -123,31 +129,24 @@ func _mix_chain() -> void:
 		rv.dry = 1.0
 		rv.predelay_msec = 18.0
 		AudioServer.add_bus_effect(sfx, rv)
-		AudioServer.add_bus_effect(sfx, _glue())
-	var cars := AudioServer.get_bus_index("Cars")
-	if AudioServer.get_bus_effect_count(cars) == 0:
-		AudioServer.add_bus_effect(cars, _glue())
 	var master := AudioServer.get_bus_index("Master")
 	if AudioServer.get_bus_effect_count(master) == 0:
+		var c := AudioEffectCompressor.new()
+		c.threshold = -10.0
+		c.ratio = 2.0
+		c.attack_us = 10000.0
+		c.release_ms = 220.0
+		c.gain = 0.0
+		AudioServer.add_bus_effect(master, c)
 		var lim := AudioEffectHardLimiter.new()
-		lim.ceiling_db = -0.8
+		lim.ceiling_db = -1.0
 		AudioServer.add_bus_effect(master, lim)
-
-
-static func _glue() -> AudioEffectCompressor:
-	var c := AudioEffectCompressor.new()
-	c.threshold = -14.0
-	c.ratio = 3.0
-	c.attack_us = 8000.0
-	c.release_ms = 180.0
-	c.gain = 2.0
-	return c
 
 
 ## Radio chatter on screen: the band steps back for a moment, under a squelch.
 func duck_music(seconds := 2.5, db := -6.0) -> void:
 	var bus := AudioServer.get_bus_index("Music")
-	var base := linear_to_db(maxf(float(Game.settings.get("music_volume", 0.7)), 0.0001))
+	var base := _bus_db("Music", float(Game.settings.get("music_volume", 1.0)))
 	var tw := create_tween()
 	tw.tween_method(func(v): AudioServer.set_bus_volume_db(bus, v), base, base + db, 0.15)
 	tw.tween_interval(seconds)
@@ -157,14 +156,21 @@ func duck_music(seconds := 2.5, db := -6.0) -> void:
 func apply_volumes() -> void:
 	var s: Dictionary = Game.settings
 	_set_bus("Master", float(s.get("master_volume", 1.0)))
-	_set_bus("Music", float(s.get("music_volume", 0.7)))
-	_set_bus("SFX", float(s.get("sfx_volume", 0.9)))
-	_set_bus("Cars", float(s.get("car_volume", 0.9)))
+	_set_bus("Music", float(s.get("music_volume", 1.0)))
+	_set_bus("SFX", float(s.get("sfx_volume", 1.0)))
+	_set_bus("UI", float(s.get("sfx_volume", 1.0)))
+	_set_bus("Voice", float(s.get("sfx_volume", 1.0)))
+	_set_bus("Cars", float(s.get("car_volume", 1.0)))
+
+
+## A slider's fader in dB: the group's trim plus the slider (100 % = the designed mix).
+func _bus_db(bus: String, v: float) -> float:
+	return float(trim.get(bus, 0.0)) + linear_to_db(maxf(v, 0.0001))
 
 
 func _set_bus(bus: String, v: float) -> void:
 	var i := AudioServer.get_bus_index(bus)
-	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001)))
+	AudioServer.set_bus_volume_db(i, _bus_db(bus, v))
 	AudioServer.set_bus_mute(i, v <= 0.001)
 
 
@@ -211,6 +217,11 @@ func alt(name: String, fallback: String) -> String:
 	return name if _exists[name] else fallback
 
 
+## Beds were set 35+ dB under the engines (measured 2026-12-09: a night run had no street at all);
+## the lift puts the street at -34..-40 dBFS, 15-20 dB under the player's engine. Callers keep their
+## relative levels (city, traffic, sea, botequim, rain).
+const AMB_LIFT := 12.0
+
 ## Street ambience under a run: a flat stereo bed (city, traffic). Empty list stops it.
 func ambience(names: Array, volumes_db: Array = []) -> void:
 	for a in _amb:
@@ -229,7 +240,7 @@ func ambience(names: Array, volumes_db: Array = []) -> void:
 		add_child(a)
 		a.play(randf() * maxf(a.stream.get_length() - 1.0, 0.0))
 		var tw2 := create_tween()
-		tw2.tween_property(a, "volume_db", float(volumes_db[i]) if i < volumes_db.size() else -12.0, 2.0)
+		tw2.tween_property(a, "volume_db", (float(volumes_db[i]) if i < volumes_db.size() else -12.0) + AMB_LIFT, 2.0)
 		_amb.append(a)
 
 

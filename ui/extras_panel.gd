@@ -139,7 +139,7 @@ func _show_body(it: Dictionary) -> void:
 				_video.stream = load(file)
 				_video.expand = true
 				_video.custom_minimum_size = Vector2(440, 248)
-				_video.bus = "SFX"
+				_video.bus = "Voice"   # film/news clips: dialogue level, Efeitos slider
 				_detail.add_child(_video)
 				_video.play()
 				_detail.add_child(UIStyle.button("Ver de novo", func(): _video.play(), true, 160))

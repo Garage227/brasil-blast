@@ -105,7 +105,7 @@ func _ready() -> void:
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bg)
 	_vo = AudioStreamPlayer.new()
-	_vo.bus = "SFX"
+	_vo.bus = "Voice"
 	_vo.finished.connect(func(): _vo_done = true)
 	add_child(_vo)
 	_overlay = Control.new()

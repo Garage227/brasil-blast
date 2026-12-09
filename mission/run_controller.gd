@@ -1751,7 +1751,7 @@ func _say(l: Dictionary) -> void:
 	if vo != "":
 		if _radio_vo == null:
 			_radio_vo = AudioStreamPlayer.new()
-			_radio_vo.bus = "SFX"
+			_radio_vo.bus = "Voice"
 			add_child(_radio_vo)
 		_radio_vo.stream = load(vo)
 		_radio_vo.play()

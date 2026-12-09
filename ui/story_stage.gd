@@ -1420,5 +1420,5 @@ func _set_beds(did: String, tod: String, wx: String) -> void:
 		add_child(p)
 		p.play(randf() * maxf(st.get_length() - 1.0, 0.0))
 		var tw2 := p.create_tween()
-		tw2.tween_property(p, "volume_db", float(a[1]), 0.8)
+		tw2.tween_property(p, "volume_db", float(a[1]) + 7.0, 0.8)   # +7: the SFX bus trim is -9 (mix review 2026-12-09)
 		_beds.append(p)
