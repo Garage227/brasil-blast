@@ -322,6 +322,7 @@ func _begin() -> void:
 		amb.append(w[0])
 		vol.append(w[1])
 	Sfx.ambience(amb, vol)
+	Sfx.set_run_mix(true)
 	if not autoplay:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -1725,6 +1726,7 @@ func abandon() -> void:
 func _exit_tree() -> void:
 	Feel.cut_blocker = Callable()
 	Sfx.ambience([])
+	Sfx.set_run_mix(false)
 	_horn_next = -1.0
 	if CarRadio.changed.is_connected(_on_radio_changed):
 		CarRadio.changed.disconnect(_on_radio_changed)

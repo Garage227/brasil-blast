@@ -4,7 +4,7 @@ extends Node3D
 ## slip, wind at speed, and a siren for police cars. The loops are recorded at 2,000 rpm.
 ## Each body has its own engine (six, V8, flat four, diesel, four); gear changes clunk, a
 ## lift at high revs (or a dying engine) backfires with a flash from the exhaust.
-## Everything here plays on the "Cars" bus (Opções > Áudio > Carros).
+## Engine loops play on "Engines" (EQ, sends to Cars), the rest on "Cars" (Opções > Áudio > Carros).
 ## Civilian traffic runs "lite": one engine loop and the tyres, heard only close by.
 
 const ENGINE := {"coupe": "engine", "wagon": "engine", "sedan": "engine", "rival": "v8", "cometa": "v8", "furacao": "v8", "viuva": "v8", "police_sedan": "v8",
@@ -37,12 +37,16 @@ var _gear := 1
 var _lift_from := 0.0
 var _pop_cd := 0.0
 var _rng := RandomNumberGenerator.new()
+## Other cars' engines sit 6 dB under the player's own: alongside you (inside the 10 m unit size)
+## a cop's V8 measured as loud as your engine and buried it (mix review 2026-12-09).
+var _own_db := 0.0
 
 
 func _ready() -> void:
 	name = "CarAudio"
 	siren = siren or (vehicle.team == 2)
 	lite = vehicle.team == 4
+	_own_db = 0.0 if vehicle.team == 0 else -6.0
 	_rng.randomize()
 	var eng: String = ENGINE.get(vehicle.model_kind, "engine")
 	var rec: String = REC.get(vehicle.model_kind, "")
@@ -52,17 +56,17 @@ func _ready() -> void:
 		eng = vehicle.engine_sound
 		rec = ""
 	if rec != "" and lite:
-		_on = Sfx.loop_player(self, rec + "_on_2200", -80.0, "Cars")
+		_on = Sfx.loop_player(self, rec + "_on_2200", -80.0, "Engines")
 	else:
-		_on = Sfx.loop_player(self, eng + "_on", -80.0, "Cars")
+		_on = Sfx.loop_player(self, eng + "_on", -80.0, "Engines")
 	if rec != "" and not lite:
 		_on.volume_db = -80.0
 		for r in REC_ON:
-			var p := Sfx.loop_player(self, "%s_on_%d" % [rec, int(r)], -80.0, "Cars")
+			var p := Sfx.loop_player(self, "%s_on_%d" % [rec, int(r)], -80.0, "Engines")
 			p.seek(randf() * 2.5)
 			_rec_on.append([p, r])
 		for r in REC_OFF:
-			var p := Sfx.loop_player(self, "%s_off_%d" % [rec, int(r)], -80.0, "Cars")
+			var p := Sfx.loop_player(self, "%s_off_%d" % [rec, int(r)], -80.0, "Engines")
 			p.seek(randf() * 2.5)
 			_rec_off.append([p, r])
 	_tyre = Sfx.loop_player(self, "tyre_squeal", -80.0, "Cars")
@@ -71,11 +75,11 @@ func _ready() -> void:
 			p.max_distance = 90.0
 			p.unit_size = 6.0
 	else:
-		_off = Sfx.loop_player(self, eng + "_off", -80.0, "Cars")
+		_off = Sfx.loop_player(self, eng + "_off", -80.0, "Engines")
 		_wind = Sfx.loop_player(self, "wind", -80.0, "Cars")
 		_gravel = Sfx.loop_player(self, "skid_gravel", -80.0, "Cars")
 	if siren:
-		_siren = Sfx.loop_player(self, "siren", -6.0, "Cars")
+		_siren = Sfx.loop_player(self, "siren", -10.0, "Cars")   # -10: under the engines (mix 2026-12-09)
 		var g := -vehicle.tuning.com_height
 		for c in [Color(1, 0.1, 0.05), Color(0.15, 0.3, 1.0)]:
 			var l := OmniLight3D.new()
@@ -122,13 +126,13 @@ func _process(delta: float) -> void:
 	elif not _rec_on.is_empty():
 		_on.volume_db = -80.0
 		_off.volume_db = -80.0
-		_rec_mix(_rec_on, rpm, linear_to_db(0.12 + 0.88 * _load) - 2.0)
-		_rec_mix(_rec_off, rpm, linear_to_db(0.3 + 0.7 * (1.0 - _load)) - 6.0)
+		_rec_mix(_rec_on, rpm, linear_to_db(0.12 + 0.88 * _load) - 2.0 + _own_db)
+		_rec_mix(_rec_off, rpm, linear_to_db(0.3 + 0.7 * (1.0 - _load)) - 6.0 + _own_db)
 		_shift_and_pops(rpm, thr, delta)
 	else:
 		_off.pitch_scale = pitch * 0.98
-		_on.volume_db = linear_to_db(0.08 + 0.92 * _load) - 4.0
-		_off.volume_db = linear_to_db(0.25 + 0.75 * (1.0 - _load)) - 8.0
+		_on.volume_db = linear_to_db(0.08 + 0.92 * _load) - 4.0 + _own_db
+		_off.volume_db = linear_to_db(0.25 + 0.75 * (1.0 - _load)) - 8.0 + _own_db
 		_shift_and_pops(rpm, thr, delta)
 	var slip := 0.0
 	var rough := 0
