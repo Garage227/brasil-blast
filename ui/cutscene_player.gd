@@ -190,6 +190,31 @@ func _gate() -> bool:
 	return false
 
 
+## Cine prebuild behind the loading card (Daniel 2026-12-09: "We also have the splash... Loading
+## screens."): the splash art goes up, the stages, cast and cars of the coming shots build and draw
+## once under it, then it fades and the edit starts on the music's clock. Before, the build froze a
+## black screen for a few seconds.
+func _prebuild_behind_card(list: String) -> void:
+	var card: CanvasLayer = load("res://ui/loading_card.gd").new()
+	card.layer = 120
+	get_tree().root.add_child(card)
+	card._build()
+	card.set_progress(0.5, "MONTANDO A CIDADE…")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(_stage):
+		_stage.prewarm_shots(beat.steps.slice(_pc))
+		_stage.prebuild(list)
+	if is_instance_valid(card):
+		card.set_progress(1.0, "PRONTO")
+		await get_tree().process_frame
+		var tw := card.create_tween()
+		tw.tween_property(card._root, "modulate:a", 0.0, 0.35)
+		tw.tween_callback(card.queue_free)
+	if _waiting == "prebuild":
+		_run()
+
+
 func _segment(bars: float) -> void:
 	if _clock0 < 0:
 		_clock0 = Time.get_ticks_usec()
@@ -206,16 +231,17 @@ func _exec(st: Dictionary) -> bool:
 			_cine = true
 			_bar = 240.0 / maxf(float(st.kv.get("bpm", 120.0)), 30.0)
 			_hint.visible = false
+			if not _skipping:
+				_cine_grain()
 			if str(st.kv.get("prebuild", "")) != "" and not _skipping:
 				if _stage == null:
 					_stage = StoryStage.new()
 					add_child(_stage)
 					move_child(_stage, _bg.get_index() + 1)
 				_stage.visible = false
-				_stage.prewarm_shots(beat.steps.slice(_pc))
-				_stage.prebuild(str(st.kv.prebuild))
-			if not _skipping:
-				_cine_grain()
+				_waiting = "prebuild"
+				_prebuild_behind_card(str(st.kv.prebuild))
+				return true
 		"logo":
 			if not _skipping:
 				_logo(st)
