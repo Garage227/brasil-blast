@@ -537,7 +537,7 @@ var _cabin: AudioStreamPlayer
 func _cabin_bed(delta: float) -> void:
 	if _cabin == null:
 		_cabin = AudioStreamPlayer.new()
-		_cabin.bus = "SFX"
+		_cabin.bus = "Cars"
 		_cabin.stream = Sfx.stream("cabin_road")
 		_cabin.volume_db = -80.0
 		add_child(_cabin)

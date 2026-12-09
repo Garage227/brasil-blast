@@ -4,7 +4,7 @@ extends Control
 ## (Xbox colours, PlayStation shapes, Nintendo letters). Follows remapped keys and swaps itself
 ## when the player changes device.
 ##   action: an input action ("handbrake", "pause"...), a menu verb ("ui_accept", "ui_cancel",
-##   "tab_prev", "tab_next", "ui_alt", "ui_more", "move") or a raw "key:Esc" / "pad:A" / "mouse:L".
+##   "tab_prev", "tab_next", "subtab_prev", "subtab_next", "ui_alt", "ui_more", "move") or a raw "key:Esc" / "pad:A" / "mouse:L".
 
 var action := "ui_accept":
 	set(v):
@@ -28,7 +28,7 @@ const _PAD_NAMES := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JO
 ## Menu verbs and analogue controls that are not in GameInput.KEYS / BUTTONS: [keyboard, pad].
 const VERBS := {
 	"ui_accept": ["Enter", "A"], "ui_cancel": ["Esc", "B"], "ui_alt": ["X", "X"], "ui_more": ["Y", "Y"],
-	"tab_prev": ["Q", "LB"], "tab_next": ["E", "RB"], "move": ["Setas", "LS"], "skip": ["Esc", "Start"],
+	"tab_prev": ["Q", "LB"], "tab_next": ["E", "RB"], "subtab_prev": ["Z", "LT"], "subtab_next": ["C", "RT"], "move": ["Setas", "LS"], "skip": ["Esc", "Start"],
 	"accelerate": ["", "RT"], "brake": ["", "LT"], "steer": ["A / D", "LS"], "aim": ["mouse:M", "RS"],
 	"weapon_swap": ["Z / V", ""], "pad_radio": ["N", ""], "pad_view": ["R", ""],
 	"fire_primary": ["mouse:L", ""], "fire_secondary": ["mouse:R", ""], "fire_heavy": ["", ""],

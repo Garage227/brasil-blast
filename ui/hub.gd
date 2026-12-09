@@ -934,6 +934,7 @@ func _options_tab() -> void:
 	vb.add_child(HSeparator.new())
 	var op := OptionsPanel.new()
 	op.career = true
+	op.inner = true          # the hub's own tabs keep Q / E and LB / RB; Options tabs use Z / C, LT / RT
 	vb.add_child(op)
 	vb.add_child(HSeparator.new())
 	vb.add_child(UIStyle.button("Pista de testes (física, Esc volta)", func(): get_tree().change_scene_to_file("res://render/game_root.tscn")))
