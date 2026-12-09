@@ -90,48 +90,6 @@ func _ready() -> void:
 
 # ---------------------------------------------------------------- graph
 
-## A zone is a wide block of city, not a thin corridor: one merged mesh is never culled and is
-## drawn whole into every shadow split. Cut it into TILE-metre cells by triangle centre.
-const TILE := 110.0
-
-func _tile_scenery(m: ArrayMesh) -> void:
-	var arr := m.surface_get_arrays(0)
-	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
-	var cs: PackedColorArray = arr[Mesh.ARRAY_COLOR]
-	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] else PackedInt32Array()
-	var n := idx.size() if idx.size() else vs.size()
-	var cells := {}
-	for t in range(0, n, 3):
-		var i0 := idx[t] if idx.size() else t
-		var i1 := idx[t + 1] if idx.size() else t + 1
-		var i2 := idx[t + 2] if idx.size() else t + 2
-		var c := (vs[i0] + vs[i1] + vs[i2]) / 3.0
-		var key := Vector2i(floori(c.x / TILE), floori(c.z / TILE))
-		if not cells.has(key):
-			cells[key] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray()]
-		var b: Array = cells[key]
-		for i in [i0, i1, i2]:
-			b[0].append(vs[i])
-			b[1].append(ns[i])
-			b[2].append(cs[i] if cs.size() else Color.WHITE)
-	var mat := RetroMaterials.vertex_colour()
-	for key in cells:
-		var b: Array = cells[key]
-		var a := []
-		a.resize(Mesh.ARRAY_MAX)
-		a[Mesh.ARRAY_VERTEX] = b[0]
-		a[Mesh.ARRAY_NORMAL] = b[1]
-		a[Mesh.ARRAY_COLOR] = b[2]
-		var am := ArrayMesh.new()
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		var mi := MeshInstance3D.new()
-		mi.name = "Scenery_%d_%d" % [key.x, key.y]
-		mi.mesh = am
-		mi.material_override = mat
-		add_child(mi)
-
-
 func _index() -> void:
 	var nodes := zdef.nodes
 	for i in nodes.size():
@@ -724,39 +682,6 @@ func _zfurniture(side: float, s0: float, s1: float, half: float, dress: String) 
 			_:
 				_tree(p, _deco.randf_range(5.0, 6.5), _deco)
 		s += _deco.randf_range(30.0, 70.0)
-
-
-## The crowd comes back as one MultiMesh per variant spanning the whole zone, which never culls.
-## Re-split each into TILE cells (sharing the mesh) with a visibility range, like the scenery.
-func _tile_crowd(crowd: Node3D) -> void:
-	for c in crowd.get_children():
-		if not c is MultiMeshInstance3D:
-			continue
-		var mm := (c as MultiMeshInstance3D).multimesh
-		var cells := {}
-		for i in mm.instance_count:
-			var xf := mm.get_instance_transform(i)
-			var key := Vector2i(floori(xf.origin.x / TILE), floori(xf.origin.z / TILE))
-			if not cells.has(key):
-				cells[key] = []
-			(cells[key] as Array).append(xf)
-		for key in cells:
-			var xfs: Array = cells[key]
-			var t := MultiMesh.new()
-			t.transform_format = MultiMesh.TRANSFORM_3D
-			t.mesh = mm.mesh
-			t.instance_count = xfs.size()
-			for i in xfs.size():
-				t.set_instance_transform(i, xfs[i])
-			var mi := MultiMeshInstance3D.new()
-			mi.name = "%s_%d_%d" % [c.name, key.x, key.y]
-			mi.multimesh = t
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.visibility_range_end = 170.0
-			mi.visibility_range_end_margin = 20.0
-			crowd.add_child(mi)
-		crowd.remove_child(c)
-		c.queue_free()
 
 
 func _zpeople(side: float, s0: float, s1: float, half: float, walk: float, dress: String) -> void:

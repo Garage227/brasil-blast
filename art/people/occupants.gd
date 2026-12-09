@@ -62,6 +62,12 @@ static func _street_pool() -> Array:
 	return _pool
 
 
+## One named driver's mesh (a crew member, a rival) ahead of their car.
+static func warm_spec(sp: Dictionary) -> void:
+	if enabled and not sp.is_empty():
+		_person_dims(_mesh(sp, "drive"))
+
+
 ## Build every driver mesh a job can need (cached for the session).
 static func warm() -> void:
 	if not enabled:

@@ -457,6 +457,16 @@ func _prewarm() -> void:
 		else:
 			tune = load("res://data/tuning/hero_coupe.tres")
 		jobs.append([spec.model, tune, spec.get("colour", Color.GRAY), int(spec.get("team", 1))])
+	# The crew's own cars and drivers (Lia in the Cais arrives a few seconds in).
+	for c in def.crew:
+		var id := str(c.get("id", ""))
+		if PeopleCast.IDS.has(id):
+			Occupants.warm_spec(PeopleCast.by_id(id))
+		var rs: Dictionary = _CREW.roster().get(id, {})
+		if not rs.is_empty():
+			var ctune: VehicleTuning = Traffic.scaled_tuning(Traffic.KINDS[rs.body]) if str(rs.get("body", "")) != "" else load("res://data/tuning/hero_coupe.tres")
+			var cc: Array = rs.get("colour", [0.8, 0.8, 0.8])
+			jobs.append([str(rs.get("model", "sedan")), ctune, Color(cc[0], cc[1], cc[2]), 4])
 	for j in jobs:
 		var key := "%s|%.3f|%.3f" % [j[0], (j[1] as VehicleTuning).size.x, (j[1] as VehicleTuning).wheel_radius]
 		if _warmed.has(key):
