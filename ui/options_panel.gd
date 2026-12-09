@@ -168,6 +168,8 @@ func _build() -> void:
 	_section("Imagem e desempenho")
 	vb.add_child(_sub("Escala 3D (abaixo de 100%, o mundo é desenhado menor e ampliado com FSR; para PCs mais lentos)"))
 	_choice_row(vb, "render_scale", [[1.0, "100% (nativa)"], [0.85, "85%"], [0.7, "70%"], [0.5, "50%"]], 1.0)
+	vb.add_child(_sub("Resolução dinâmica (segura 60 quadros por segundo: reduz a escala 3D só quando a placa de vídeo não dá conta)"))
+	_choice_row(vb, "auto_res", [[true, "Ligada"], [false, "Desligada"]], true)
 	vb.add_child(_sub("Pontilhado (textura de cor dos anos 90 sobre a imagem)"))
 	_choice_row(vb, "dither_on", [[false, "Desligado"], [true, "Ligado"]], false)
 	vb.add_child(_sub("Sincronia vertical (VSync)"))

@@ -95,6 +95,8 @@ func _ready() -> void:
 					key = "(inline) " + n.get_class()
 				per_script[key] = int(per_script.get(key, 0)) + 1
 			stack.append_array(n.get_children())
+		if g.governor:
+			print("GOV %s gpu=%.2fms scale=%.2f" % [j, g.governor.gpu_ms(), g.governor.scale])
 		print("PERF %-24s load=%.0fms frame=%.2f/%.2f/%.2fms proc=%.2f/%.2f/%.2fms phys=%.2f/%.2f/%.2fms nodes=%d bodies=%d pairs=%d geo=%d mm=%d omni=%d spot=%d draws=%.0f shadow=%d objs=%.0f prims=%.0fk mem=%.0fMB vmem=%.0fMB" % [
 			j, load_ms, _avg(wall), _pct(wall, 0.95), _max(wall), _avg(proc), _pct(proc, 0.95), _max(proc), _avg(phys), _pct(phys, 0.95), _max(phys),
 			nodes_max, bodies_max, pairs_max, geo, mm_inst, omni, spot, draws / frames, shadow, objs / frames, prims / frames / 1000.0,

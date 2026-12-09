@@ -20,8 +20,11 @@ signal story_line(who: String, text: String)   ## a story DJ line on air (core/s
 
 const MANIFEST := "res://data/radio/manifest.json"
 const DIR := "res://audio/radio/"
-const DIAL := ["trilha", "suingue", "mare", "cuica", "tagarela", "fita", "off"]
-const SOURCE_NAMES := {"trilha": "Trilha", "fita": "Toca-fitas", "off": "Rádio desligado"}
+## "colecao" (Daniel's own music, dev build only, core/dev_music.gd) is on the dial only when his
+## Music_mp3 folder has tracks; a release build never has it.
+var DIAL := ["trilha", "suingue", "mare", "cuica", "tagarela", "fita", "off"]
+const SOURCE_NAMES := {"trilha": "Trilha", "fita": "Toca-fitas", "off": "Rádio desligado", "colecao": "Sua coleção"}
+const _DevMusic := preload("res://core/dev_music.gd")
 
 var man := {}
 var stations := {}                        ## id -> station dict (from the manifest)
@@ -46,6 +49,11 @@ func _ready() -> void:
 	_buses()
 	_epoch = randf() * 3600.0
 	_load()
+	_col_tracks = _DevMusic.tracks()
+	if not _col_tracks.is_empty():
+		DIAL.insert(DIAL.find("fita"), "colecao")
+		_col_order = range(_col_tracks.size())
+		_col_order.shuffle()
 	_player = AudioStreamPlayer.new()
 	_player.bus = "Radio"
 	_player.finished.connect(_on_finished)
@@ -224,6 +232,9 @@ func prev() -> void:
 
 ## The tape: next song, or the next tape you own after its last one.
 func skip() -> void:
+	if source == "colecao":
+		_skip_colecao()
+		return
 	if source != "fita":
 		return
 	var tid := current_tape()
@@ -257,6 +268,13 @@ func put_tape(tid: String) -> void:
 			_start(true)
 
 
+## The collection: next track.
+func _skip_colecao() -> void:
+	_col_pos = (_col_pos + 1) % maxi(_col_order.size(), 1)
+	_fx_play("radio_dial", -10.0)
+	_start(false)
+
+
 ## Menus and story cards: the score plays, the radio waits. Hub and runs resume it.
 func suspend() -> void:
 	_break = {}
@@ -281,6 +299,7 @@ func _score(on: bool) -> void:
 
 
 func _stop_all() -> void:
+	_col_ticket += 1
 	_player.stop()
 	_hiss.stop()
 	_item = -1
@@ -301,6 +320,10 @@ func _start(with_static: bool) -> void:
 			_announce("Trilha", "a música do jogo", "fm")
 		"off":
 			_announce("Rádio desligado", "", "fm")
+		"colecao":
+			_band_fx("fm")
+			_gap = 0.25 if with_static else 0.01
+			_pending = func(): _play_colecao()
 		"fita":
 			_band_fx("tape")
 			_hiss.stream = Sfx.stream("radio_static")
@@ -395,6 +418,11 @@ func _on_finished() -> void:
 		return
 	if not _break.is_empty():
 		return          # a story break runs on its own clock (_break_next)
+	if source == "colecao":
+		_col_pos = (_col_pos + 1) % maxi(_col_order.size(), 1)
+		_gap = 1.2
+		_pending = func(): _play_colecao()
+		return
 	if source == "fita":
 		var tid := current_tape()
 		var n: int = tapes.get(tid, {}).get("songs", []).size()
@@ -406,6 +434,44 @@ func _on_finished() -> void:
 		var idx := _item + 1
 		_gap = 0.15
 		_pending = func(): _play_item(sid, idx, 0.0)
+
+
+# ---------------------------------------------------------------- the collection (dev only)
+
+var _col_tracks: Array = []
+var _col_order: Array = []
+var _col_pos := 0
+var _col_ticket := 0                      ## bumps on every stop, so a late load is dropped
+
+
+## Shuffled, one after another. The mp3 loads on a worker thread (a 12 MB file read must not
+## cost a frame at 60 fps), then plays here on the main thread.
+func _play_colecao() -> void:
+	if _col_order.is_empty():
+		_announce("Sua coleção", "pasta Music_mp3 vazia", "fm")
+		return
+	var t: Dictionary = _col_tracks[_col_order[_col_pos % _col_order.size()]]
+	_item = _col_pos
+	_announce("Sua coleção", "“%s”%s" % [t.title, (" — " + t.artist) if t.artist != "" else ""], "fm")
+	var ticket := _col_ticket
+	var path: String = t.path
+	WorkerThreadPool.add_task(func():
+		var s := _DevMusic.load_stream(path)
+		_col_loaded.call_deferred(s, ticket), false, "colecao load")
+
+
+func _col_loaded(s: AudioStream, ticket: int) -> void:
+	if ticket != _col_ticket or source != "colecao" or suspended or not _break.is_empty():
+		return
+	if s == null:
+		_col_pos += 1
+		_gap = 0.5
+		_pending = func(): _play_colecao()
+		return
+	_player.stream = s
+	_player.pitch_scale = 1.0
+	_player.volume_db = -1.0
+	_player.play()
 
 
 # ---------------------------------------------------------------- the deck
