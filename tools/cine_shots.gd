@@ -9,6 +9,7 @@ var beat := "abertura_akira"
 var out := "/tmp/cine"
 var every := 1.0
 var at := PackedFloat32Array()
+var prebuild := ""           ## --prebuild=aterro:night,lapa:night : build (and warm-draw) stages first, as cine mode does
 var shot := ""                ## --shot="district=aterro tod=night cam=passenger chase=... " : one shot alone
 
 
@@ -20,6 +21,8 @@ func _ready() -> void:
 			out = a.substr(6)
 		elif a.begins_with("--every="):
 			every = float(a.substr(8))
+		elif a.begins_with("--prebuild="):
+			prebuild = a.substr(11)
 		elif a.begins_with("--shot="):
 			shot = a.substr(7)
 		elif a.begins_with("--at="):
@@ -66,6 +69,8 @@ func _one_shot() -> void:
 	get_tree().root.add_child.call_deferred(st)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if prebuild != "":
+		st.prebuild(prebuild)
 	st.setup(kv)
 	var t := 0.0                 # summed frame time, so --fixed-fps 30 gives true shot time on slow GPUs
 	var times := at if not at.is_empty() else PackedFloat32Array([0.5, dur * 0.5, dur - 0.3])

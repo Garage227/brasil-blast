@@ -212,6 +212,7 @@ func _exec(st: Dictionary) -> bool:
 					add_child(_stage)
 					move_child(_stage, _bg.get_index() + 1)
 				_stage.visible = false
+				_stage.prewarm_shots(beat.steps.slice(_pc))
 				_stage.prebuild(str(st.kv.prebuild))
 			if not _skipping:
 				_cine_grain()

@@ -93,6 +93,11 @@ static func pay_bonus(k: String) -> float:
 	return float(KINDS.get(k, KINDS.clear).pay)
 
 
+## The live bb_wet value, mirrored here so scripts never read it back from the RenderingServer
+## (global_shader_parameter_get syncs with the render thread: a stall per call).
+static var current_wet := 0.0
+
+
 static func is_wet(k: String) -> bool:
 	return float(KINDS.get(k, KINDS.clear).wet) > 0.0
 
@@ -104,6 +109,7 @@ func _ready() -> void:
 	wet = float(spec.wet)
 	grip = float(spec.grip)
 	RenderingServer.global_shader_parameter_set("bb_wet", wet)
+	current_wet = wet
 	if sun:
 		_base_sun = sun.light_energy
 	if env:
@@ -125,6 +131,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	RenderingServer.global_shader_parameter_set("bb_wet", 0.0)
+	current_wet = 0.0
 
 
 ## The street bed for the run: what Sfx.ambience should add for this weather.

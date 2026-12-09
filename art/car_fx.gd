@@ -215,8 +215,7 @@ class VehicleFX extends Node3D:
 		shadow = Lib.ground_shadow(model, Vector2(-ahead, t.wheelbase - ahead), Vector2(t.track_front * 0.5, t.track_rear * 0.5), t.wheel_radius)
 		shadow.top_level = true
 		add_child(shadow)
-		var w = RenderingServer.global_shader_parameter_get("bb_wet")
-		_wet = float(w) if w != null else 0.0
+		_wet = Weather.current_wet      # never global_shader_parameter_get at run time (render-thread sync)
 
 	func _process(_delta: float) -> void:
 		if shadow == null or not is_instance_valid(car):
