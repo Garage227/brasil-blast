@@ -36,3 +36,7 @@ phases = Array[Dictionary]([{
 "crew_kind": "sedan"
 }])
 crew_colour = Color(0.55, 0.35, 0.2, 1)
+reward = {
+"cond": 100.0,
+"id": "sig_parachoque_aco"
+}

@@ -19,6 +19,9 @@ const CHROME := Color(0.78, 0.78, 0.75)
 const WELL_DEPTH := 0.16      # inner wall this far inboard of the tyre: room for strut and spring
 
 static var _cache := {}
+## Brand colours of the player's fitted parts while a build runs (named-part garage, 2026-12-10):
+## engine -> air cleaner lid, suspension -> springs, brakes -> calipers.
+static var _tint := {}
 
 
 static func engine_kind(kind: String) -> String:
@@ -51,9 +54,12 @@ static func fill(v: BBVehicle, model: MeshInstance3D) -> void:
 
 static func _meshes(v: BBVehicle, model: MeshInstance3D) -> Array:
 	var t := v.tuning
-	var key := "%s|%.3f|%.3f|%.3f|%.3f|%.3f" % [v.model_kind, model.scale.x, model.scale.z, model.position.y, t.wheel_radius, t.com_height]
+	var tints: Dictionary = v.get_meta("brand_tints", {})
+	var key := "%s|%.3f|%.3f|%.3f|%.3f|%.3f|%s" % [v.model_kind, model.scale.x, model.scale.z, model.position.y, t.wheel_radius, t.com_height, str(tints)]
 	if not _cache.has(key):
+		_tint = tints
 		_cache[key] = _build(v, model)
+		_tint = {}
 	return _cache[key]
 
 
@@ -347,7 +353,7 @@ static func _suspension(mb: CarParts.MB, sx: float, x_in: float, c: Vector3, r: 
 	var metal := _m(METAL)
 	var cast := _m(Color(0.42, 0.42, 0.42))
 	var black := _m(BLACK)
-	var spring := _m(Color(0.16, 0.16, 0.17))
+	var spring := _m(_tint.get("suspension", Color(0.16, 0.16, 0.17)))
 	var hub := Vector3(sx * (x_in + 0.02), c.y, c.z)
 	CarParts.box(mb, cast, hub, Vector3(0.10, 0.20, 0.14))                                     # knuckle / hub carrier
 	var top := Vector3(sx * (x_in - 0.07), c.y + r - 0.02, c.z + (0.04 if front else 0.10))
@@ -386,7 +392,7 @@ static func _suspension(mb: CarParts.MB, sx: float, x_in: float, c: Vector3, r: 
 	# Brake backing: a drum/caliper shape behind the hub (fixed, does not spin).
 	_disc_x(mb, _m(Color(0.28, 0.27, 0.26)), Vector3(sx * (x_in + 0.07), c.y, c.z), r * 0.62, -sx, 12)
 	if front:
-		CarParts.box(mb, _m(Color(0.45, 0.44, 0.42)), Vector3(sx * (x_in + 0.09), c.y + r * 0.35, c.z + r * 0.38), Vector3(0.06, 0.12, 0.10))   # caliper
+		CarParts.box(mb, _m(_tint.get("brakes", Color(0.45, 0.44, 0.42))), Vector3(sx * (x_in + 0.09), c.y + r * 0.35, c.z + r * 0.38), Vector3(0.06, 0.12, 0.10))   # caliper
 
 
 ## Flat cylinder along an arbitrary axis.
@@ -472,7 +478,7 @@ static func _engine(mb: CarParts.MB, b: Dictionary, ek: String, col: Color) -> v
 		CarParts.box(mb, _m(RUST), Vector3(w * 0.5 + 0.03, y0 + bh * 0.5, zc), Vector3(0.05, 0.08, l * 0.8))
 	# Round air cleaner on top: black can with a chrome lid, kept under the bonnet line.
 	var ay := minf(top + 0.12, float(b.top) - 0.05)
-	_disc(mb, _m(BLACK), Vector3(0, ay - 0.03, zc - 0.02), 0.19, 0.06)
+	_disc(mb, _m(_tint.get("engine", BLACK)), Vector3(0, ay - 0.03, zc - 0.02), 0.19, 0.06)
 	_disc(mb, chrome, Vector3(0, ay + 0.005, zc - 0.02), 0.17, 0.012)
 
 

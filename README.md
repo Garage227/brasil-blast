@@ -68,8 +68,15 @@ On the test track, Esc returns to the hub.
   the start of a run repeats them for a few seconds, and the garage shows both.
 - **Debrief**: pay, bonus (escorts destroyed, fast intercept), salvage, tow fee if totalled. Then the free
   *gambiarra* brings every part back to at least 60%.
-- **Garagem**: repair per part or all (Cr$ 8 per point), upgrades T1→T4 per slot (shop sells up to one
-  tier above yours; a salvaged part of the same tier takes 60% off), buy and fit the roof turret and mines.
+- **Garagem** (named parts, 2026-12-10, plan https://claude.ai/artifact/51S73jv2w7iZjUH7ySWfdp): the car is
+  equipped like an RPG character. Nine slots (Motor, Câmbio, Diferencial, Suspensão, Pneus, Freios, Chapa,
+  Para-choque, Garrafa), each holding one named part from an invented maker (Faísca, Trovão, Ferrabrás,
+  Gaivota, Intendência, plus signature parts won from rivals and bosses). Grades De fábrica / Preparada /
+  Competição / Especial. Every part has a strength and a cost (D6), capped on the car's own tuning. Fitting
+  is free; the part it replaces goes to the pátio (stash). Shop sells new parts up to one grade above your
+  faixa, the pátio sells used and Remendo (rebuilt, 40% off, wears 1.5×) parts, wrecks drop their
+  faction's brand. Gun makes lean each gun (rate, damage, spread, ammo, weight). Eight stat bars with a
+  ghost preview on hover; two saved loadouts per car. Repair per part (Cr$ 8 per point) in "Conserto".
 - **Ferro-velho**: sell salvage; owned cars with *Usar este* to swap. Each car keeps its own damage and
   parts; fitted weapons move to whichever car goes out.
 
@@ -144,7 +151,7 @@ Review and decisions: https://claude.ai/artifact/T9B9rd2UFZGq9E4RZbihhy. Cockpit
 - **The wreck** (Phase 2): a wreck goes in two beats: the engine catches and the car is punched up and along the hit, then 0.65–1 s later the tank goes (big blast, smoke column, four loose panels in the paint colour). The salvage crate is thrown out of the wreck and lands with a light beam; the dispatcher or client barks a line on your kill (rate-limited). Enemy toughness grows 10% per tier (was 18%).
 - **Systems diet** (Phase 3): nitro fills from takedowns and raspões only (slides and jumps no longer pay or pop text). Big centre callouts only for takedowns, capotou, BUUUM and pneu estourado; motor/tanque/munição/motorista hits are small flair lines. The run music has a calm stem and the full band (`audio/music_<cue>_calm.ogg`, `tools/make_music.py` with `BB_STEM=calm`) playing in sync: the band swells in a fight (hostile within 70 m or you firing) and settles a few seconds after. Pad aim assist (pad only, off on Pro): the stick slows near a hostile and the aim is pulled gently toward it inside 9°.
 - **Car identity** (Phase 4, D4): each car has its own layout in `Game.CARS` (weight split, wheelbase, centre of mass, yaw inertia, gear ratios, final drive) and voice (`engine` / `pitch`): the Ventania SS and the Perua Brava now have a recorded straight six (`tools/make_engine_six.py`, built from our V8 layers), the GT cars the recorded V8 at their own pitch, the Besouro its boxer, the Lebre a four. The garage shows each car's layout line. `tools/autotest.tscn -- --car=<id>` tests a car.
-- **Upgrade costs** (D6): engine loosens the tail and adds nose weight; gearbox shortens the gearing (less top speed); diff locks harder but turns in less; suspension sharpens the slide's onset and is skittish on cobbles; tyres add drag; brakes and armour add weight. The garage lists each cost.
+- **Upgrade costs** (D6, now per named part in data/parts/catalogue.tres; tools/parts_test checks every part costs something): engine loosens the tail and adds nose weight; gearbox shortens the gearing (less top speed); diff locks harder but turns in less; suspension sharpens the slide's onset and is skittish on cobbles; tyres add drag; brakes and armour add weight. The garage lists each cost.
 - **Road identity** (Phase 5, D5): Santa Teresa (two stretches) and Lapa (one) squeeze to two lanes between kerb extensions, bollards and planters; every district has one island (a block with a tram shelter and trees) that splits the road so you pick a side. AI, traffic, spawns and roadblocks keep out of both; civilians go single file in the right lane through a narrow so the left one stays open to overtake. Screenshots: `tools/road_shots.tscn` (xvfb).
 
 ### Weather, radio and tape deck (2026-12-05)
@@ -359,6 +366,9 @@ core/economy_def.gd                The money side of a career in one file you ca
 core/extras.gd                     Unlockables: the gallery (archive photos, fact cards, in-world front pages, radio bulletins,
 core/feel.gd                       Autoload Feel: the "weight and steel" layer that every system can poke.
 core/game_input.gd                 Registers the input map in code so it stays readable and diffable.
+core/parts.gd                      Named parts (Named-Part Garage Plan v1, 2026-12-10): slots, brands, grades, caps, applying a
+                                   fitted set to a VehicleTuning, gun makes, the 8 garage stat bars. Data: data/parts/catalogue.tres
+                                   (PartDef = core/part_def.gd, list = core/part_catalogue.gd). Test: tools/parts_test.tscn.
 core/game_state.gd                 Autoload "Game": the campaign state that survives between hub and runs, saved as JSON.
 core/sfx.gd                        Autoload "Sfx": every sound in the game. Most is synthesised by tools/make_audio*.py; recorded
 core/story.gd                      Autoload "Story": the campaign's narrative director. Every scene, phone call, newspaper,
@@ -394,6 +404,9 @@ ui/city_map.gd                     Hub map tab: a stylised Rio with the corridor
 ui/cutscene_player.gd              Plays one story beat (core/story.gd) on top of anything: scenes, phone calls, newspaper
 ui/debrief.gd                      After a run: what happened, what it paid, what was salvaged, what it cost.
 ui/extras_panel.gd                 Extras: joy rides (passeios) and the gallery (fotos, filmes, fatos, jornal). Used by the title
+ui/loadout_panel.gd                The garage as an RPG loadout: slots left, the car centre (camera dollies to the slot), stat
+                                   bars with ghost preview, part browser (pátio / loja / usadas), hardpoints right, saved loadouts.
+ui/stat_bars.gd                    The 8 plain-word bars (Velocidade … Peso) with green/red ghost deltas.
 ui/hub.gd                          The hub between runs, all menus: the phone (job board and route map), the garage
 ui/loading_card.gd                 Loading screen (2026-12-09, Daniel: "loading screens with splash screens: characters, cars and 
 ui/main_menu.gd                    Title screen: Continuar, Carreira (three save slots), Trampo avulso (any job, loaner build,

@@ -6,6 +6,8 @@ extends RefCounted
 ## steps. Ballistics live in WeaponSystem.SPECS; this file only says what the garage sells and
 ## how a Mk scales those numbers. Interstate '76 gave the mechanics (hardpoints, droppers), nothing else.
 
+const _Parts := preload("res://core/parts.gd")
+
 ## Hardpoints in garage order. Trigger groups are WeaponSystem's (primary / secondary / heavy).
 const MOUNTS := ["hood", "roof", "side", "rear"]
 const MOUNT_NAMES := {"hood": "Capô", "roof": "Teto", "side": "Laterais", "rear": "Traseira"}
@@ -136,7 +138,7 @@ static func payload(car: String, rf := -1) -> float:
 static func load_kg(fitted: Array) -> float:
 	var kg := 0.0
 	for w in fitted:
-		kg += float(Game.WEAPON_MASS.get(w, 0.0))
+		kg += Game.weapon_kg(str(w))
 	return kg
 
 
@@ -179,7 +181,7 @@ static func fit_to(car: String, fitted: Array) -> Array:
 	while load_kg(order) > payload(car) + 0.01:
 		var drop := ""
 		for w in order:
-			if mount_of(str(w)) != "hood" and float(Game.WEAPON_MASS.get(w, 0.0)) > 0.0:
+			if mount_of(str(w)) != "hood" and Game.weapon_kg(str(w)) > 0.0:
 				drop = str(w)
 				break
 		if drop == "":
@@ -197,7 +199,7 @@ static func refusal(car: String, fitted: Array, id: String) -> String:
 		return "sem ponto de fixação: %s" % MOUNT_NAMES[m]
 	if not class_fits(car, id):
 		return "%s só leva arma %s" % [MOUNT_NAMES[m], CLASS_NAMES.get(max_class(car, m), "")]
-	if float(Game.WEAPON_MASS.get(id, 0.0)) > payload(car) + 0.01:
+	if Game.weapon_kg(id) > payload(car) + 0.01:
 		return "pesada demais pra este chassi"
 	return ""
 
@@ -218,7 +220,7 @@ static func fit(car: String, fitted: Array, id: String) -> Array:
 	while load_kg(out) > payload(car) + 0.01:
 		var drop := ""
 		for w in out:
-			if w != id and float(Game.WEAPON_MASS.get(w, 0.0)) > 0.0:
+			if w != id and Game.weapon_kg(str(w)) > 0.0:
 				drop = str(w)
 				break
 		if drop == "":
@@ -228,8 +230,12 @@ static func fit(car: String, fitted: Array, id: String) -> Array:
 
 
 ## Spec multipliers for weapon `id` at Mk `level` (1..3), merged over the steps below it.
-static func mods(id: String, level: int) -> Dictionary:
+## `make` (a Parts gun make, "" = factory) leans the gun on top of its Mk (named-part garage).
+static func mods(id: String, level: int, make := "") -> Dictionary:
 	var out := {}
+	var mk: Dictionary = _Parts.make_mods(make) if make != "" else {}
+	for k in mk:
+		out[k] = float(mk[k])
 	var steps: Array = MK.get(id, [])
 	for i in mini(level - 1, steps.size()):
 		var d: Dictionary = steps[i][2]

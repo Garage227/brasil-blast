@@ -32,3 +32,7 @@ phases = Array[Dictionary]([{
 "flee": true
 }])
 crew_colour = Color(0.55, 0.45, 0.15, 1)
+reward = {
+"cond": 100.0,
+"id": "sig_carburacao_dupla"
+}

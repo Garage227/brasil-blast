@@ -26,11 +26,15 @@ var joyride := {}
 var pending_story := {}
 ## Narrative state (core/story.gd): {flags: {name: true}, seen: {beat: day}, choices: {beat: key}}.
 var story := {}
-const SLOTS := ["engine", "gearbox", "diff", "suspension", "tyres", "brakes", "armour"]
+## Part slots (named-part garage, 2026-12-10): the 7 of the feel spec plus two equipment slots.
+## Each holds one named part (core/parts.gd, data/parts/catalogue.tres).
+const SLOTS := ["engine", "gearbox", "diff", "suspension", "tyres", "brakes", "armour", "ram", "nitro"]
 const SLOT_NAMES := {
 	"engine": "Motor", "gearbox": "Câmbio", "diff": "Diferencial", "suspension": "Suspensão",
-	"tyres": "Pneus", "brakes": "Freios", "armour": "Blindagem",
+	"tyres": "Pneus", "brakes": "Freios", "armour": "Chapa", "ram": "Para-choque", "nitro": "Garrafa",
 }
+## The parts catalogue, preloaded by path (no class cache needed when started from the .bat).
+const Parts := preload("res://core/parts.gd")
 ## The Normal balance (prices, repairs, the tab, street money) is data: data/economy/economia.tres.
 ## These read through to it so callers keep the old names.
 ## Preloaded by path, not by class_name: a game started from the .bat (no editor scan) has no
@@ -65,8 +69,20 @@ var debt_due := 0          ## day the next instalment is due
 var debt_missed := 0
 var debt_collector := false   ## next job: a collector comes after you
 var condition := {}                 ## part -> 0..100, same keys as BBVehicle.condition
-var upgrades := {}                  ## slot -> tier 1..4
-var salvage := {}                   ## "slot:tier" -> count
+var upgrades := {}                  ## slot -> grade 1..4 of the fitted part (kept in step by _sync_grades)
+## Named-part garage (2026-12-10). The current car's fitted parts: slot -> {id, r (remendo)}.
+var parts := {}
+## O pátio: parts you own and aren't using, [{id, cond 0..100, r}]. Fitting is free.
+var stash: Array = []
+## Used stock at the ferro-velho, refreshed after each job: [{id, cond, r, price}].
+var yard: Array = []
+## Gun makes (Parts kind "weapon"): owned make ids, and the make on each gun kind ("" = factory).
+var makes_owned: Array = []
+var weapon_makes := {}
+## Two saved loadouts per car: car id -> [{name, parts: {slot: id}, weapons: [], makes: {}}, ...].
+var loadouts := {}
+## Signature parts already won (pegas, bosses): a second win pays cash instead.
+var signatures: Array = []
 var tapes: Array[String] = ["fita_do_chico"]   ## cassette tapes owned (core/car_radio.gd)
 var weapons_owned := ["mg"]
 var weapons_fitted := ["mg"]
@@ -81,7 +97,7 @@ var vanity := {}
 var completed_jobs: Array[String] = []
 var cars_owned: Array[String] = ["hero_coupe"]
 var current_car := "hero_coupe"
-var car_states := {}                ## car id -> {condition, upgrades} for the cars not in use
+var car_states := {}                ## car id -> {condition, upgrades, parts} for the cars not in use
 
 ## Every drivable car. Names and shapes are invented lookalikes; mods multiply (or add to, for
 ## keys ending in _add) the base tuning in data/tuning/hero_coupe.tres before upgrades.
@@ -135,29 +151,6 @@ const CARS := {
 			"wheelbase_add": 0.18, "com_height_add": 0.05, "inertia": 1.10, "final_drive": 1.02}},
 }
 
-## What each upgrade costs in handling (feel pass D6): no part is free.
-const UPGRADE_TRADE := {
-	"engine": "+8% de torque por nível · traseira mais solta no acelerador, +15 kg na frente",
-	"gearbox": "trocas mais rápidas, relação mais curta · arranca mais, perde final",
-	"diff": "trava mais: sai de curva tracionando · entra pior, empurra a frente",
-	"suspension": "mais firme e precisa · derrapagem chega sem aviso, pula no paralelepípedo",
-	"tyres": "+3% de aderência por nível · pneu largo: arrasto maior, derrapa menos",
-	"brakes": "+12% de freio por nível · disco mais pesado, +6 kg",
-	"armour": "+40% de chapa por nível · +80 kg e centro de massa mais alto",
-}
-
-## One signature part per car, bought once from faixa 3. Multiplies (or adds, for _add) on top of upgrades.
-const SPECIALS := {
-	"hero_coupe": {"name": "Comando bravo", "desc": "+10% de torque e +300 rpm.", "mods": {"peak_torque": 1.10, "redline_rpm_add": 300.0}},
-	"cometa_gt": {"name": "Diferencial curto", "desc": "Trava mais e sai de curva melhor.", "mods": {"diff_lock_add": 0.12, "peak_torque": 1.05}},
-	"furacao_v8": {"name": "Pneus largos", "desc": "Mais aderência pra segurar o V8.", "mods": {"peak_mu": 1.06}},
-	"viuva_negra": {"name": "Chapa dupla", "desc": "+30% de blindagem, sem perder fôlego.", "mods": {"peak_torque": 1.05}, "armour": 1.3},
-	"besouro_turbo": {"name": "Turbo caseiro", "desc": "+18% de torque. Barulhento e feliz.", "mods": {"peak_torque": 1.18}},
-	"lebre_1600": {"name": "Carburação dupla", "desc": "+15% de torque.", "mods": {"peak_torque": 1.15}},
-	"perua_brava": {"name": "Para-choque de aço", "desc": "+25% de blindagem e frente mais firme.", "mods": {"arb_front": 1.15}, "armour": 1.25},
-}
-const SPECIAL_PRICE := 9000
-const SPECIAL_TIER := 3
 var current_job := ""
 var last_result := {}               ## filled by the run, read by the debrief
 ## Player settings (user://settings.json). The picture is locked to the art bibles' look (GameRoot):
@@ -364,6 +357,16 @@ func _unlock_all() -> void:
 	debt = 0
 	weapons_owned.assign(WEAPON_MASS.keys())
 	weapons_fitted.assign(["mg", "mines", "rockets"])
+	# Every part and gun make in the pátio, one of each (named-part garage).
+	for id in Parts.all_ids():
+		var d := Parts.def(id)
+		if d.kind == "weapon":
+			if not id in makes_owned:
+				makes_owned.append(id)
+		elif not str(id).begins_with("fabrica_") and not stash.any(func(e): return str(e.id) == id) and fitted_id(str(d.slot)) != id:
+			stash.append({"id": id, "cond": 100.0, "r": false})
+			if d.brand == "assinatura" and not id in signatures:
+				signatures.append(id)
 	for id in CARS:
 		if not id in cars_owned:
 			cars_owned.append(id)
@@ -396,8 +399,7 @@ func start_joyride(dist: String, tod: String, wx: String, from_hub: bool) -> voi
 	if not from_hub:
 		reset_new_game()
 		tier = 4
-		for sl in SLOTS:
-			upgrades[sl] = 4
+		set_loaner_grade(4)
 		weapons_owned = ["mg", "mines", "oil", "smoke", "cannon", "rockets"]
 		weapons_fitted = ["mg", "oil", "rockets"]
 	else:
@@ -442,8 +444,7 @@ func delete_slot(n: int) -> void:
 ## and mines). Career state underneath stays the fresh one and is not saved meanwhile.
 func start_prologue() -> void:
 	prologue = true
-	for sl in SLOTS:
-		upgrades[sl] = 3
+	set_loaner_grade(3)
 	weapons_owned = ["mg", "mines", "rockets"]
 	weapons_fitted = weapons_owned.duplicate()
 	current_job = MissionDef.PROLOGUE
@@ -505,8 +506,7 @@ func start_quick(job_id: String) -> void:
 	save_path = "user://quick.json"
 	reset_new_game()
 	tier = def.tier
-	for sl in SLOTS:
-		upgrades[sl] = mini(def.tier, 4)
+	set_loaner_grade(mini(def.tier, 4))
 	weapons_owned = ["mg", "mines", "oil", "smoke", "cannon", "rockets"].slice(0, 1 + def.tier)
 	weapons_fitted = weapons_owned.duplicate()
 	if def.tier >= 3:
@@ -669,10 +669,13 @@ func reset_new_game() -> void:
 	condition["engine"] = 100.0
 	condition["brakes"] = 100.0
 	condition["chassis"] = 100.0
-	upgrades = {}
-	for s in SLOTS:
-		upgrades[s] = 1
-	salvage = {}
+	set_stock_parts()
+	stash = []
+	yard = []
+	makes_owned = []
+	weapon_makes = {}
+	loadouts = {}
+	signatures = []
 	tapes = ["fita_do_chico"]
 	weapons_owned = ["mg"]
 	weapons_fitted = ["mg"]
@@ -689,6 +692,7 @@ func reset_new_game() -> void:
 	last_result = {}
 	career_done = false
 	story = {"flags": {}, "seen": {}, "choices": {}}
+	_refresh_yard()
 	var st := get_node_or_null("/root/Story")
 	if st:
 		st.queue.clear()
@@ -702,44 +706,24 @@ func reset_new_game() -> void:
 const WEAPON_MASS := {"mg": 0.0, "ponto50": 55.0, "turret": 70.0, "mines": 40.0, "oil": 30.0, "smoke": 20.0, "cannon": 140.0, "rockets": 90.0, "estrepes": 25.0}
 
 
-func build_tuning() -> VehicleTuning:
+## `over` previews a change without fitting it: {slot: part id} or {"make:<gun>": make id}.
+func build_tuning(over := {}) -> VehicleTuning:
 	var t: VehicleTuning = load("res://data/tuning/hero_coupe.tres").duplicate(true)
 	var car: Dictionary = CARS.get(current_car, CARS.hero_coupe)
 	_apply_mods(t, car.mods)
 	if car.has("gears"):
 		t.gear_ratios = PackedFloat32Array(car.gears)
-	var e: int = upgrades.engine - 1
-	t.peak_torque *= 1.0 + 0.08 * e
-	t.redline_rpm += 200.0 * e
-	# D6: every part costs something in the handling.
-	t.power_oversteer += 0.025 * e
-	t.mass_stock += 15.0 * e
-	t.weight_front = clampf(t.weight_front + (0.004 if t.weight_front > 0.45 else -0.004) * e, 0.3, 0.7)
-	var gb: int = upgrades.gearbox - 1
-	t.shift_time = [0.25, 0.20, 0.15, 0.10][gb]
-	t.final_drive *= 1.0 + 0.035 * gb
-	t.diff_lock = [0.25, 0.40, 0.60, 0.75][upgrades.diff - 1]
-	t.max_steer_deg -= 0.6 * (upgrades.diff - 1)
-	var su: int = upgrades.suspension - 1
-	t.tyre_relaxation *= 1.0 - 0.1 * su
-	t.max_damper_speed *= 1.0 + 0.12 * su
-	t.ride_freq_front += 0.15 * su
-	t.ride_freq_rear += 0.15 * su
-	t.zeta_bump *= 1.0 + 0.1 * su
-	t.zeta_rebound *= 1.0 + 0.1 * su
-	t.arb_front *= 1.0 + 0.15 * su
-	t.arb_rear *= 1.0 + 0.15 * su
-	t.peak_mu += 0.03 * (upgrades.tyres - 1)
-	t.drag_coefficient *= 1.0 + 0.04 * (upgrades.tyres - 1)
-	t.rolling_resistance *= 1.0 + 0.08 * (upgrades.tyres - 1)
-	t.mass_stock += 6.0 * (upgrades.brakes - 1)
-	t.mass_stock += float(Tyres.spec(tyre_kind()).mass)
-	t.brake_torque *= 1.0 + 0.12 * (upgrades.brakes - 1)
-	var ar: int = upgrades.armour - 1
-	t.armour_mass += 80.0 * ar
+	# Named parts (2026-12-10): every slot leans the car's own tuning, capped (core/parts.gd).
+	var fitted := fitted_ids()
+	for k in over:
+		if str(k) in SLOTS:
+			fitted[k] = over[k]
+	Parts.apply(t, fitted)
+	t.mass_stock += float(Tyres.spec(_tyre_kind_of(fitted)).mass)
 	# Every gun has weight: a heavy loadout is a slower, softer-sprung car (no build clears everything).
 	for w in weapons_fitted:
-		t.armour_mass += WEAPON_MASS.get(w, 0.0)
+		var mk: String = str(over.get("make:" + str(w), weapon_makes.get(w, "")))
+		t.armour_mass += WEAPON_MASS.get(w, 0.0) + Parts.make_kg(mk)
 	for i in int(reinforce.get(current_car, 0)):
 		t.armour_mass += float(Arsenal.REINFORCE[i][4])
 	# Feel pass D3 (2026-12-04): driving assists only on Easy. Standard drives the bare car, which
@@ -755,9 +739,6 @@ func build_tuning() -> VehicleTuning:
 			t.impact_yaw_damping = 0.0
 		_:
 			t.countersteer_assist = 0.0
-	t.com_height += 0.02 * ar
-	if upgrades.get("special", 0) > 0:
-		_apply_mods(t, SPECIALS.get(current_car, {}).get("mods", {}))
 	t.upshift_rpm = t.redline_rpm - 200.0
 	return t
 
@@ -771,23 +752,10 @@ func _apply_mods(t: VehicleTuning, mods: Dictionary) -> void:
 			t.set(k, t.get(k) * mods[k])
 
 
-func armour_hp_per_facing() -> float:
-	var sp: float = SPECIALS.get(current_car, {}).get("armour", 1.0) if upgrades.get("special", 0) > 0 else 1.0
-	return 70.0 * (1.0 + 0.4 * (upgrades.armour - 1)) * sp
-
-
-func special_available() -> bool:
-	return SPECIALS.has(current_car) and upgrades.get("special", 0) == 0 and tier >= SPECIAL_TIER
-
-
-func buy_special() -> bool:
-	if not special_available() or cash < SPECIAL_PRICE:
-		return false
-	cash -= SPECIAL_PRICE
-	upgrades["special"] = 1
-	save_game()
-	changed.emit()
-	return true
+func armour_hp_per_facing(over := {}) -> float:
+	var id := str(over.get("armour", fitted_id("armour")))
+	var d := Parts.def(id)
+	return 70.0 * (float(d.armour) if d else 1.0)
 
 
 ## Cars the ferro-velho sells (those with a price), once the career reaches their tier.
@@ -820,8 +788,16 @@ func apply_to_vehicle(v: BBVehicle) -> void:
 
 
 func take_from_vehicle(v: BBVehicle) -> void:
+	# Brand wear (named parts): a racing part loses condition faster, a truck part slower.
+	var wear := {}
+	for sl in SLOTS:
+		var w := Parts.wear_of(fitted_id(sl), bool(parts.get(sl, {}).get("r", false)))
+		for k in slot_keys(sl, condition):
+			wear[k] = w
 	for k in v.condition:
-		condition[k] = v.condition[k]
+		var was := float(condition.get(k, v.condition[k]))
+		var lost := maxf(0.0, was - float(v.condition[k]))
+		condition[k] = clampf(was - lost * float(wear.get(k, 1.0)), 0.0, 100.0) if lost > 0.0 else float(v.condition[k])
 
 
 # ---------------------------------------------------------------- cars
@@ -834,17 +810,19 @@ func car_name(id := "") -> String:
 func switch_car(id: String) -> void:
 	if id == current_car or not id in cars_owned:
 		return
-	car_states[current_car] = {"condition": condition.duplicate(), "upgrades": upgrades.duplicate()}
+	car_states[current_car] = {"condition": condition.duplicate(), "upgrades": upgrades.duplicate(), "parts": parts.duplicate(true)}
 	current_car = id
 	if car_states.has(id):
 		condition = car_states[id].condition.duplicate()
-		upgrades = car_states[id].upgrades.duplicate()
+		parts = car_states[id].get("parts", {}).duplicate(true)
+		if parts.is_empty():
+			parts = _parts_from_grades(car_states[id].get("upgrades", {}))
+		_fill_stock()
 	else:
 		for k in condition:
 			condition[k] = 100.0
-		upgrades = {}            # a fresh car has none of the last one's special part or tyres
-		for s in SLOTS:
-			upgrades[s] = 1
+		set_stock_parts()        # a fresh car comes with its own factory parts
+	_sync_grades()
 	# Hardpoints differ per car (Arsenal.HARDPOINTS): what doesn't fit goes to storage.
 	weapons_fitted.assign(Arsenal.fit_to(current_car, weapons_fitted))
 	save_game()
@@ -853,39 +831,47 @@ func switch_car(id: String) -> void:
 
 # ---------------------------------------------------------------- tyres
 
-## The tyre set on the current car (Tyres.KINDS). Stored per car in its upgrades as an index
-## (1 radial, 2 run-flat, 3 blindado), with "tyre_kit_N" marking the kits it owns.
+## The tyre set on the current car (Tyres.KINDS): the fitted tyre part's kind.
 func tyre_kind() -> String:
-	return Tyres.ORDER[clampi(int(upgrades.get("tyre_kind", 1)), 1, Tyres.ORDER.size()) - 1]
+	return _tyre_kind_of(fitted_ids())
 
 
+func _tyre_kind_of(fitted: Dictionary) -> String:
+	var d := Parts.def(str(fitted.get("tyres", Parts.stock("tyres"))))
+	return str(d.tyre_kind) if d and str(d.tyre_kind) != "" and Tyres.KINDS.has(str(d.tyre_kind)) else "radial"
+
+
+## True when a tyre part of `kind` is fitted or waiting in the pátio.
 func tyre_owned(kind: String) -> bool:
-	var i := Tyres.ORDER.find(kind) + 1
-	return i == 1 or upgrades.has("tyre_kit_%d" % i)
+	if kind == "radial" or tyre_kind() == kind:
+		return true
+	return stash.any(func(e): return _is_tyre_kind(str(e.id), kind))
+
+
+func _is_tyre_kind(id: String, kind: String) -> bool:
+	var d := Parts.def(id)
+	return d != null and d.slot == "tyres" and str(d.tyre_kind) == kind
 
 
 func tyre_available(kind: String) -> bool:
-	return tier >= int(Tyres.spec(kind).tier)
+	return playtest or tier >= int(Tyres.spec(kind).tier)
 
 
-## Buy a set (if not owned) and fit it. Owned sets swap for free.
+## Fit a tyre set of `kind`: from the pátio if you have one (free), else the shop's (Intendência
+## run-flat / blindado, or a factory radial).
 func fit_tyres(kind: String) -> bool:
-	var i := Tyres.ORDER.find(kind) + 1
-	if i <= 0:
-		return false
-	if not tyre_owned(kind):
-		var price := int(Tyres.spec(kind).price)
-		if not tyre_available(kind) or cash < price:
-			return false
-		cash -= price
-		upgrades["tyre_kit_%d" % i] = 1
-		# A new set goes on new: all four tyres at 100%.
-		for id in BBVehicle.WHEEL_IDS:
-			condition["tyre_" + id] = 100.0
-	upgrades["tyre_kind"] = i
-	save_game()
-	changed.emit()
-	return true
+	if tyre_kind() == kind:
+		return true
+	for i in stash.size():
+		if _is_tyre_kind(str(stash[i].id), kind):
+			return fit_from_stash(i)
+	for id in Parts.for_slot("tyres"):
+		var d := Parts.def(id)
+		if str(d.tyre_kind) == kind and d.shop and (d.brand == "intendencia" or d.brand == "fabrica"):
+			if not tyre_available(kind):
+				return false
+			return buy_part(id)
+	return false
 
 
 # ---------------------------------------------------------------- garage
@@ -938,64 +924,355 @@ func repair_all() -> int:
 	return spent
 
 
-func upgrade_price(slot: String) -> int:
-	var next: int = upgrades[slot] + 1
-	if next > 4:
-		return -1
-	var p: int = UPGRADE_PRICE[next - 1]
-	if has_salvage(slot, next):
-		p = int(p * (1.0 - SALVAGE_DISCOUNT))
-	return p
+# ---------------------------------------------------------------- named parts (2026-12-10)
+
+## Fitted part id in `slot` on the current car.
+func fitted_id(slot: String) -> String:
+	return str(parts.get(slot, {}).get("id", Parts.stock(slot)))
 
 
-## Higher tiers come from the ferro-velho (stock gated by reputation tier) or from salvage.
-func upgrade_available(slot: String) -> bool:
-	var next: int = upgrades[slot] + 1
-	if next > 4:
+func fitted_ids() -> Dictionary:
+	var out := {}
+	for sl in SLOTS:
+		out[sl] = fitted_id(sl)
+	return out
+
+
+## Factory parts in every slot (a fresh car).
+func set_stock_parts() -> void:
+	parts = {}
+	_fill_stock()
+	_sync_grades()
+
+
+func _fill_stock() -> void:
+	for sl in SLOTS:
+		if not parts.has(sl) or not Parts.has(str(parts[sl].get("id", ""))):
+			parts[sl] = {"id": Parts.stock(sl), "r": false}
+
+
+## upgrades[slot] mirrors the fitted grade, for code that only wants a number (loaner checks, AI).
+func _sync_grades() -> void:
+	for k in upgrades.keys():
+		if not k in SLOTS:
+			upgrades.erase(k)
+	for sl in SLOTS:
+		var d := Parts.def(fitted_id(sl))
+		upgrades[sl] = int(d.grade) if d else 1
+
+
+## Loaner builds (quick jobs, the prologue, the menu's joy ride, test drivers): the default part
+## of `grade` in every slot. Nothing goes to the pátio.
+func set_loaner_grade(grade: int) -> void:
+	parts = {}
+	for sl in SLOTS:
+		parts[sl] = {"id": Parts.default_for(sl, grade), "r": false}
+	_sync_grades()
+
+
+## Old saves: a slot -> tier table becomes default parts of the same grade.
+func _parts_from_grades(u: Dictionary) -> Dictionary:
+	var out := {}
+	for sl in SLOTS:
+		out[sl] = {"id": Parts.default_for(sl, clampi(int(u.get(sl, 1)), 1, 4)), "r": false}
+	var tk := clampi(int(u.get("tyre_kind", 1)), 1, 3)
+	if tk == 2:
+		out["tyres"] = {"id": "intendencia_runflat", "r": false}
+	elif tk == 3:
+		out["tyres"] = {"id": "intendencia_blindado", "r": false}
+	return out
+
+
+## The car's condition keys that belong to a slot's part.
+static func slot_keys(slot: String, cond: Dictionary) -> Array:
+	match slot:
+		"engine":
+			return ["engine"]
+		"brakes":
+			return ["brakes"]
+		"suspension":
+			return cond.keys().filter(func(k): return str(k).begins_with("susp_"))
+		"tyres":
+			return cond.keys().filter(func(k): return str(k).begins_with("tyre_"))
+		"armour":
+			return cond.keys().filter(func(k): return str(k).begins_with("armour_"))
+	return []
+
+
+func _slot_cond(slot: String) -> float:
+	var ks := slot_keys(slot, condition)
+	if ks.is_empty():
+		return 100.0
+	var sum := 0.0
+	for k in ks:
+		sum += float(condition[k])
+	return sum / ks.size()
+
+
+## Moves the fitted part of `slot` to the pátio (with the condition it's in) and fits `entry`.
+func _swap_in(slot: String, entry: Dictionary) -> void:
+	var old: Dictionary = parts.get(slot, {"id": Parts.stock(slot), "r": false})
+	stash.append({"id": str(old.id), "cond": snappedf(_slot_cond(slot), 0.1), "r": bool(old.get("r", false))})
+	parts[slot] = {"id": str(entry.id), "r": bool(entry.get("r", false))}
+	for k in slot_keys(slot, condition):
+		condition[k] = clampf(float(entry.get("cond", 100.0)), 0.0, 100.0)
+	_sync_grades()
+
+
+## Fit stash entry `i` (free). The part it replaces goes to the pátio.
+func fit_from_stash(i: int) -> bool:
+	if i < 0 or i >= stash.size():
 		return false
-	return next <= tier + 1 or has_salvage(slot, next)
-
-
-func buy_upgrade(slot: String) -> bool:
-	if not upgrade_available(slot):
+	var e: Dictionary = stash[i]
+	var d := Parts.def(str(e.id))
+	if d == null or d.kind != "car":
 		return false
-	var p := upgrade_price(slot)
-	if p < 0 or p > cash:
-		return false
-	var next: int = upgrades[slot] + 1
-	if has_salvage(slot, next):
-		salvage["%s:%d" % [slot, next]] -= 1
-		if salvage["%s:%d" % [slot, next]] <= 0:
-			salvage.erase("%s:%d" % [slot, next])
-	cash -= p
-	upgrades[slot] = next
+	stash.remove_at(i)
+	_swap_in(str(d.slot), e)
 	save_game()
 	changed.emit()
 	return true
 
 
-func has_salvage(slot: String, t: int) -> bool:
-	return salvage.get("%s:%d" % [slot, t], 0) > 0
-
-
-func add_salvage(slot: String, t: int) -> void:
-	var key := "%s:%d" % [slot, t]
-	salvage[key] = salvage.get(key, 0) + 1
-
-
-## Sell a salvaged part to the ferro-velho.
-func sell_salvage(key: String) -> int:
-	if salvage.get(key, 0) <= 0:
+## Shop price of a new part (Intendência under the counter costs half again).
+func part_price(id: String) -> int:
+	var d := Parts.def(id)
+	if d == null:
 		return 0
-	var t := int(key.split(":")[1])
-	var price := int(UPGRADE_PRICE[t - 1] * 0.25) + 150
-	salvage[key] -= 1
-	if salvage[key] <= 0:
-		salvage.erase(key)
+	var p := float(d.price)
+	if not d.shop:
+		p *= 1.5
+	return int(round(p * econ.weapon_price_mult / 50.0)) * 50
+
+
+## What the shop sells new: shop parts up to one faixa above yours (grade 2 from faixa 1, grade 3
+## from faixa 2, never Especial); from faixa 3 a few Intendência parts come under the counter.
+func shop_parts(slot: String) -> Array:
+	var out: Array = []
+	for id in Parts.for_slot(slot):
+		if part_on_sale(id):
+			out.append(id)
+	return out
+
+
+func part_on_sale(id: String) -> bool:
+	var d := Parts.def(id)
+	if d == null or d.kind != "car" or d.brand == "assinatura" or int(d.grade) > 3 or d.price <= 0:
+		return false
+	if d.shop:
+		return playtest or int(d.faixa) <= tier
+	return d.brand == "intendencia" and (playtest or tier >= 3)      # a muamba
+
+
+## Buy a new part from the shop and fit it in one press (the old part goes to the pátio).
+func buy_part(id: String) -> bool:
+	var p := part_price(id)
+	if not part_on_sale(id) or p > cash:
+		return false
+	cash -= p
+	_swap_in(str(Parts.def(id).slot), {"id": id, "cond": 100.0, "r": false})
+	save_game()
+	changed.emit()
+	return true
+
+
+## Buy used part `i` from the pátio stock and fit it.
+func buy_yard(i: int) -> bool:
+	if i < 0 or i >= yard.size():
+		return false
+	var e: Dictionary = yard[i]
+	if int(e.price) > cash:
+		return false
+	cash -= int(e.price)
+	yard.remove_at(i)
+	_swap_in(str(Parts.def(str(e.id)).slot), e)
+	save_game()
+	changed.emit()
+	return true
+
+
+## Sell stash entry `i` to the ferro-velho.
+func sell_stash(i: int) -> int:
+	if i < 0 or i >= stash.size():
+		return 0
+	var e: Dictionary = stash[i]
+	var price := Parts.sell_price(str(e.id), float(e.get("cond", 100.0)), bool(e.get("r", false)))
+	stash.remove_at(i)
 	cash += price
 	save_game()
 	changed.emit()
 	return price
+
+
+## The ferro-velho's used stock after each job (Racer's junkyard): one part from each street brand,
+## worn 60-85%, at 40-60% of new; sometimes above your faixa; one of them a Remendo rebuild.
+func _refresh_yard() -> void:
+	yard = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s:%d:%d" % [save_path, day, tier])
+	var brands := ["faisca", "trovao", "ferrabras", "gaivota"]
+	var remendo := rng.randi() % brands.size()
+	for bi in brands.size():
+		var b: String = brands[bi]
+		var slots := Parts.brand_slots(b)
+		if slots.is_empty():
+			continue
+		var g := clampi(tier + (1 if rng.randf() < 0.3 else 0) + (1 if tier >= 3 and rng.randf() < 0.4 else 0), 2, 4)
+		var id := Parts.pick(b, str(slots[rng.randi() % slots.size()]), g, rng)
+		if id == "":
+			continue
+		var d := Parts.def(id)
+		var cond := snappedf(rng.randf_range(60.0, 85.0), 1.0)
+		var r := bi == remendo
+		var base := float(d.price) if d.price > 0 else float(UPGRADE_PRICE[clampi(int(d.grade), 1, 4) - 1])
+		var price := base * rng.randf_range(0.4, 0.6) * (Parts.REMENDO_PRICE if r else 1.0)
+		yard.append({"id": id, "cond": cond, "r": r, "price": maxi(200, int(round(price / 50.0)) * 50)})
+
+
+## A salvage line from a run as a stash entry ({id, cond, r}; old {slot, tier} lines too).
+static func salvage_entry(s: Dictionary) -> Dictionary:
+	if s.has("id"):
+		return {"id": str(s.id), "cond": float(s.get("cond", 70.0)), "r": bool(s.get("r", false))}
+	return {"id": Parts.default_for(str(s.get("slot", "engine")), clampi(int(s.get("tier", 2)), 1, 4)), "cond": 70.0, "r": true}
+
+
+## A signature part goes to the pátio once; a second win of the same one pays its worth instead.
+func give_signature(id: String) -> bool:
+	if not Parts.has(id):
+		return false
+	if id in signatures:
+		cash += 3000
+		return false
+	signatures.append(id)
+	stash.append({"id": id, "cond": 100.0, "r": false})
+	return true
+
+
+## Weight of gun `id` with its make (hardpoint payload and the car's mass).
+func weapon_kg(id: String, make := "-") -> float:
+	var mk := str(weapon_makes.get(id, "")) if make == "-" else make
+	return float(WEAPON_MASS.get(id, 0.0)) + Parts.make_kg(mk)
+
+
+## The make on gun `id` ("" = factory). Quick jobs and the prologue run factory guns.
+func weapon_make(id: String) -> String:
+	if quick_mode or prologue:
+		return ""
+	var mk := str(weapon_makes.get(id, ""))
+	return mk if mk in makes_owned else ""
+
+
+func make_price(make: String) -> int:
+	var d := Parts.def(make)
+	if d == null:
+		return 0
+	return int(round(float(d.price) * (1.5 if not d.shop else 1.0) * econ.weapon_price_mult / 50.0)) * 50
+
+
+func make_on_sale(make: String) -> bool:
+	var d := Parts.def(make)
+	if d == null or d.kind != "weapon" or make in makes_owned:
+		return false
+	if d.shop:
+		return playtest or tier >= int(d.faixa)
+	return playtest or tier >= 3
+
+
+## Buy a gun make and put it on that gun.
+func buy_make(make: String) -> bool:
+	var p := make_price(make)
+	if not make_on_sale(make) or p > cash:
+		return false
+	cash -= p
+	makes_owned.append(make)
+	return fit_make(str(Parts.def(make).slot), make)
+
+
+## Put make `make` on gun `gun` ("" back to factory). Free; refused when the payload can't take it.
+func fit_make(gun: String, make: String) -> bool:
+	if make != "" and not make in makes_owned:
+		return false
+	var was := str(weapon_makes.get(gun, ""))
+	weapon_makes[gun] = make
+	if gun in weapons_fitted and Arsenal.load_kg(weapons_fitted) > Arsenal.payload(current_car) + 0.01:
+		weapon_makes[gun] = was
+		return false
+	save_game()
+	changed.emit()
+	return true
+
+
+## Colours of the brands on the parts you can see on the car (CarUnder tints the engine's air
+## cleaner, the springs and the calipers with them).
+func brand_tints() -> Dictionary:
+	var out := {}
+	for sl in ["engine", "suspension", "brakes"]:
+		var id := fitted_id(sl)
+		if not id.begins_with("fabrica_"):
+			out[sl] = Parts.brand_colour(id)
+	return out
+
+
+## Saved loadouts (two per car): store what is fitted now.
+func save_loadout(i: int, label := "") -> void:
+	var list: Array = loadouts.get(current_car, [{}, {}])
+	while list.size() < 2:
+		list.append({})
+	var ps := {}
+	for sl in SLOTS:
+		ps[sl] = fitted_id(sl)
+	list[i] = {"name": label if label != "" else ["Briga", "Corrida"][clampi(i, 0, 1)], "parts": ps,
+		"weapons": weapons_fitted.duplicate(), "makes": weapon_makes.duplicate()}
+	loadouts[current_car] = list
+	save_game()
+	changed.emit()
+
+
+func loadout(i: int) -> Dictionary:
+	var list: Array = loadouts.get(current_car, [])
+	return list[i] if i < list.size() and typeof(list[i]) == TYPE_DICTIONARY else {}
+
+
+## Put saved loadout `i` back on: parts from the pátio (the best one of each), guns and makes you
+## own. Returns the slots it could not fill (part no longer in the pátio).
+func apply_loadout(i: int) -> Array:
+	var lo := loadout(i)
+	var missing: Array = []
+	if lo.is_empty():
+		return missing
+	for sl in SLOTS:
+		var want := str(lo.get("parts", {}).get(sl, ""))
+		if want == "" or want == fitted_id(sl):
+			continue
+		var best := -1
+		for j in stash.size():
+			if str(stash[j].id) == want and (best < 0 or float(stash[j].cond) > float(stash[best].cond)):
+				best = j
+		if best < 0:
+			missing.append(sl)
+			continue
+		var e: Dictionary = stash[best]
+		stash.remove_at(best)
+		_swap_in(sl, e)
+	var mk: Dictionary = lo.get("makes", {})
+	for g in mk:
+		if str(mk[g]) == "" or str(mk[g]) in makes_owned:
+			weapon_makes[g] = str(mk[g])
+	var ws: Array = (lo.get("weapons", []) as Array).filter(func(w): return w in weapons_owned)
+	weapons_fitted.assign(Arsenal.fit_to(current_car, ws))
+	save_game()
+	changed.emit()
+	return missing
+
+
+## The stat bars for the current build, or with one change previewed (see build_tuning's `over`).
+func loadout_stats(over := {}) -> Dictionary:
+	var t := build_tuning(over)
+	var fitted := fitted_ids()
+	for k in over:
+		if str(k) in SLOTS:
+			fitted[k] = over[k]
+	return Parts.stats(t, armour_hp_per_facing(over), _tyre_kind_of(fitted))
 
 
 ## The shop opens a weapon at its tier (Arsenal.WEAPONS); a fitted weapon takes its
@@ -1181,12 +1458,25 @@ func settle_run(result: Dictionary) -> void:
 	cash += int(result.get("scrap_cash", 0))         # scrap and takedowns are scaled where they are earned
 	cash += int(result.get("takedown_cash", 0))      # takedowns pay on the spot, job or no job
 	for s in result.get("salvage", []):
-		add_salvage(s.slot, s.tier)
+		var e := salvage_entry(s)
+		if not Parts.has(str(e.id)):
+			continue
+		if Parts.def(str(e.id)).brand == "assinatura":
+			give_signature(str(e.id))
+		else:
+			stash.append(e)
 	for w in result.get("salvage_weapons", []):
+		if Parts.has(str(w)):
+			if not str(w) in makes_owned:        # a gun make stripped from a wreck
+				makes_owned.append(str(w))
+			continue
 		if not w in weapons_owned:
 			weapons_owned.append(w)
 		elif Arsenal.WEAPONS.has(w):
 			weapon_salvage[w] = int(weapon_salvage.get(w, 0)) + 1
+	# Pega win: the rival's signature part comes with the pink slip (once).
+	if result.success and def.type == "pega" and Parts.SIGNATURE_BY_CAR.has(def.pink_slip):
+		give_signature(Parts.SIGNATURE_BY_CAR[def.pink_slip])
 	_count_run(def, result)
 	if result.get("totalled", false):
 		cash = maxi(0, cash - tow_fee())
@@ -1206,6 +1496,7 @@ func settle_run(result: Dictionary) -> void:
 				condition[k] = 100.0 - (100.0 - condition[k]) * (1.0 - keep)
 	day += 1
 	_debt_day()
+	_refresh_yard()
 	current_job = ""
 	save_game()
 	changed.emit()
@@ -1219,7 +1510,8 @@ func save_game() -> void:
 		return
 	var data := {
 		"version": 1, "cash": cash, "reputation": reputation, "tier": tier, "day": day,
-		"condition": condition, "upgrades": upgrades, "salvage": salvage,
+		"condition": condition, "upgrades": upgrades, "parts": parts, "stash": stash, "yard": yard,
+		"makes_owned": makes_owned, "weapon_makes": weapon_makes, "loadouts": loadouts, "signatures": signatures,
 		"weapons_owned": weapons_owned, "weapons_fitted": weapons_fitted,
 		"weapon_levels": weapon_levels, "weapon_salvage": weapon_salvage, "reinforce": reinforce, "stats": stats, "vanity": vanity,
 		"completed_jobs": completed_jobs, "cars_owned": cars_owned,
@@ -1277,11 +1569,10 @@ func load_game() -> bool:
 	debt_collector = bool(d.get("debt_collector", false))
 	for k in d.get("condition", {}):
 		condition[k] = float(d.condition[k])
+	var old_u := {}
 	for k in d.get("upgrades", {}):
-		upgrades[k] = int(d.upgrades[k])
-	salvage = {}
-	for k in d.get("salvage", {}):
-		salvage[k] = int(d.salvage[k])
+		old_u[k] = int(d.upgrades[k])
+	_load_parts(d, old_u)
 	tapes.assign(d.get("tapes", ["fita_do_chico"]))
 	weapons_owned.assign(d.get("weapons_owned", weapons_owned))
 	weapons_fitted.assign(d.get("weapons_fitted", weapons_fitted))
@@ -1320,9 +1611,83 @@ func load_game() -> bool:
 			c[k] = float(cs[id].condition[k])
 		for k in cs[id].get("upgrades", {}):
 			u[k] = int(cs[id].upgrades[k])
-		car_states[id] = {"condition": c, "upgrades": u}
+		var ps: Variant = cs[id].get("parts", null)
+		var pd: Dictionary = _clean_fitted(ps) if typeof(ps) == TYPE_DICTIONARY else _parts_from_grades(u)
+		if typeof(ps) != TYPE_DICTIONARY and int(u.get("special", 0)) > 0:
+			_fit_old_special(pd, str(id))
+		car_states[id] = {"condition": c, "upgrades": u, "parts": pd}
 	_sanitize()
 	return true
+
+
+## Named parts from a save; a save from before 2026-12-10 converts: each slot's tier becomes a
+## default part of that grade, a bought special becomes its signature part, tyre kits and salvage
+## go to the pátio (salvage as Remendo rebuilds).
+func _load_parts(d: Dictionary, old_u: Dictionary) -> void:
+	stash = []
+	yard = []
+	makes_owned = []
+	weapon_makes = {}
+	loadouts = {}
+	signatures = []
+	if typeof(d.get("parts")) == TYPE_DICTIONARY:
+		parts = _clean_fitted(d.parts)
+		for e in d.get("stash", []):
+			if typeof(e) == TYPE_DICTIONARY and Parts.has(str(e.get("id", ""))):
+				stash.append({"id": str(e.id), "cond": clampf(float(e.get("cond", 100.0)), 0.0, 100.0), "r": bool(e.get("r", false))})
+		for e in d.get("yard", []):
+			if typeof(e) == TYPE_DICTIONARY and Parts.has(str(e.get("id", ""))):
+				yard.append({"id": str(e.id), "cond": float(e.get("cond", 70.0)), "r": bool(e.get("r", false)), "price": int(e.get("price", 1000))})
+		makes_owned.assign((d.get("makes_owned", []) as Array).map(func(m): return str(m)))
+		var wm: Variant = d.get("weapon_makes", {})
+		if typeof(wm) == TYPE_DICTIONARY:
+			for g in wm:
+				weapon_makes[str(g)] = str(wm[g])
+		var lo: Variant = d.get("loadouts", {})
+		if typeof(lo) == TYPE_DICTIONARY:
+			loadouts = lo
+		signatures.assign((d.get("signatures", []) as Array).map(func(m): return str(m)))
+		if yard.is_empty():
+			_refresh_yard()
+		return
+	# --- migration from the tier ladder
+	parts = _parts_from_grades(old_u)
+	for i in range(2, 4):
+		if old_u.has("tyre_kit_%d" % i) and int(old_u.get("tyre_kind", 1)) != i:
+			stash.append({"id": ["", "", "intendencia_runflat", "intendencia_blindado"][i], "cond": 100.0, "r": false})
+	if int(old_u.get("special", 0)) > 0:
+		_fit_old_special(parts, str(d.get("current_car", current_car)))
+	for k in d.get("salvage", {}):
+		var bits := str(k).split(":")
+		if bits.size() == 2:
+			for n in int(d.salvage[k]):
+				stash.append({"id": Parts.default_for(bits[0], clampi(int(bits[1]), 2, 4)), "cond": 70.0, "r": true})
+	_refresh_yard()
+
+
+func _clean_fitted(src: Dictionary) -> Dictionary:
+	var out := {}
+	for sl in SLOTS:
+		var e: Variant = src.get(sl)
+		var id := str(e.get("id", "")) if typeof(e) == TYPE_DICTIONARY else ""
+		var d := Parts.def(id)
+		out[sl] = {"id": id if d and d.kind == "car" and d.slot == sl else Parts.stock(sl), "r": bool(e.get("r", false)) if typeof(e) == TYPE_DICTIONARY else false}
+	return out
+
+
+## A special bought before the named parts becomes its signature part, fitted in its slot; the
+## part it displaces goes to the pátio.
+func _fit_old_special(fitted: Dictionary, car_id: String) -> void:
+	var sig := str(Parts.SPECIAL_TO_SIGNATURE.get(car_id, ""))
+	var d := Parts.def(sig)
+	if d == null:
+		return
+	var old: Dictionary = fitted.get(d.slot, {"id": Parts.stock(d.slot)})
+	if not str(old.id).begins_with("fabrica_"):
+		stash.append({"id": str(old.id), "cond": 100.0, "r": false})
+	fitted[d.slot] = {"id": sig, "r": false}
+	if not sig in signatures:
+		signatures.append(sig)
 
 
 ## Whatever a damaged or hand-edited save says, the career stays playable.
@@ -1332,8 +1697,13 @@ func _sanitize() -> void:
 	debt = maxi(debt, 0)
 	for k in condition:
 		condition[k] = clampf(float(condition[k]), 0.0, 100.0)
-	for k in upgrades:
-		upgrades[k] = clampi(int(upgrades[k]), 1, 4)
+	_fill_stock()
+	_sync_grades()
+	stash = stash.filter(func(e): return typeof(e) == TYPE_DICTIONARY and Parts.has(str(e.get("id", ""))))
+	makes_owned = makes_owned.filter(func(m): return Parts.has(str(m)))
+	for g in weapon_makes.keys():
+		if str(weapon_makes[g]) != "" and not str(weapon_makes[g]) in makes_owned:
+			weapon_makes[g] = ""
 	weapons_owned.assign(weapons_owned.filter(func(w): return Arsenal.WEAPONS.has(w)))
 	if not "mg" in weapons_owned:
 		weapons_owned.push_front("mg")

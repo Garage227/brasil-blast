@@ -83,10 +83,12 @@ func setup(v: BBVehicle, ids: Array) -> void:
 			continue
 		# The player's guns carry their garage Mk (Arsenal.MK): a scaled copy of the spec.
 		var level := 1
+		var make := ""
 		if v.team == 0:
 			level = Game.weapon_level(id)
+			make = Game.weapon_make(id)
 		var spec: Dictionary = SPECS[id].duplicate()
-		var mods := Arsenal.mods(id, level)
+		var mods := Arsenal.mods(id, level, make)
 		for k in mods:
 			if k == "size":
 				continue

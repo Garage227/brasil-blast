@@ -23,7 +23,7 @@ func _ready() -> void:
 	Game.save_path = "user://save_shots.json"
 	Game.reset_new_game()
 	Game.cash = 9800
-	Game.add_salvage("engine", 2)
+	Game.stash.append({"id": "trovao_quatro_bocas", "cond": 72.0, "r": false})
 	Game.condition["armour_front"] = 64.0
 	Game.condition["tyre_fl"] = 71.0
 	var shots := [

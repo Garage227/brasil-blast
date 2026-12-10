@@ -374,3 +374,14 @@ Tests: `tyre_test --only=nitro` (meter, tips on the pipes, faster, boil, cool, p
   lead-in, the slow frames with whether a card was up, when the held run built, and the swap.
 - Not measured: GPU pipeline compile on the first draw of the Lapa and Porto stages (they used to
   be drawn once behind the card). Godot 4.7's ubershaders should cover it; check the Lapa cut.
+
+## 2026-12-10 Named parts on the grip baseline
+
+- Parts lean the car's own tuning with per-part caps (Parts.PART_CAP: grip ±6%, torque ±18%,
+  brakes ±20%, springs ±25%) and whole-loadout caps (grip ±10%, torque ±35%, brakes ±30%).
+- Stat bars vs the autotest drag strip (hero, 0-100): stock 9.03 s real / 9.01 s bar; Trovão Bloco
+  Bravo 7.63 / 7.51; Faísca Motor Interlagos 7.02 / 6.83; Ferrabrás Chapa de Caminhão 9.75 / 9.78;
+  Trovão Marcha Longa 9.28 / 9.35. The straight-line estimate is scaled by Parts.ACCEL_CAL 1.07.
+- Trovão Autoblocante de Rua had no measurable cost (D6): now steer_rate_in ×1.06 ("empurra na
+  entrada da curva"). parts_test fails any part with no cost.
+- Re-measure with `tools/autotest.tscn -- --only=drag --car=hero_coupe --parts=engine:<id>`.
