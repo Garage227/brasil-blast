@@ -388,8 +388,11 @@ func blocker_cap(me: Node, s: float, lat: float, v: float) -> float:
 func _blocker(me: Node, s: float, lat: float, reach: float) -> Array:
 	var best := []
 	var bd := reach
+	# Civilians and parked wrecks, plus (2026-12-10, Daniel: "I don't think they see each other")
+	# the car's own side: a hostile queues behind or goes round a teammate instead of rear-ending it.
+	var my_team: int = (me as BBVehicle).team if me is BBVehicle else -1
 	for i in traffic_info:
-		if i[0] == me or i[4] != 4:
+		if i[0] == me or (i[4] != 4 and i[4] != my_team):
 			continue
 		var ds: float = i[1] - s
 		if ds > -4.0 and ds < bd and absf(i[2] - lat) < 2.3:

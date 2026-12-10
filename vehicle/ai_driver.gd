@@ -251,6 +251,10 @@ func _drive(delta: float) -> void:
 			want_lat = _squeeze_lat
 			want_v = 5.0
 			use_point = false
+	if vehicle.team != 4 and not Feel.is_player(vehicle) and not district.traffic_info.is_empty():
+		var sep := _mate_gap(s)
+		if sep != 0.0:
+			want_lat = clampf(want_lat + sep, -District.ROAD_HALF + 1.2, District.ROAD_HALF - 1.2)
 	if _lat_cmd == INF:
 		_lat_cmd = district.lateral_of(vehicle.global_position, s)
 	var rate := clampf(90.0 / maxf(v, 1.0), 2.5, 8.0) * delta     # m/s sideways: slower at speed
@@ -387,6 +391,37 @@ var _held := 0.0
 var _squeeze_t := 0.0
 var _squeeze_lat := 0.0
 
+## Teammates alongside (2026-12-10): two hostiles side by side used to merge into each other
+## chasing the same player. Returns a lateral nudge away from the nearest one within 6 m along
+## the road and 2.8 m across, 0 when clear. Checked at 10 Hz (the list updates at 10 Hz anyway).
+var _sep_t := 0.0
+var _sep := 0.0
+func _mate_gap(s: float) -> float:
+	_sep_t -= get_physics_process_delta_time()
+	if _sep_t > 0.0:
+		return _sep
+	_sep_t = 0.1
+	_sep = 0.0
+	var me := vehicle.global_position
+	var here := INF
+	for i in district.traffic_info:
+		var c: Variant = i[0]
+		if not is_instance_valid(c) or c == vehicle or i[4] != vehicle.team:
+			continue
+		var o: Vector3 = (c as Node3D).global_position
+		if o.distance_squared_to(me) > 64.0:
+			continue
+		if here == INF:
+			here = district.lateral_of(me, s)
+		var ol: float = district.lateral_of(o, s)
+		var dl := here - ol
+		if absf(dl) < 2.8 and absf(district.offset_of(o) - s) < 6.0:
+			var push := (2.8 - absf(dl)) * (signf(dl) if absf(dl) > 0.05 else (1.0 if vehicle.get_instance_id() > (c as Node).get_instance_id() else -1.0))
+			if absf(push) > absf(_sep):
+				_sep = push
+	return _sep
+
+
 func _squeeze(delta: float, s: float, here: float, v: float) -> void:
 	if _squeeze_t > 0.0:
 		_squeeze_t -= delta
@@ -514,6 +549,42 @@ func _intercept_point() -> Vector3:
 	return target.global_position + target.linear_velocity * 0.35
 
 
+## Check fire (2026-12-10): a teammate within 2.2 m of the line to the target and nearer than it
+## holds the trigger, so a squad stops shooting its own front car. Re-checked every 0.2 s.
+var _los_t := 0.0
+var _los_block := false
+func _mate_in_line(delta: float) -> bool:
+	_los_t -= delta
+	if _los_t > 0.0:
+		return _los_block
+	_los_t = 0.2
+	_los_block = false
+	if district == null or Feel.is_player(vehicle):
+		return false
+	var a := vehicle.global_position
+	var b := target.global_position
+	var ab := b - a
+	var len2 := ab.length_squared()
+	if len2 < 1.0:
+		return false
+	for i in district.traffic_info:
+		var c: Variant = i[0]
+		if not is_instance_valid(c) or c == vehicle or c == target or i[4] != vehicle.team:
+			continue
+		var o: Vector3 = (c as Node3D).global_position
+		var u := (o - a).dot(ab) / len2
+		if u <= 0.0 or u >= 1.0:
+			continue
+		if (a + ab * u).distance_to(o) < 2.2:
+			_los_block = true
+			mate_holds += 1
+			break
+	return _los_block
+
+
+static var mate_holds := 0          ## tests and the trace: how often fire was held for a teammate
+
+
 ## Passenger fire in bursts with lead and spread.
 var _cannon_cd := 1.5
 var _aim_err := Vector3.ZERO
@@ -540,7 +611,7 @@ func _attack(dist: float, delta: float) -> void:
 	_cannon_cd -= delta
 	if weapons.heavy_sel == "cannon" and dist < 30.0 and _cannon_cd <= 0.0:
 		var la := vehicle.global_transform.affine_inverse() * target.global_position
-		if absf(la.z) < 5.0:
+		if absf(la.z) < 5.0 and not _mate_in_line(delta):
 			weapons.aim_point = target.global_position
 			weapons.fire_heavy = true
 			_cannon_cd = _rng.randf_range(3.5, 5.0)
@@ -557,4 +628,4 @@ func _attack(dist: float, delta: float) -> void:
 	var rel := target.linear_velocity - vehicle.linear_velocity
 	_aim_err = _aim_err.lerp(Vector3(_rng.randfn(0, 1), _rng.randfn(0, 0.3), _rng.randfn(0, 1)) * (1.0 + target.angular_velocity.length() * 3.0) * Game.enemy_aim_error() * aim_mult * (0.6 + dist / 45.0), delta * 2.0)
 	weapons.aim_point = target.global_position + rel * t + Vector3.UP * 0.3 + _aim_err
-	weapons.fire_primary = _burst > 0.0
+	weapons.fire_primary = _burst > 0.0 and not _mate_in_line(delta)

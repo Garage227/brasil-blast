@@ -137,6 +137,8 @@ func setup(v: BBVehicle, ids: Array) -> void:
 					gunner.position = Vector3(0, -1.04, 0.48)
 					(w.pivot as Node3D).get_parent().add_child(gunner)
 					w.gunner = gunner
+					v.set_meta("bed_gunner", gunner)     # Mayhem throws him off on wrecks, flips, blasts
+					v.set_meta("bed_ws", self)
 			"smg":
 				w.muzzle = Vector3(0.55, g + 1.15, -0.2)
 				w.pivot = null
@@ -341,13 +343,32 @@ func _aim_visual(w: Dictionary, dir: Vector3, xf: Transform3D) -> void:
 		var gn := w.gunner as Node3D
 		var off := Vector3(0, -1.04 + 0.0, 0.48).rotated(Vector3.UP, yaw)
 		gn.position = (p.position) + off
-		gn.rotation = Vector3(0.0, yaw, 0.0)
+		# He rides the bed: leans back as the car accelerates, forward under braking, outward in
+		# turns (2026-12-10). Smoothed acceleration in the car's frame, a few degrees at most.
+		var dt := maxf(get_physics_process_delta_time(), 0.001)
+		var lv := vehicle.linear_velocity if vehicle else Vector3.ZERO
+		var acc := (lv - Vector3(w.get("pv", lv))) / dt
+		w["pv"] = lv
+		var la := xf.basis.inverse() * acc
+		var lean: Vector2 = Vector2(w.get("lean", Vector2.ZERO)).lerp(Vector2(clampf(-la.z * 0.012, -0.22, 0.22), clampf(-la.x * 0.014, -0.25, 0.25)), clampf(dt * 6.0, 0.0, 1.0))
+		w["lean"] = lean
+		gn.basis = Basis(Vector3.FORWARD, lean.y) * Basis(Vector3.RIGHT, lean.x) * Basis(Vector3.UP, yaw)
 		# GPU clip (people_gpu GUNNER): braced at the grips, shaking while the gun runs.
 		var firing := 1 if fire_primary and int(w.get("ammo", 1)) != 0 else 0
 		if int(gn.get_meta("firing", -1)) != firing and gn is MultiMeshInstance3D:
 			gn.set_meta("firing", firing)
 			var gmi := gn as MultiMeshInstance3D
 			_GPU.set_clip(gmi, _GPU.clip_data(gmi.multimesh.mesh as ArrayMesh, "gunner_fire" if firing else "gunner", randf() * 2.0))
+
+
+## The bed gunner was thrown off (Mayhem): the bed gun falls silent and stays where it points.
+func gunner_lost() -> void:
+	for id in weapons:
+		var w: Dictionary = weapons[id]
+		if w.has("gunner"):
+			w.ammo = 0
+			w.erase("gunner")
+	ammo_changed.emit()
 
 
 ## World muzzle of a pivoted gun: the barrel tip, following where the gun points.

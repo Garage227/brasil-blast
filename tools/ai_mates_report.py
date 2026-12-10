@@ -5,7 +5,7 @@ Usage: python tools/ai_mates_report.py <trace.jsonl.gz or folder> [...]
 Per run (hostile = NPC on a team other than the player's 0 and civilians' 4):
   ff_hits     hits one hostile landed on a hostile of the same team (crashes + bullets), dmg sum
   ff_wrecks   hostiles wrecked by their own side
-  touch/min   samples where two same-team hostiles are within 3.6 m (bumper to bumper), per car-minute
+  touch/min   samples where two moving (>10 km/h) same-team hostiles are within 3.6 m (bumper to bumper), per car-minute
   stack/min   samples where two same-team hostiles sit in one lane within 12 m, one behind the other
               (a queue: the back one is wasted), per car-minute
   same_tac    share of samples where two engaged hostiles within 40 m of the player run the same
@@ -13,7 +13,7 @@ Per run (hostile = NPC on a team other than the player's 0 and civilians' 4):
   dec/min     tactic changes per car-minute (twitchy if high)
 Written for the 2026-12-10 balancing pass (Daniel: "I don't think they see each other").
 """
-import gzip, json, math, os, sys
+import gzip, json, math, os, sys, zlib
 from collections import defaultdict
 
 CONTACT = {"ram", "pit", "block", "box_side"}
@@ -75,14 +75,15 @@ def report(path):
                 pa, pb = a["pos"], b["pos"]
                 dx, dz = pa[0] - pb[0], pa[2] - pb[2]
                 d = math.hypot(dx, dz)
-                if d < 3.6:
+                moving = a.get("kmh", 0) > 10 and b.get("kmh", 0) > 10
+                if d < 3.6 and moving:      # parked or spawn-overlapped cars don't count
                     touch += 1
                 # same lane, one behind the other: separation mostly along a's heading
                 yaw = math.radians(a.get("yaw", 0))
                 fx, fz = -math.sin(yaw), -math.cos(yaw)
                 along = abs(dx * fx + dz * fz)
                 side = abs(dx * fz - dz * fx)
-                if d < 12.0 and side < 1.8 and along > 3.0:
+                if d < 12.0 and side < 1.8 and along > 3.0 and moving:
                     stack += 1
                 if a.get("d", 999) < 40 and b.get("d", 999) < 40:
                     pairs_engaged += 1
@@ -110,7 +111,7 @@ def main(args):
     for f in files:
         try:
             r = report(f)
-        except (OSError, EOFError) as e:
+        except (OSError, EOFError, zlib.error) as e:
             print(f"# skip {f}: {e}")
             continue
         if r["car_min"] <= 0:
