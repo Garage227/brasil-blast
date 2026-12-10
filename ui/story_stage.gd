@@ -55,7 +55,11 @@ var _fov_to := 55.0
 var _cover := false               ## auto coverage: master, then the speaker's single
 var _line_n := 0
 var _single_of: Node3D = null
-var _master := {}                 ## the master setup, to cut back to
+var _master := {}                 ## the master setup, to cut back to (with its cull mask)
+## Cull masks: outside shots hide the cockpit cabin (layer 4), the cockpit shot hides the car's
+## own greenhouse shell (2); both hide the door-mirror heads (8). Every cut sets one of them.
+const EXTERIOR_MASK := 0xFFFFF & ~(4 | 8)
+const COCKPIT_MASK := 0xFFFFF & ~(2 | 8)
 var _tod := "dusk"
 var _props: Array[Node3D] = []
 var frozen := false
@@ -840,6 +844,7 @@ func _cut_master() -> void:
 	_fov_from = _master.fov0
 	_fov_to = _master.fov1
 	_move = _master.move
+	cam.cull_mask = int(_master.get("mask", EXTERIOR_MASK))
 	cam.fov = _fov_from
 	cam.global_transform = _cam_from
 	_t = 0.0
@@ -911,6 +916,10 @@ func _single(p: Node3D) -> void:
 	_fov_to = fov
 	_move = "push"
 	cam.fov = fov
+	# A single is always from outside. Without this, a cockpit master left the cockpit mask on,
+	# and the stage car showed its cabin pillars and headliner where its roof shell should be
+	# (Daniel 2026-12-10, "that thing on top of the car").
+	cam.cull_mask = EXTERIOR_MASK
 	cam.global_transform = _cam_from
 	_t = 0.0
 	_key_light(_tod, p)
@@ -1016,6 +1025,7 @@ func _camera_oficina(kv: Dictionary) -> void:
 		_insert(kv)
 	elif str(kv.get("face", "")) != "off":
 		_face_people(_cam_from.origin)
+	cam.cull_mask = EXTERIOR_MASK
 	cam.global_transform = _cam_from
 	_t = 0.0
 
@@ -1024,7 +1034,7 @@ func _camera(kv: Dictionary) -> void:
 	_camera_setup(kv)
 	var cn := str(kv.get("cam", "wide"))
 	if cn != "single" and cn != "insert":
-		_master = {"from": _cam_from, "to": _cam_to, "fov0": _fov_from, "fov1": _fov_to, "move": _move}
+		_master = {"from": _cam_from, "to": _cam_to, "fov0": _fov_from, "fov1": _fov_to, "move": _move, "mask": cam.cull_mask}
 	if cn != "insert":
 		_cover = str(kv.get("cover", "auto")) != "off" and _people.size() >= 2 \
 			and cn in ["wide", "low", "side", "front", "close", "phone", "single", "orelhao", "orelhao_wide"]
@@ -1032,7 +1042,7 @@ func _camera(kv: Dictionary) -> void:
 		var sp := _camera_kv_single
 		_camera_kv_single = null
 		if _master.is_empty():
-			_master = {"from": _cam_from, "to": _cam_to, "fov0": _fov_from, "fov1": _fov_to, "move": _move}
+			_master = {"from": _cam_from, "to": _cam_to, "fov0": _fov_from, "fov1": _fov_to, "move": _move, "mask": cam.cull_mask}
 		_single(sp)
 
 
@@ -1127,7 +1137,7 @@ func _camera_setup(kv: Dictionary) -> void:
 	if str(kv.get("cam", "")) == "insert":
 		_insert(kv)
 	# The player's own cabin shell (layer 2) is hidden in the cockpit, like CarCameras does.
-	cam.cull_mask = (0xFFFFF & ~(2 | 8)) if _cockpit and str(kv.get("cam", "")) == "cockpit" else (0xFFFFF & ~(4 | 8))
+	cam.cull_mask = COCKPIT_MASK if _cockpit and str(kv.get("cam", "")) == "cockpit" else EXTERIOR_MASK
 	if str(kv.get("face", "")) != "off":
 		_face_people(_cam_from.origin)
 	cam.global_transform = _cam_from
