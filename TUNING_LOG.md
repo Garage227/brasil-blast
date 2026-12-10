@@ -353,3 +353,24 @@ The meter moved off CombatDirector into a per-car bottle, `vehicle/nitro.gd`; ev
 Pega rivals carry a full bottle: a tranco off the line, bursts on straights when behind, never into a bend, never to the boil.
 FX: flame cones, glow, embers and boil steam out of every tailpipe the car art registers (`CarParts.exhaust_tip`); backfire pops use the same tips. Sounds from `tools/make_nitro_audio.py`.
 Tests: `tyre_test --only=nitro` (meter, tips on the pipes, faster, boil, cool, pad latch, raspão) PASS; autotest PASS; aterro_pega loop run won.
+
+## 2026-12-10 — no loading card before the opening (Daniel: "We dont really need a loading screen before the opening cinematic")
+- The 2026-12-09 card covered ~10 s of main-thread work: the three opening stages (aterro 2.4 s,
+  lapa 2.2 s, porto 0.7 s), the cast and cars of the shots, and the held cold open (6 s, of which
+  4.8 s is `_prewarm` painting car templates). Headless numbers on Daniel's PC.
+- Now: the "Rio de Janeiro, 1974" title types and holds while the first stage builds (~3.5 s),
+  then the film runs. `core/bg_build.gd` builds lapa, porto and the cold open's district on one
+  worker thread (`District.build_detached`, `RioSkyline.build`); RetroMaterials and PixelPaint's
+  font cache are locked for it. A worker's RenderingServer calls wait for the main frame, so a
+  district takes ~11 s of wall time there, but main frames stay at 16 ms. Order and timing in the
+  opening: lapa ready ~12 s into the film (needed at 20 s), porto ~23 s (needed 36 s), the cold
+  open's ~35 s (needed 48 s). A shot whose district isn't ready waits for it (slow PC only).
+- Main-thread work goes in the still frames of the cards (freeze + card, the music plays on):
+  car paint templates (`RunController.paint_jobs`) in O Bigode / Trovão Black, the held cold open in
+  the Major Sousa card (it built at 52 s of 74). The cut into the cockpit is 5 ms.
+- Skipping the opening: the worker stops at its next phase, the loading card goes up at once and
+  the run loads the normal way after it (13 s when skipped 12 s in, worst case).
+- Test: `tools/opening_live_test.tscn` (headless; `-- --skip=<s>` to skip at a time) prints the
+  lead-in, the slow frames with whether a card was up, when the held run built, and the swap.
+- Not measured: GPU pipeline compile on the first draw of the Lapa and Porto stages (they used to
+  be drawn once behind the card). Godot 4.7's ubershaders should cover it; check the Lapa cut.

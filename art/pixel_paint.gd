@@ -29,6 +29,7 @@ var rng := RandomNumberGenerator.new()
 ## Lettering set in a real typeface, stamped after the page is scaled up (texture_hi).
 var _labels: Array = []
 static var _font_cache := {}
+static var _font_lock := Mutex.new()   ## districts paint signs on a worker thread (BgBuild)
 
 const SIGN_FONT := "res://art/fonts/SairaCondensed-Bold.ttf"
 
@@ -189,6 +190,7 @@ static func text_hi_width(s: String, height: float, font := SIGN_FONT) -> float:
 
 
 static func _font_rid(path: String) -> RID:
+	_font_lock.lock()
 	if not _font_cache.has(path):
 		var f: FontFile = load(path) as FontFile if ResourceLoader.exists(path) else null
 		if f == null:
@@ -201,7 +203,9 @@ static func _font_rid(path: String) -> RID:
 		_font_cache[path + "#f"] = f
 		var rids: Array[RID] = f.get_rids()
 		_font_cache[path] = rids[0]
-	return _font_cache[path]
+	var rid: RID = _font_cache[path]
+	_font_lock.unlock()
+	return rid
 
 
 ## Glyph run at `px` em size: indices, pen positions, width, ascent.

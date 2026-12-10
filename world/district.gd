@@ -127,7 +127,44 @@ const POINTS := {
 }
 
 
+## Background build (Daniel 2026-12-10: "We dont really need a loading screen before the opening
+## cinematic"): BgBuild calls build_detached() on a worker thread before the district enters the
+## tree, so the opening plays while the city is built; _ready then has nothing left to do.
+var _prebuilt := false
+var _detached := false
+var _props_finish := false
+## Set (by BgBuild) to stop a detached build at its next phase; the half-built district is thrown away.
+static var abort_detached := false
+
+
+func _aborted() -> bool:
+	return _detached and abort_detached
+
+
+func build_detached() -> void:
+	_detached = true
+	_build()
+	if _props_finish and props:
+		props.finish()
+	_detached = false
+	_prebuilt = not abort_detached
+
+
+## Path maths before the district is in the tree: its own transform stands in for the global one.
+func _tg(p: Vector3) -> Vector3:
+	return to_global(p) if is_inside_tree() else transform * p
+
+
+func _tl(p: Vector3) -> Vector3:
+	return to_local(p) if is_inside_tree() else transform.affine_inverse() * p
+
+
 func _ready() -> void:
+	if not _prebuilt:
+		_build()
+
+
+func _build() -> void:
 	_rng.seed = hash(district_id)
 	_deco.seed = hash(district_id) + 5
 	_build_curve()
@@ -137,7 +174,9 @@ func _ready() -> void:
 	kit = CityKit.new(hash(district_id) + 11)
 	palms = EnvKit.new()
 	_ground()
+	if _aborted(): return
 	_road()
+	if _aborted(): return
 	_walls()
 	match district_id:
 		"lapa":
@@ -156,8 +195,10 @@ func _ready() -> void:
 			_niteroi_scenery()
 		_:
 			_aterro_scenery()
+	if _aborted(): return
 	_features()
 	_tunnel()
+	if _aborted(): return
 	_commit_chunks()
 	if detail:
 		_gst.generate_normals()
@@ -178,6 +219,8 @@ func _ready() -> void:
 	var sky := RioSkyline.new()
 	sky.district = self
 	add_child(sky)
+	if _detached:
+		sky.build()
 
 
 # ---------------------------------------------------------------- path queries
@@ -204,7 +247,7 @@ func _build_curve() -> void:
 
 
 func offset_of(world_pos: Vector3) -> float:
-	return curve.get_closest_offset(to_local(world_pos))
+	return curve.get_closest_offset(_tl(world_pos))
 
 
 func forward_at(s: float) -> Vector3:
@@ -221,7 +264,7 @@ func right_at(s: float) -> Vector3:
 
 func point_at(s: float, lateral := 0.0) -> Vector3:
 	var c := curve.sample_baked(clampf(s, 0.0, length))
-	return to_global(c + right_at(s) * lateral)
+	return _tg(c + right_at(s) * lateral)
 
 
 func frame_at(s: float, lateral := 0.0, height := 0.0) -> Transform3D:
@@ -474,7 +517,10 @@ func _street_props() -> Node3D:
 		_prng.seed = hash(district_id) + 77
 		add_child(props)
 		props.set_night(_night)
-		props.finish.call_deferred()
+		if _detached:
+			_props_finish = true          # finished at the end of build_detached, on the worker
+		else:
+			props.finish.call_deferred()
 	return props
 
 
@@ -687,10 +733,10 @@ func _road_body() -> void:
 	var s := 0.0
 	while s < length:
 		var e := minf(s + 3.0, length)
-		var a0 := to_local(point_at(s, -w))
-		var a1 := to_local(point_at(s, w))
-		var b0 := to_local(point_at(e, -w))
-		var b1 := to_local(point_at(e, w))
+		var a0 := _tl(point_at(s, -w))
+		var a1 := _tl(point_at(s, w))
+		var b0 := _tl(point_at(e, -w))
+		var b1 := _tl(point_at(e, w))
 		faces.append_array([a0, b0, b1, a0, b1, a1])
 		s = e
 	var sb := StaticBody3D.new()
@@ -2750,10 +2796,10 @@ func _bevel_kerb(s0: float, s1: float, half_fn: Callable, h: float, ramp: float,
 		var hw: float = st[1]
 		var up := Vector3.UP * float(st[2])
 		secs.append([
-			to_local(point_at(st[0], -hw - ramp) + sink),
-			to_local(point_at(st[0], -hw) + up),
-			to_local(point_at(st[0], hw) + up),
-			to_local(point_at(st[0], hw + ramp) + sink)])
+			_tl(point_at(st[0], -hw - ramp) + sink),
+			_tl(point_at(st[0], -hw) + up),
+			_tl(point_at(st[0], hw) + up),
+			_tl(point_at(st[0], hw + ramp) + sink)])
 	var faces := PackedVector3Array()
 	for k in secs.size() - 1:
 		var p: Array = secs[k]
@@ -2837,7 +2883,7 @@ func _prop(p: Vector3, barrel: bool) -> void:
 	rb.can_sleep = true
 	rb.sleeping = true
 	add_child(rb)
-	rb.global_position = p + Vector3.UP * (shape.height * 0.5 + 0.01)
+	rb.position = _tl(p + Vector3.UP * (shape.height * 0.5 + 0.01))
 
 
 ## Tunnel mouth into the hill at the end of the corridor, TUNNEL_DEPTH before the end wall.

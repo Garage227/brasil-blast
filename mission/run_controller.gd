@@ -14,6 +14,7 @@ signal ended(result: Dictionary)
 const _JOB_MODS := preload("res://mission/job_mods.gd")
 const _LOD := preload("res://render/lod.gd")
 const _CIV := preload("res://mission/civilians.gd")
+const _BG := preload("res://core/bg_build.gd")
 const _STIM := preload("res://mission/stimuli.gd")
 const _AI_TRACE := preload("res://mission/ai_trace.gd")
 const _AI_OVERLAY := preload("res://ui/ai_overlay.gd")
@@ -180,7 +181,9 @@ func _ready() -> void:
 		zone.zone_id = def.layout
 		district = zone
 	else:
-		district = District.new()
+		# Built on a worker while the opening played (core/bg_build.gd), when there is one.
+		var pre: District = _BG.take("run:" + def.district)
+		district = pre if pre else District.new()
 	district.name = "District"
 	district.district_id = def.district
 	add_child(district)
@@ -531,6 +534,44 @@ func _prewarm() -> void:
 	holder.name = "Prewarm"
 	holder.process_mode = Node.PROCESS_MODE_DISABLED
 	add_child(holder)
+	var jobs := paint_jobs(def)
+	for j in jobs:
+		var key := "%s|%.3f|%.3f|%s" % [j[0], (j[1] as VehicleTuning).size.x, (j[1] as VehicleTuning).wheel_radius, (j[2] as Color).to_html()]
+		if _warmed.has(key):
+			continue
+		_warmed[key] = true
+		var v := BBVehicle.new()
+		v.tuning = j[1]
+		v.model_kind = j[0]
+		v.body_color = j[2]
+		v.team = j[3]
+		v.freeze = true
+		v.position = Vector3(0.0, -4000.0 - 20.0 * holder.get_child_count(), 0.0)
+		holder.add_child(v)
+	# Effects: their textures/meshes are built on first use, and adding them to the tree here
+	# lets the renderer compile their pipelines during the load instead of at the first blast.
+	if not _warmed.has("fx"):
+		_warmed["fx"] = true
+		var at := Vector3(0.0, -3000.0, 0.0)
+		Effects.soft_smoke_mat()
+		Effects.fireball(holder, at)
+		Effects.embers(holder, at)
+		Effects.billow(holder, at)
+		Effects.billow(holder, at, 1.0, false)
+		Effects.sparks(holder, at)
+		Effects.sparks(holder, at, false)
+		Effects.tyre_puff(holder, at)
+		Effects.crash_debris(holder, at, 30.0)
+		Effects.glass_burst(holder, at)
+		holder.add_child(Effects.smoke_column())
+		holder.add_child(Effects.engine_fire())
+	holder.queue_free()
+
+
+## Every car paint the job can put on the road (traffic colours, bosses and crews, enemies,
+## the crew): [model, tuning, colour, team]. The opening bakes their paint templates in its
+## still frames (BgBuild jobs) so the held cold open's _prewarm finds them done.
+static func paint_jobs(def: MissionDef) -> Array:
 	var jobs := []
 	# Every traffic colour: CarArt bakes a template per model and paint (~100-180 ms cloud each), so
 	# the first car of each new colour was a mid-drive stall (perf pass 2026-12-09).
@@ -571,37 +612,7 @@ func _prewarm() -> void:
 			var ctune: VehicleTuning = Traffic.scaled_tuning(Traffic.KINDS[rs.body]) if str(rs.get("body", "")) != "" else load("res://data/tuning/hero_coupe.tres")
 			var cc: Array = rs.get("colour", [0.8, 0.8, 0.8])
 			jobs.append([str(rs.get("model", "sedan")), ctune, Color(cc[0], cc[1], cc[2]), 4])
-	for j in jobs:
-		var key := "%s|%.3f|%.3f|%s" % [j[0], (j[1] as VehicleTuning).size.x, (j[1] as VehicleTuning).wheel_radius, (j[2] as Color).to_html()]
-		if _warmed.has(key):
-			continue
-		_warmed[key] = true
-		var v := BBVehicle.new()
-		v.tuning = j[1]
-		v.model_kind = j[0]
-		v.body_color = j[2]
-		v.team = j[3]
-		v.freeze = true
-		v.position = Vector3(0.0, -4000.0 - 20.0 * holder.get_child_count(), 0.0)
-		holder.add_child(v)
-	# Effects: their textures/meshes are built on first use, and adding them to the tree here
-	# lets the renderer compile their pipelines during the load instead of at the first blast.
-	if not _warmed.has("fx"):
-		_warmed["fx"] = true
-		var at := Vector3(0.0, -3000.0, 0.0)
-		Effects.soft_smoke_mat()
-		Effects.fireball(holder, at)
-		Effects.embers(holder, at)
-		Effects.billow(holder, at)
-		Effects.billow(holder, at, 1.0, false)
-		Effects.sparks(holder, at)
-		Effects.sparks(holder, at, false)
-		Effects.tyre_puff(holder, at)
-		Effects.crash_debris(holder, at, 30.0)
-		Effects.glass_burst(holder, at)
-		holder.add_child(Effects.smoke_column())
-		holder.add_child(Effects.engine_fire())
-	holder.queue_free()
+	return jobs
 
 
 func _spawn_enemy(kind: String, offset: float, lane: float, role: String, model := "", colour: Variant = null, xf: Variant = null) -> BBVehicle:
