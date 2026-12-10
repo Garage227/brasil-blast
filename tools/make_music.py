@@ -281,14 +281,29 @@ def render(name, cue, sf2):
     if name == "abertura":
         loop = out                      # scored to picture: keep the ring-out, no loop
     
+    # The room echo, compressor and loudnorm run on three copies of the loop end to end and the
+    # middle copy is kept, so the effects see the loop as circular: no echo tail past the bar line
+    # (that tail used to make every cue 89 ms too long, a hiccup at each loop) and no seam.
+    # tools/fix_loops.py checks the result (audio rebuild 2026-12-10).
     raw = os.path.join("/tmp", f"bb_{name}.f32")
-    loop.astype(np.float32).tofile(raw)
+    src = loop if name == "abertura" else np.concatenate([loop, loop, loop])
+    src.astype(np.float32).tofile(raw)
     dst = os.path.join(OUT, f"music_{name}{'_calm' if STEM == 'calm' else ''}.ogg")
     flt = ("aecho=0.9:0.55:31|53|89:0.22|0.16|0.11,"          # small studio room, 70s dry-ish
            "acompressor=threshold=-18dB:ratio=2.5:attack=15:release=180,"
-           "loudnorm=I=-16:TP=-1.5:LRA=9")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", raw,
-                    "-af", flt, "-ar", str(SR), "-c:a", "libvorbis", "-q:a", "5", dst], check=True)
+           "loudnorm=I=-16:TP=-1.5:LRA=9:linear=true")
+    if name == "abertura":
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", raw,
+                        "-af", flt, "-ar", str(SR), "-c:a", "libvorbis", "-q:a", "5", dst], check=True)
+    else:
+        mid = os.path.join("/tmp", f"bb_{name}_mid.f32")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", raw,
+                        "-af", flt, "-ar", str(SR), "-f", "f32le", mid], check=True)
+        y = np.fromfile(mid, dtype=np.float32).reshape(-1, 2)[n:2 * n]
+        y.tofile(raw)
+        os.remove(mid)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", raw,
+                        "-c:a", "libvorbis", "-q:a", "5", dst], check=True)
     os.remove(raw)
     print(f"music_{name}.ogg {length:.1f}s ({len(s.ev)//2} notes)")
 

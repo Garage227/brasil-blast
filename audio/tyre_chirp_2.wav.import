@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://3y5p8gsah3kf"
-path="res://.godot/imported/music_oficina.wav-78aa32588726a8ea8e8d0840d0088201.sample"
+uid="uid://b3nht6ag0ycwq"
+path="res://.godot/imported/tyre_chirp_2.wav-926e55c3f95a6e3d0a7225129d6ff57a.sample"
 
 [deps]
 
-source_file="res://audio/music_oficina.wav"
-dest_files=["res://.godot/imported/music_oficina.wav-78aa32588726a8ea8e8d0840d0088201.sample"]
+source_file="res://audio/tyre_chirp_2.wav"
+dest_files=["res://.godot/imported/tyre_chirp_2.wav-926e55c3f95a6e3d0a7225129d6ff57a.sample"]
 
 [params]
 

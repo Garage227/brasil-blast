@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://nd6yy0h5htqk"
-path="res://.godot/imported/cabin_road.wav-4fd1aabe82f448ec3269b6966a93f37e.sample"
+uid="uid://cpeudhtwd4hd1"
+path="res://.godot/imported/road_cobble.wav-a4433e5237a838318346a53bdf7ff712.sample"
 
 [deps]
 
-source_file="res://audio/cabin_road.wav"
-dest_files=["res://.godot/imported/cabin_road.wav-4fd1aabe82f448ec3269b6966a93f37e.sample"]
+source_file="res://audio/road_cobble.wav"
+dest_files=["res://.godot/imported/road_cobble.wav-a4433e5237a838318346a53bdf7ff712.sample"]
 
 [params]
 

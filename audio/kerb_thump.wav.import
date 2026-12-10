@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://bu58wxk4lqa38"
-path="res://.godot/imported/tyre_squeal.wav-7e43bcf14678b363fcb4564bf66fa5d4.sample"
+uid="uid://csph0thaowdyn"
+path="res://.godot/imported/kerb_thump.wav-6592d953926c62fd107422156b04800a.sample"
 
 [deps]
 
-source_file="res://audio/tyre_squeal.wav"
-dest_files=["res://.godot/imported/tyre_squeal.wav-7e43bcf14678b363fcb4564bf66fa5d4.sample"]
+source_file="res://audio/kerb_thump.wav"
+dest_files=["res://.godot/imported/kerb_thump.wav-6592d953926c62fd107422156b04800a.sample"]
 
 [params]
 

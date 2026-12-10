@@ -164,4 +164,4 @@ if __name__ == "__main__":
     gun("mg_shot", 110, (1400, 4800), 0.22, 3200, 1.0)
     gun("turret_shot", 80, (900, 3600), 0.30, 2600, 1.4)
     gun("smg_shot", 170, (1800, 6000), 0.14, 3800, 0.7)
-    bullet_hit(); impact(); mine_drop(); tyre_squeal(); wind(); siren()
+    bullet_hit(); impact(); mine_drop()   # tyres, wind: make_tyre_audio.py; siren: make_siren.py (2026-12-10)
