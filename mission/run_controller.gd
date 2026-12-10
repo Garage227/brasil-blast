@@ -1420,7 +1420,7 @@ func _pad_back(delta: float) -> void:
 		_back_fired = false
 
 
-## Pad LB (Moderno): a tap turns the radio dial, holding it 0.5 s skips the tape's song.
+## Pad B (Moderno): a tap turns the radio dial, holding it 0.5 s skips the tape's song.
 ## Pad View (Moderno): holding it 0.6 s rights the car, a tap repeats the objective.
 var _hold_t := {}
 var _hold_fired := {}

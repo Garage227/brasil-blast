@@ -459,7 +459,7 @@ func _pad_section(vb: Control) -> void:
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 8)
 	vb.add_child(row)
-	for o in [["moderno", "Moderno (gatilhos dirigem, A/B/X atiram)"], ["classico", "Clássico (RB/LB atiram, A freio de mão)"]]:
+	for o in [["moderno", "Moderno (gatilhos dirigem, RB/LB atiram)"], ["classico", "Clássico (RB/LB atiram, A freio de mão)"]]:
 		var b := UIStyle.button(o[1], func():
 			Game.settings["pad_layout"] = o[0]
 			GameInput.apply_pad_bindings()
@@ -482,7 +482,7 @@ func _pad_section(vb: Control) -> void:
 		pg.add_child(UIStyle.button(t, func():
 			_listening_pad = a
 			_build.call_deferred(), true, 150))
-	vb.add_child(UIStyle.wrap("Trocar um botão já usado troca os dois de lugar. Gatilhos: RT acelera, LT freia e dá ré; analógico esquerdo esterça, direito mira. Paletas traseiras (Elite, DualSense Edge, Steam Deck) repetem A, X, B e RB quando o controle as informa.", 13, UIStyle.DIM, 680))
+	vb.add_child(UIStyle.wrap("Trocar um botão já usado troca os dois de lugar. Gatilhos: RT acelera, LT freia e dá ré; analógico esquerdo esterça, direito mira. Paletas traseiras (Elite, DualSense Edge, Steam Deck) repetem A, X, Y e B quando o controle as informa.", 13, UIStyle.DIM, 680))
 	vb.add_child(UIStyle.button("Restaurar botões do esquema", func():
 		GameInput.reset_pad_binds()
 		Game.save_settings()

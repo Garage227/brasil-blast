@@ -51,20 +51,22 @@ const WEAPON_GROUP := {"mg": "fire_primary", "ponto50": "fire_primary", "turret"
 ## True after the last input came from a gamepad, so hints show the right buttons.
 var using_pad := false
 
-## Pad layouts (settings.pad_layout). Moderno is the default (Daniel, 2026-12-07): triggers drive,
-## A/B/X fire, Y swaps weapons, RB handbrake, LB radio, D-pad camera/mirror/glances, RS look back,
-## LS nitro, View: hold rights the car, tap repeats the objective. Back paddles (Elite, DualSense
-## Edge, Deck grips; SDL order: right 1, left 1, right 2, left 2) copy A, X, B and RB so the right
-## thumb can stay on the aim stick. Clássico is the layout before 2026-12-07.
+## Pad layouts (settings.pad_layout). Moderno is the default (Daniel, 2026-12-07; aimed guns moved
+## to the bumpers 2026-12-10): triggers drive, RB fires the front guns and LB the heavy weapon, so
+## both aimed weapons fire while the left thumb steers and the right thumb aims. A handbrake, X rear
+## item, Y swaps weapons, B radio, D-pad camera/mirror/glances, RS look back, LS nitro, View: hold
+## rights the car, tap repeats the objective. Back paddles (Elite, DualSense Edge, Deck grips; SDL
+## order: right 1, left 1, right 2, left 2) copy A, X, Y and B so the right thumb can stay on the
+## aim stick. Clássico is the layout before 2026-12-07.
 ## The first button of each action is the one the player can rebind (settings.pad_binds).
 const PAD_LAYOUTS := {
 	"moderno": {
-		"fire_primary": [JOY_BUTTON_A, JOY_BUTTON_PADDLE1],
-		"fire_heavy": [JOY_BUTTON_B, JOY_BUTTON_PADDLE3],
+		"fire_primary": [JOY_BUTTON_RIGHT_SHOULDER],
+		"fire_heavy": [JOY_BUTTON_LEFT_SHOULDER],
+		"handbrake": [JOY_BUTTON_A, JOY_BUTTON_PADDLE1],
 		"fire_secondary": [JOY_BUTTON_X, JOY_BUTTON_PADDLE2],
-		"weapon_swap": [JOY_BUTTON_Y],
-		"handbrake": [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_PADDLE4],
-		"pad_radio": [JOY_BUTTON_LEFT_SHOULDER],
+		"weapon_swap": [JOY_BUTTON_Y, JOY_BUTTON_PADDLE3],
+		"pad_radio": [JOY_BUTTON_B, JOY_BUTTON_PADDLE4],
 		"boost": [JOY_BUTTON_LEFT_STICK],
 		"look_back": [JOY_BUTTON_RIGHT_STICK],
 		"camera_toggle": [JOY_BUTTON_DPAD_UP],

@@ -22,19 +22,19 @@ there (Hub → Opções → Pista de testes). Vehicle handling follows *Vehicle 
 | Steer | A / D or arrows | Left stick |
 | Handbrake | Space | A / Cross |
 | Aim guns (relative to the car; view follows) | Mouse | Right stick |
-| Fire guns (hood MG, roof turret) | Left click | RB |
-| Rear device: mine, oil, smoke (whichever is armed ▶) | Right click or X | LB |
-| Heavy weapon: side cannon or rocket pod | F or middle click | B / Circle |
-| Cycle rear device / heavy weapon | Z / V | D-pad left / right |
+| Fire guns (hood MG, .50, roof turret) | Left click | RB / R1 |
+| Heavy weapon: side cannon or rocket pod (aimed) | F or middle click | LB / L1 |
+| Rear device: mine, oil, smoke (whichever is armed ▶) | Right click or X | X / Square |
+| Cycle heavy weapon / rear device | V / Z | tap Y / hold Y |
 | Pause (help, abandon job) | Esc / P | Start |
 | Fullscreen on/off (picture stays 16:9) | F11 | |
-| Camera: chase ⇄ cockpit | C | Y / Triangle |
-| Look back | B | X / Square |
-| Glance out of the left / right window (cockpit) | 1 / 3 | right stick |
-| Rear-view mirror on/off (top of the screen, both cameras) | M | Right-stick click |
-| Manual gearbox toggle, shift | G, then E / Q | D-pad up / down |
+| Camera: chase ⇄ cockpit | C | D-pad up |
+| Look back | B | Right-stick click |
+| Glance out of the left / right window (cockpit) | 1 / 3 | D-pad left / right |
+| Rear-view mirror on/off (top of the screen, both cameras) | M | D-pad down |
+| Nitro | Shift | Left-stick click |
 | Right the car (run) / reset to zone (test track) | R | hold Back (0.6 s) |
-| Radio: next station or tape / next song on tape | N / K | tap Back |
+| Radio: next station or tape / next song on tape | N / K | tap B / hold B |
 | Teleport to zone 1–9 | 1 … 9 | |
 | Telemetry overlay | F3 | |
 | Bug report: screenshot + log + game state to user://relatorios/ | F2 | |

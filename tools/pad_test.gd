@@ -25,11 +25,13 @@ func _ready() -> void:
 	Game.settings["pad_layout"] = "moderno"
 	GameInput.apply_pad_bindings()
 	await get_tree().process_frame
-	var want := {JOY_BUTTON_A: "fire_primary", JOY_BUTTON_B: "fire_heavy", JOY_BUTTON_X: "fire_secondary", JOY_BUTTON_Y: "weapon_swap",
-		JOY_BUTTON_RIGHT_SHOULDER: "handbrake", JOY_BUTTON_LEFT_SHOULDER: "pad_radio", JOY_BUTTON_LEFT_STICK: "boost",
+	# 2026-12-10: the aimed weapons (front guns, heavy) sit on the bumpers so they fire while the
+	# right thumb aims; handbrake, rear item, swap and radio go to the face buttons.
+	var want := {JOY_BUTTON_RIGHT_SHOULDER: "fire_primary", JOY_BUTTON_LEFT_SHOULDER: "fire_heavy", JOY_BUTTON_X: "fire_secondary",
+		JOY_BUTTON_Y: "weapon_swap", JOY_BUTTON_A: "handbrake", JOY_BUTTON_B: "pad_radio", JOY_BUTTON_LEFT_STICK: "boost",
 		JOY_BUTTON_RIGHT_STICK: "look_back", JOY_BUTTON_DPAD_UP: "camera_toggle", JOY_BUTTON_DPAD_DOWN: "mirror_toggle",
 		JOY_BUTTON_DPAD_LEFT: "look_left", JOY_BUTTON_DPAD_RIGHT: "look_right", JOY_BUTTON_BACK: "pad_view", JOY_BUTTON_START: "pause",
-		JOY_BUTTON_PADDLE1: "fire_primary", JOY_BUTTON_PADDLE4: "handbrake"}
+		JOY_BUTTON_PADDLE1: "handbrake", JOY_BUTTON_PADDLE2: "fire_secondary", JOY_BUTTON_PADDLE3: "weapon_swap", JOY_BUTTON_PADDLE4: "pad_radio"}
 	print("Moderno:")
 	for b in want:
 		_press(b, true)
@@ -37,27 +39,30 @@ func _ready() -> void:
 		_ok(Input.is_action_pressed(want[b]), "%s -> %s" % [GameInput.button_name(b), want[b]])
 		_press(b, false)
 		await get_tree().process_frame
-	_press(JOY_BUTTON_A, true)
-	await get_tree().process_frame
-	_ok(not Input.is_action_pressed("handbrake"), "A no longer handbrake")
-	_press(JOY_BUTTON_A, false)
+	for b in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y]:
+		_press(b, true)
+		await get_tree().process_frame
+		_ok(not Input.is_action_pressed("fire_primary") and not Input.is_action_pressed("fire_heavy"), "%s fires no aimed gun" % GameInput.button_name(b))
+		_press(b, false)
+		await get_tree().process_frame
 	_ok(not InputMap.action_has_event("shift_up", _ev(JOY_BUTTON_DPAD_UP)), "D-pad up no longer shifts")
 	GameInput.using_pad = true
 	GameInput.pad_style = "xbox"
 	print("  hint mg: ", GameInput.weapon_key("mg", false), " | rockets: ", GameInput.weapon_key("rockets", false), " | mines: ", GameInput.weapon_key("mines", false))
-	_ok(GameInput.weapon_key("mg") == "A", "mg hint is A")
-	_ok(GameInput.weapon_key("rockets", false) == "B (troca: toque Y)", "rockets long hint")
+	_ok(GameInput.weapon_key("mg") == "RB" and GameInput.weapon_key("turret") == "RB", "mg/turret hint is RB")
+	_ok(GameInput.weapon_key("rockets", false) == "LB (troca: toque Y)", "rockets long hint: " + GameInput.weapon_key("rockets", false))
 	Game.settings["pad_glyphs"] = "playstation"
+	_ok(GameInput.weapon_key("cannon") == "L1", "PS cannon hint is L1")
 	_ok(GameInput.weapon_key("mines", false) == "Quadrado (troca: segure Triângulo)", "PS mines hint: " + GameInput.weapon_key("mines", false))
 	Game.settings["pad_glyphs"] = "auto"
 	print("Rebind:")
-	GameInput.rebind_pad("handbrake", JOY_BUTTON_A)
-	_ok(GameInput.pad_button("handbrake") == JOY_BUTTON_A and GameInput.pad_button("fire_primary") == JOY_BUTTON_RIGHT_SHOULDER, "handbrake->A swaps guns to RB")
-	_ok(InputMap.action_has_event("fire_primary", _ev(JOY_BUTTON_RIGHT_SHOULDER)), "input map follows the swap")
+	GameInput.rebind_pad("fire_primary", JOY_BUTTON_A)
+	_ok(GameInput.pad_button("fire_primary") == JOY_BUTTON_A and GameInput.pad_button("handbrake") == JOY_BUTTON_RIGHT_SHOULDER, "guns->A swaps handbrake to RB")
+	_ok(InputMap.action_has_event("handbrake", _ev(JOY_BUTTON_RIGHT_SHOULDER)), "input map follows the swap")
 	GameInput.rebind_pad("boost", JOY_BUTTON_START)
 	_ok(GameInput.pad_button("boost") == JOY_BUTTON_LEFT_STICK, "Start stays locked")
 	GameInput.reset_pad_binds()
-	_ok(GameInput.pad_button("handbrake") == JOY_BUTTON_RIGHT_SHOULDER, "reset restores Moderno")
+	_ok(GameInput.pad_button("fire_primary") == JOY_BUTTON_RIGHT_SHOULDER and GameInput.pad_button("handbrake") == JOY_BUTTON_A, "reset restores Moderno")
 	print("Clássico:")
 	Game.settings["pad_layout"] = "classico"
 	GameInput.apply_pad_bindings()
