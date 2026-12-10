@@ -22,7 +22,7 @@ extends Node
 ##   civ       pedestrians and traffic at 1 Hz: counts by ped state, dives, knocks, civ incidents
 ##   perf      1 Hz: fps, frame ms (max over the second), AI ms (AIDriver total, max per frame), draws
 ##   end       result: success, reason, time
-## Ids are short per-run numbers (the player is 0), so files stay small and readable.
+## AI ms counts every AIDriver, traffic included. Ids are short per-run numbers (the player is 0), so files stay small and readable.
 ## Added by RunController through a preload (no class_name: the .bat launch has no class scan).
 
 const DIR := "user://telemetry/ai_runs"
@@ -69,6 +69,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_open()
 	Feel.combat_event.connect(_on_cev)
+	AIDriver.take_frame_us()             # the counter is static: drop what earlier runs and the build left
 
 
 func _exit_tree() -> void:
