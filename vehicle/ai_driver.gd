@@ -69,7 +69,23 @@ func _ready() -> void:
 	_weave_t = _rng.randf() * 10.0
 
 
+## AI cost, for the trace and F3 (AI plan phase 0): microseconds spent in every AIDriver since
+## the last take_frame_us() call.
+static var _frame_us := 0
+
+static func take_frame_us() -> int:
+	var u := _frame_us
+	_frame_us = 0
+	return u
+
+
 func _physics_process(delta: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_drive(delta)
+	_frame_us += Time.get_ticks_usec() - t0
+
+
+func _drive(delta: float) -> void:
 	if nav and vehicle and not vehicle.is_wrecked and not hold:
 		_nav_tick(delta)
 	if vehicle == null or district == null:

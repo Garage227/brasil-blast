@@ -21,6 +21,9 @@ extends Node
 ##   callouts        big centre-screen callouts shown
 ##   beat_gap        mean game seconds between fights: wrecks within BEAT_S of each other count once
 ##   cover_s         seconds a callout or flair line had no free slot and covered the aim or the lane
+##   run_id          the AITrace file for this run (user://telemetry/ai_runs/), AI plan phase 0
+##   ai_decisions    NPC behaviour changes; turns_mean = hostiles within 40 m at once while a fight is on
+##   tactic_mix      hostile seconds per mode/tactic, top 5; ai_ms_max = worst AIDriver frame (ms)
 
 const PATH := "user://telemetry/feel_runs.csv"
 const CONTACT_M := 60.0
@@ -30,7 +33,8 @@ const COLS := ["date", "job", "type", "tier", "car", "camera", "input", "assists
 	"first_contact", "kills", "kills_gun", "takedowns", "wreck_gap", "ttk_mean", "trigger_per_kill", "accuracy",
 	"dmg_taken", "cinema_s", "cuts", "cuts_hot", "slowmo_s", "slide_s", "slide_max", "hot_s", "callouts", "crits",
 	"nitro_uses", "near_misses", "cover_s", "trigger_s", "beat_gap", "reason", "civ_hits", "peds_dived",
-	"fps_avg", "fps_low", "frame_max_ms", "draws_avg", "prims_avg_k", "load_s", "res"]
+	"fps_avg", "fps_low", "frame_max_ms", "draws_avg", "prims_avg_k", "load_s", "res",
+	"run_id", "ai_decisions", "turns_mean", "tactic_mix", "ai_ms_max"]
 const BEAT_S := 8.0           ## wrecks this close together are one fight (a chain), not two
 
 var run: RunController
@@ -234,6 +238,9 @@ func finish(result: Dictionary) -> Dictionary:
 	row["civ_hits"] = cv.incidents() if cv else 0           # civilian cars rammed/shot + people run down
 	row["peds_dived"] = cv.dived if cv else 0
 	row.merge(_perf_row())
+	var tr: Node = run.get("ai_trace")
+	if tr:
+		row.merge(tr.finish(result))
 	_append(row)
 	return row
 

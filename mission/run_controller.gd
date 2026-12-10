@@ -14,6 +14,8 @@ signal ended(result: Dictionary)
 const _JOB_MODS := preload("res://mission/job_mods.gd")
 const _LOD := preload("res://render/lod.gd")
 const _CIV := preload("res://mission/civilians.gd")
+const _AI_TRACE := preload("res://mission/ai_trace.gd")
+const _AI_OVERLAY := preload("res://ui/ai_overlay.gd")
 const _CREW := preload("res://mission/crew_wing.gd")
 const _MAYHEM := preload("res://combat/mayhem.gd")
 const _PROLOGUE_CRASH := preload("res://mission/prologue_crash.gd")
@@ -112,6 +114,7 @@ var crew: Node = null               ## crew wingmen (mission/crew_wing.gd), when
 var time_left := 0.0                ## timed run
 var director: CombatDirector        ## takedowns, criticals, crash cam
 var feel_log: FeelLog               ## Phase 0 telemetry: one CSV row per run
+var ai_trace: Node                   ## mission/ai_trace.gd: player + NPC trace per run (AI plan phase 0)
 var weather_kind := "clear"          ## Weather.KINDS key for this run
 var weather: Weather
 var env: Environment
@@ -224,6 +227,14 @@ func _ready() -> void:
 	feel_log.name = "FeelLog"
 	feel_log.run = self
 	add_child(feel_log)
+	if Game.settings.get("ai_trace", true):
+		ai_trace = _AI_TRACE.new()
+		ai_trace.run = self
+		add_child(ai_trace)
+	if Game.dev_keys():
+		var ov: Node = _AI_OVERLAY.new()
+		ov.run = self
+		add_child(ov)
 	gunner.swapped.connect(func(id): if id != "" and WeaponSystem.SPECS.has(id): hud.toast(str(WeaponSystem.SPECS[id].name), 1.5))
 	if gunner.weapons:
 		gunner.weapons.mine_hit.connect(func(c): hud.toast("Mina pegou %s!" % {"target": "a carga", "escort": "a escolta", "police": "a viatura", "rival": "o rival"}.get(roles.get(c, ""), "um carro")))
