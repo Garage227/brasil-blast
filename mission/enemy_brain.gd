@@ -108,7 +108,9 @@ func _register(v: BBVehicle, a: AIDriver, role: String) -> void:
 		"known": true, "seen_t": _t, "last": Vector3.INF, "turn": false, "wait_role": "",
 	}
 	brains[v] = b
-	v.hit_taken.connect(_on_hit.bind(v))
+	var cb := _on_hit.bind(v)
+	if not v.hit_taken.is_connected(cb):    # re-registered after a rogue moment hands the car back
+		v.hit_taken.connect(cb)
 
 
 func _on_hit(amount: float, _facing: String, attacker: Node, v: BBVehicle) -> void:
