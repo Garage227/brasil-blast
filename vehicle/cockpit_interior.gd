@@ -520,9 +520,11 @@ func _decal(key: String, c: Vector3, size: Vector2, glow := 0.15) -> void:
 
 
 ## A figa (the clenched-fist good-luck charm) hanging on a cord from the mirror stalk.
+## Hung from under the housing on its windscreen side (Daniel 2026-12-10): pivoted at the
+## glass centre, its cord ran up across the mirror face from the driver's seat.
 func _figa(g: float) -> void:
 	figa = Node3D.new()
-	figa.position = Vector3(-0.02, g + 1.40, -0.42)
+	figa.position = Vector3(-0.04, g + 1.355, -0.475)
 	figa.scale = Vector3.ONE * 0.6
 	add_child(figa)
 	# Garage vanity (Gun Art Bible v1): another charm replaces the figa when one is chosen.

@@ -181,6 +181,10 @@ func _at(s: Dictionary) -> void:
 	var cam := Camera3D.new()
 	cam.far = 8000.0
 	cam.fov = float(s.fov) * FOV_K
+	# The cine camera's mask: no cockpit cabin (layer 4), no own door-mirror head (8), no mirror
+	# sun. With every layer on, the player car's cabin pillars and headliner stood up through
+	# its roof as a dark frame in every splash (Daniel 2026-12-10).
+	cam.cull_mask = 0xFFFFF & ~(4 | 8) & ~CarCameras.MIRROR_SUN_LAYER
 	r.add_child(cam)
 	var target: Vector3 = local.call(s.at)
 	if s.has("aim"):     # a landmark down the road: [route fraction, lateral, height]
