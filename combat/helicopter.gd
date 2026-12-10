@@ -94,7 +94,7 @@ func _ready() -> void:
 		cs.position = b[0]
 		_body.add_child(cs)
 	_snd = AudioStreamPlayer3D.new()
-	_snd.bus = "Engines"
+	_snd.bus = "Traffic"
 	_snd.unit_size = 34.0
 	_snd.max_distance = 700.0
 	_snd.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_PHYSICS_STEP

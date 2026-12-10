@@ -174,7 +174,7 @@ func _tabs_row() -> Control:
 
 ## A volume slider with its caption: the label follows the knob live; the value is saved when
 ## the drag ends or the slider loses focus (pad and arrow keys never "drag").
-func _volume(vb: Control, key: String, caption: String, hint: String, default: float) -> void:
+func _volume(vb: Control, key: String, caption: String, hint: String, default: float, group := "") -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	vb.add_child(row)
@@ -186,7 +186,7 @@ func _volume(vb: Control, key: String, caption: String, hint: String, default: f
 	row.add_child(lab)
 	var vs := HSlider.new()
 	vs.min_value = 0.0
-	vs.max_value = 1.0 if key == "master_volume" else 1.5    # 100 % = the game's mix; up to +3.5 dB over it
+	vs.max_value = 1.0    # 100 % = the designed mix, 0 % = silent (Sfx.apply_volumes)
 	vs.step = 0.05
 	vs.value = float(Game.settings.get(key, default))
 	vs.custom_minimum_size = Vector2(300, 26)
@@ -195,6 +195,8 @@ func _volume(vb: Control, key: String, caption: String, hint: String, default: f
 	vs.value_changed.connect(func(v):
 		Game.settings[key] = v
 		Sfx.apply_volumes()
+		if group != "":
+			Sfx.audition(group)
 		paint.call(v))
 	vs.drag_ended.connect(func(_c): Game.save_settings())
 	vs.focus_exited.connect(func(): Game.save_settings())
@@ -225,6 +227,8 @@ func _choice_row(parent: Control, key: String, options: Array, default: Variant 
 		var b := UIStyle.button(o[1], func():
 			Game.settings[key] = o[0]
 			Game.apply_display()
+			if key == "dynamics":
+				Sfx.apply_volumes()
 			Game.save_settings()
 			if key == "text_scale":
 				_retheme()
@@ -344,11 +348,16 @@ func _video_tab(vb: Control) -> void:
 
 func _audio_tab(vb: Control) -> void:
 	_section("Volume")
-	_volume(vb, "master_volume", "Volume geral", "", 1.0)
-	_volume(vb, "music_volume", "Música", "Trilha sonora, rádio do carro e fitas.", 1.0)
-	_volume(vb, "sfx_volume", "Efeitos", "Tiros, batidas, explosões, lataria, rua, chuva, vozes e menus.", 1.0)
-	_volume(vb, "car_volume", "Carros", "Motores, pneus, vento, sirenes, marchas, escapamento e o ronco da cabine.", 1.0)
-	vb.add_child(UIStyle.label("100% é a mixagem do jogo; dá pra subir até 150% ou abaixar o que incomodar. Setas ou analógico ajustam o volume selecionado.", 13, UIStyle.DIM))
+	_volume(vb, "master_volume", "Volume geral", "Tudo junto.", 1.0, "SFX")
+	_volume(vb, "music_volume", "Música", "Trilha, rádio do carro e fitas.", 1.0)
+	_volume(vb, "car_volume", "Carros", "Motores, pneus, vento, sirenes, marchas e escapamento.", 1.0, "Cars")
+	_volume(vb, "sfx_volume", "Efeitos", "Tiros, batidas, explosões, lataria, rua e chuva.", 1.0, "SFX")
+	_volume(vb, "voice_volume", "Vozes", "Rádio da quadrilha, falas das cenas e vídeos.", 1.0, "Voice")
+	_volume(vb, "ui_volume", "Interface", "Cliques e avisos dos menus.", 1.0, "UI")
+	vb.add_child(UIStyle.label("100% é a mixagem do jogo e 0% cala o grupo. Setas ou analógico ajustam o volume selecionado.", 13, UIStyle.DIM))
+	_section("Faixa dinâmica")
+	vb.add_child(_sub("Cinema guarda a distância entre o ronco e o tiro. Noite aproxima tudo pra jogar baixinho."))
+	_choice_row(vb, "dynamics", [["cinema", "Cinema"], ["noite", "Noite"]], "cinema")
 
 
 func _jogo_tab(vb: Control) -> void:

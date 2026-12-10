@@ -1,12 +1,13 @@
 extends Node
 ## godot --headless --path . res://tools/options_audio_test.tscn
-## Options tabs (build, Q/E and LB/RB, inner Z/C and LT/RT) and the audio buses: Cars exists and
+## Options tabs (six sliders: each moves only its own group, 0 % mutes, nothing above 100 %;
+## Faixa dinâmica; Sfx.at() never loops; end_scope() leaves no voice) and (build, Q/E and LB/RB, inner Z/C and LT/RT) and the audio buses: Cars exists and
 ## follows car_volume on its own, and every audio player in the game's code goes to a bus that an
 ## Opções slider controls (source audit: a player made without a bus lands on Master, which only
 ## the "Volume geral" slider reaches).
 
 var fails := 0
-const SLIDER_BUSES := ["SFX", "Cars", "Score", "Radio", "Music", "UI", "Voice", "Engines"]
+var SLIDER_BUSES: Array = Sfx.GROUPS + Sfx.CHILDREN.keys()
 
 
 func _ok(cond: bool, what: String) -> void:
@@ -32,23 +33,77 @@ func _trigger(axis: int, v: float) -> void:
 func _ready() -> void:
 	var saved: Dictionary = Game.settings.duplicate(true)
 	print("Buses:")
-	var cars := AudioServer.get_bus_index("Cars")
-	_ok(cars >= 0, "Cars bus exists")
-	_ok(AudioServer.get_bus_send(cars) == &"Master", "Cars sends to Master (not through SFX)")
-	var no_comp := true
-	for e in AudioServer.get_bus_effect_count(cars):
-		if AudioServer.get_bus_effect(cars, e) is AudioEffectCompressor:
-			no_comp = false
-	_ok(no_comp, "no compressor ahead of the Carros fader")
-	Game.settings["car_volume"] = 0.25
-	Game.settings["sfx_volume"] = 1.0
+	for b in Sfx.GROUPS:
+		_ok(AudioServer.get_bus_index(b) > 0 and AudioServer.get_bus_send(AudioServer.get_bus_index(b)) == &"Master", "%s -> Master" % b)
+	for b in Sfx.CHILDREN:
+		var i := AudioServer.get_bus_index(b)
+		var parent := AudioServer.get_bus_index(Sfx.CHILDREN[b])
+		_ok(i > parent and AudioServer.get_bus_send(i) == StringName(Sfx.CHILDREN[b]), "%s -> %s (right of it)" % [b, Sfx.CHILDREN[b]])
+	_ok(AudioServer.get_bus_index("Engines") < 0, "old Engines bus gone")
+	for b in Sfx.GROUPS + Sfx.CHILDREN.keys():
+		var i := AudioServer.get_bus_index(b)
+		for e in AudioServer.get_bus_effect_count(i):
+			_ok(not AudioServer.get_bus_effect(i, e) is AudioEffectCompressor, "no compressor ahead of the %s fader" % b)
+	print("Sliders:")
+	for k in Sfx.SLIDER.values() + ["master_volume"]:
+		Game.settings[k] = 1.0
+	Game.settings["dynamics"] = "cinema"
 	Sfx.apply_volumes()
-	_ok(absf(AudioServer.get_bus_volume_db(cars) - Sfx.TRIM.Cars - linear_to_db(0.25)) < 0.01, "car_volume drives Cars")
-	_ok(absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")) - Sfx.TRIM.SFX) < 0.01, "SFX untouched by car_volume")
-	_ok(absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Voice")) - Sfx.TRIM.Voice) < 0.01, "Voice follows the Efeitos slider")
-	Game.settings["car_volume"] = 0.0
+	var full := {}
+	for b in Sfx.GROUPS + ["Master"]:
+		full[b] = AudioServer.get_bus_volume_db(AudioServer.get_bus_index(b))
+	for g in Sfx.SLIDER:
+		var key: String = Sfx.SLIDER[g]
+		Game.settings[key] = 0.25
+		Sfx.apply_volumes()
+		var ok := true
+		for b in Sfx.GROUPS:
+			var want: float = full[b] + (linear_to_db(0.25) if b == g else 0.0)
+			ok = ok and absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(b)) - want) < 0.05
+		_ok(ok, "%s at 25%% moves %s by -12 dB and nothing else" % [key, g])
+		Game.settings[key] = 0.0
+		Sfx.apply_volumes()
+		_ok(AudioServer.is_bus_mute(AudioServer.get_bus_index(g)), "%s at 0%% mutes %s" % [key, g])
+		Game.settings[key] = 1.5
+		Sfx.apply_volumes()
+		_ok(absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(g)) - full[g]) < 0.05, "%s above 100%% clamps to the designed mix" % key)
+		Game.settings[key] = 1.0
+		Sfx.apply_volumes()
+	Game.settings["master_volume"] = 0.5
 	Sfx.apply_volumes()
-	_ok(AudioServer.is_bus_mute(cars), "car_volume 0 mutes the cars")
+	_ok(absf(AudioServer.get_bus_volume_db(0) - linear_to_db(0.5)) < 0.05, "Volume geral 50% = -6 dB on Master")
+	Game.settings["master_volume"] = 0.0
+	Sfx.apply_volumes()
+	_ok(AudioServer.is_bus_mute(0), "Volume geral 0% mutes")
+	Game.settings["master_volume"] = 1.0
+	Game.settings["dynamics"] = "noite"
+	Sfx.apply_volumes()
+	_ok(AudioServer.is_bus_effect_enabled(0, 0), "Noite turns the Master compressor on")
+	Game.settings["dynamics"] = "cinema"
+	Sfx.apply_volumes()
+	_ok(not AudioServer.is_bus_effect_enabled(0, 0), "Cinema leaves it off")
+	print("Lifecycle:")
+	for n in ["wind", "tyre_skid", "siren", "explosion", "mg_shot"]:
+		Sfx.at(n, Vector3.ZERO)
+	await get_tree().process_frame
+	var lv: Dictionary = Sfx.live_voices()
+	var playing := 0
+	for b in lv:
+		playing += int(lv[b])
+	_ok(playing > 0, "one-shots play (%d)" % playing)
+	var loops_ok := true
+	for b in Sfx._pools:
+		for pl in Sfx._pools[b]:
+			if pl.playing and pl.stream is AudioStreamWAV and (pl.stream as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_DISABLED:
+				loops_ok = false
+	_ok(loops_ok, "Sfx.at() never plays a looping stream from the pool")
+	Sfx.end_scope(0.1)
+	await get_tree().create_timer(0.3).timeout
+	lv = Sfx.live_voices()
+	var left := 0
+	for b in Sfx._pools:
+		left += int(lv[b])
+	_ok(left == 0, "end_scope() stops every pool voice (%d left)" % left)
 	print("Audit:")
 	_audit("res://")
 	print("Tabs:")
@@ -131,7 +186,7 @@ func _audit(dir: String) -> void:
 				if m:
 					bus = m.get_string(1)
 					break
-				if ".bus = bus" in lines[j]:
-					bus = "SFX"     # Sfx.loop_player's parameter, checked below
+				if ".bus = bus" in lines[j] or ".bus = str(" in lines[j] or ".bus = e.bus" in lines[j]:
+					bus = "SFX"     # Sfx's own players take the catalogue bus
 					break
 			_ok(bus in SLIDER_BUSES, "%s%s:%d on %s" % [dir, f, i + 1, bus if bus != "" else "MASTER (no slider)"])

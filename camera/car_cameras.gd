@@ -530,22 +530,8 @@ func eye_position() -> Vector3:
 	return vehicle.global_transform * cockpit_eye
 
 
-## Road and body noise inside the cabin (recorded), heard only from the driver's seat.
-var _cabin: AudioStreamPlayer
-
-
-func _cabin_bed(delta: float) -> void:
-	if _cabin == null:
-		_cabin = AudioStreamPlayer.new()
-		_cabin.bus = "Cars"
-		_cabin.stream = Sfx.stream("cabin_road")
-		_cabin.volume_db = -80.0
-		add_child(_cabin)
-		_cabin.play(randf() * 8.0)
-	var want := -80.0
-	if mode == Mode.COCKPIT and vehicle and not vehicle.is_wrecked:
-		want = linear_to_db(0.12 + 0.88 * clampf(absf(vehicle.speed) / 35.0, 0.0, 1.0)) - 9.0
-	_cabin.volume_db = move_toward(_cabin.volume_db, want, delta * 60.0)
+## (The cabin road bed moved to CarAudio's road_roll layer in the audio rebuild, 2026-12-10: the
+## old 12 s town-driving bed carried bumps that came round every 12 s.)
 
 
 ## Mirrors cost a full scene pass each (Lapa at night: the biggest draw load in chapter 1). They
@@ -571,7 +557,6 @@ func _stagger_mirrors() -> void:
 
 func _process(delta: float) -> void:
 	_stagger_mirrors()
-	_cabin_bed(delta)
 	if vehicle == null:
 		return
 	_cine_step(delta)

@@ -1,38 +1,85 @@
 extends Node
-## Autoload "Sfx": every sound in the game. Most is synthesised by tools/make_audio*.py; recorded
-## sounds (explosions, metal, ambience, radio) are cut from the Sonniss bundle by tools/import_dev_audio.py.
-## A sound with numbered takes (explosion, explosion_2, ...) plays a random take each time.
-## Buses (Opções > Áudio has a slider for each): Master <- Music (Score + Radio), SFX (guns, crashes,
-## world, UI), Cars (engines, tyres, wind, sirens, gear clunks, backfires, cabin noise, rotors). One-shots come from a small pool of
-## 3D players (positional) and 2D players (UI, radio). Music crossfades between tracks.
+## Autoload "Sfx": the audio director (rebuilt from scratch 2026-12-10; docs/AUDIO_MIX.md).
+##
+## What it owns
+##   Buses   Master (true-peak limiter only) <- five groups, one Opções slider each:
+##             Music  <- Score (the game's cues), Radio (car radio, tapes)
+##             Cars   <- PlayerCar (your engine, tyres, road, wind), Traffic (every other car)
+##             SFX    <- Weapons, Impacts, World (beds, rain, crowds)
+##             Voice  (radio calls, cutscene voice, extras clips)
+##             UI     (menus, HUD beeps, the phone)
+##           A slider moves only its group's fader. Nothing sits ahead of a fader.
+##   Catalogue  core/sound_catalogue.gd says, per sound: bus, level trim, voice limit, priority,
+##           distance and loop. Call sites ask by name and pass only a per-event offset (a harder
+##           hit is louder); levels are balanced in one place.
+##   Voices  fixed pools per bus. A full pool steals the oldest lower-priority voice, never slot 0;
+##           a sound past its voice limit replaces its own oldest copy.
+##   Loops   play only through an emitter that a node owns (emitter / loop_player), so they stop
+##           when that node leaves. at() on a looped sound plays a one-shot copy of it. This is
+##           the fix for "audio that stays playing after a mission is done" (playtest 2026-12-10).
+##   Scopes  end_scope() fades and stops every positional one-shot and the street beds; runs and
+##           story scenes call it on exit, and every scene change calls it too.
+##   States  set_state(menu / hub / run / cutscene / debrief) sets per-group offsets with a short
+##           fade. Ducking: voice on air takes Music -8 dB and World -4 dB; a close explosion takes
+##           Music -4 dB for a moment.
+##   Dynamics  Opções > Áudio > Faixa dinâmica: Cinema (full range) or Noite (a gentle master
+##           compressor with make-up, for headphones and late play).
 
+const _Cat := preload("res://core/sound_catalogue.gd")
 const DIR := "res://audio/"
-const LOOPS := ["sixrec_on_1000", "sixrec_on_2200", "sixrec_on_3800", "sixrec_on_5600", "sixrec_off_900", "sixrec_off_2500", "sixrec_off_4800", "v8rec_on_1000", "v8rec_on_2200", "v8rec_on_3800", "v8rec_on_5600", "v8rec_off_900", "v8rec_off_2500", "v8rec_off_4800", "engine_on", "engine_off", "v8_on", "v8_off", "flat4_on", "flat4_off", "diesel_on", "diesel_off", "four_on", "four_off", "tyre_squeal", "wind", "siren", "music_oficina", "music_perseguicao", "city_day", "traffic_bed", "skid_gravel", "cabin_road", "crowd", "fireworks_far", "rain_ext", "rain_window", "storm_bed", "radio_static", "sea_bed", "samba_bar", "fire_crackle"]
 
+## Group buses and their children. Order matters: children are created after their parent.
+const GROUPS := ["Music", "Cars", "SFX", "Voice", "UI"]
+const CHILDREN := {"Score": "Music", "Radio": "Music", "PlayerCar": "Cars", "Traffic": "Cars",
+	"Weapons": "SFX", "Impacts": "SFX", "World": "SFX"}
+## Settings key of each group's slider.
+const SLIDER := {"Music": "music_volume", "Cars": "car_volume", "SFX": "sfx_volume",
+	"Voice": "voice_volume", "UI": "ui_volume"}
+
+## The designed mix with every slider at 100 % (measured with tools/mix_probe.gd, docs/AUDIO_MIX.md).
+const TRIM := {"Master": 0.0, "Music": 3.0, "Cars": -4.0, "SFX": -8.0, "Voice": 0.0, "UI": -2.0,
+	"Score": 0.0, "Radio": 0.0, "PlayerCar": 0.0, "Traffic": -5.0, "Weapons": 0.0, "Impacts": 0.0, "World": 0.0}
+var trim := TRIM.duplicate()
+
+## Per-state offsets (dB) on top of the trims, faded in over STATE_FADE seconds.
+const STATES := {
+	"menu": {},
+	"hub": {"SFX": -2.0},
+	"run": {"Music": -3.0},
+	"cutscene": {},
+	"debrief": {"Cars": -30.0, "SFX": -30.0},
+}
+const STATE_FADE := 0.4
+
+## Pool sizes per bus (positional one-shots). 58 voices in all: well under the counts that raced
+## the mixer before the signal-11 fix (2026-12-08).
+const POOLS := {"Weapons": 20, "Impacts": 14, "World": 8, "Traffic": 12, "PlayerCar": 4}
+const FLAT_POOL := 8                ## UI, Voice cues and slider auditions
+
+var state := "menu"
+var _state_off := {}                ## bus -> current offset (dB), eased towards STATES[state]
+var _ducks: Array = []              ## [bus, db, until_s]
+var _pools := {}                    ## bus -> Array[AudioStreamPlayer3D]
+var _flat: Array[AudioStreamPlayer] = []
 var _streams := {}
-var _pool3d: Array[AudioStreamPlayer3D] = []
-var _pool2d: Array[AudioStreamPlayer] = []
-var _pool_car: Array[AudioStreamPlayer3D] = []   ## one-shots from a car's own drivetrain (Cars bus)
+var _once := {}                     ## looped streams copied for one-shot use
+var _takes := {}
+var _last_take := {}
+var _exists := {}
+var _last_play := {}
+var _warned := {}
+var _amb: Array[AudioStreamPlayer] = []
+## Music: two players crossfade; a cue with a _calm stem plays both in sync (feel pass Phase 3).
 var _music_a: AudioStreamPlayer
 var _music_b: AudioStreamPlayer
 var _music_now := ""
-## Intensity layers (feel pass Phase 3): a run cue that has a music_<cue>_calm.ogg plays both
-## in sync; set_music_heat() crossfades them (equal power) so the band swells when a fight starts.
 var _calm: AudioStreamPlayer
 var _layered := false
 var _layer_vol := -6.0
 var _layer_fade := 0.0
 var _heat := 0.0
 var _heat_target := 0.0
-var _last_play := {}
-var _takes := {}                     ## name -> [name, name_2, ...] that exist
-var _last_take := {}                 ## name -> index of the take played last
-var _exists := {}                    ## alt(): name -> file exists
-var _amb: Array[AudioStreamPlayer] = []
-## Freeze-frame fix (perf 2026-12-09): the first play of a sound loaded it from disk on the spot
-## (a 10 MB ambience bed or a music cue stalled a frame by 60-230 ms). Every file under audio/ and
-## audio/radio/ now loads on background threads from boot; _warm keeps them in the resource cache,
-## so load() in stream() and the car radio returns at once.
+## Freeze-frame fix (perf 2026-12-09): every file under audio/ loads on background threads from boot.
 var _warm := {}
 var _warm_queue: Array[String] = []
 var _warm_busy: Array[String] = []
@@ -40,40 +87,167 @@ var _warm_busy: Array[String] = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for bus in ["Music", "SFX", "Score", "Cars", "UI", "Voice", "Engines"]:
-		if AudioServer.get_bus_index(bus) < 0:
-			AudioServer.add_bus()
-			var i := AudioServer.bus_count - 1
-			AudioServer.set_bus_name(i, bus)
-			AudioServer.set_bus_send(i, {"Score": "Music", "Engines": "Cars"}.get(bus, "Master"))
-	_mix_chain()
-	for i in 48:                       # 48 since twin barrels each fire their own report (2026-12-09)
-		var p := AudioStreamPlayer3D.new()
-		p.bus = "SFX"
-		p.unit_size = 12.0
-		p.max_distance = 400.0
-		add_child(p)
-		_pool3d.append(p)
-	for i in 10:
-		var p := AudioStreamPlayer3D.new()
-		p.bus = "Cars"
-		p.unit_size = 12.0
-		p.max_distance = 400.0
-		add_child(p)
-		_pool_car.append(p)
-	for i in 6:
+	_make_buses()
+	for bus in POOLS:
+		var arr: Array = []
+		for i in int(POOLS[bus]):
+			var p := AudioStreamPlayer3D.new()
+			p.bus = bus
+			p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+			add_child(p)
+			arr.append(p)
+		_pools[bus] = arr
+	for i in FLAT_POOL:
 		var p := AudioStreamPlayer.new()
-		p.bus = "UI"              # flat cues: menus, HUD beeps, pickups, squelch, far thunder
+		p.bus = "UI"
 		add_child(p)
-		_pool2d.append(p)
+		_flat.append(p)
 	_music_a = AudioStreamPlayer.new()
 	_music_b = AudioStreamPlayer.new()
 	for m in [_music_a, _music_b]:
-		m.bus = "Score"           # the score; the car radio plays on "Radio" (core/car_radio.gd)
+		m.bus = "Score"
 		add_child(m)
 	apply_volumes()
+	get_tree().scene_changed.connect(func(): end_scope())
 	_warm_queue = _audio_files(DIR) + _audio_files(DIR + "radio/")
 
+
+func _make_buses() -> void:
+	# Start from Master alone and add groups before their children: Godot only lets a bus send to
+	# a bus on its left, so the order is the routing. An old layout (e.g. the "Engines" bus) is gone.
+	while AudioServer.bus_count > 1:
+		AudioServer.remove_bus(AudioServer.bus_count - 1)
+	for bus in GROUPS + CHILDREN.keys():
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+		AudioServer.set_bus_send(AudioServer.bus_count - 1, CHILDREN.get(bus, "Master"))
+	# Master: a gentle compressor (bypassed in Cinema), then the true-peak limiter.
+	var master := AudioServer.get_bus_index("Master")
+	while AudioServer.get_bus_effect_count(master) > 0:
+		AudioServer.remove_bus_effect(master, 0)
+	var c := AudioEffectCompressor.new()
+	c.threshold = -22.0
+	c.ratio = 3.0
+	c.attack_us = 8000.0
+	c.release_ms = 250.0
+	c.gain = 6.0
+	AudioServer.add_bus_effect(master, c)
+	var lim := AudioEffectHardLimiter.new()
+	lim.ceiling_db = -1.0
+	AudioServer.add_bus_effect(master, lim)
+	# The street's short slap on weapons and impacts only (beds carry their own space).
+	for b in ["Weapons", "Impacts"]:
+		var i := AudioServer.get_bus_index(b)
+		var rv := AudioEffectReverb.new()
+		rv.room_size = 0.3
+		rv.damping = 0.6
+		rv.spread = 0.8
+		rv.wet = 0.1
+		rv.dry = 1.0
+		rv.predelay_msec = 18.0
+		AudioServer.add_bus_effect(i, rv)
+	# The score steps out of the engines' way in a run (set_state("run")): less sub, a dip at 1-3 kHz.
+	var score := AudioServer.get_bus_index("Score")
+	var eq := AudioEffectEQ6.new()
+	for b in MUSIC_RUN_EQ.size():
+		eq.set_band_gain_db(b, MUSIC_RUN_EQ[b])
+	AudioServer.add_bus_effect(score, eq)
+	AudioServer.set_bus_effect_enabled(score, 0, false)
+
+## EQ6 bands 32, 100, 320, 1k, 3.2k, 10k Hz (dB), on only during a run.
+const MUSIC_RUN_EQ := [-4.0, -2.0, 0.0, -3.0, -2.0, 0.0]
+
+
+# --- Volumes, states, ducking ---------------------------------------------------------------------
+
+## Re-read the Opções sliders (0..1, 1 = the designed mix) and the dynamics setting.
+func apply_volumes() -> void:
+	var s: Dictionary = Game.settings
+	var master := AudioServer.get_bus_index("Master")
+	var mv := clampf(float(s.get("master_volume", 1.0)), 0.0, 1.0)
+	AudioServer.set_bus_volume_db(master, linear_to_db(maxf(mv, 0.0001)))
+	AudioServer.set_bus_mute(master, mv <= 0.001)
+	AudioServer.set_bus_effect_enabled(master, 0, str(s.get("dynamics", "cinema")) == "noite")
+	_apply_faders()
+
+
+func slider(group: String) -> float:
+	return clampf(float(Game.settings.get(SLIDER.get(group, ""), 1.0)), 0.0, 1.0)
+
+
+func _apply_faders() -> void:
+	for bus in GROUPS + CHILDREN.keys():
+		var db := float(trim.get(bus, 0.0)) + float(_state_off.get(bus, 0.0)) + _duck_db(bus)
+		var mute := false
+		if bus in GROUPS:
+			var v := slider(bus)
+			db += linear_to_db(maxf(v, 0.0001))
+			mute = v <= 0.001
+		var i := AudioServer.get_bus_index(bus)
+		AudioServer.set_bus_volume_db(i, db)
+		AudioServer.set_bus_mute(i, mute)
+
+
+## menu / hub / run / cutscene / debrief. Unknown names fall back to no offsets.
+func set_state(s: String) -> void:
+	state = s
+	AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Score"), 0, s == "run")
+
+
+## Kept for callers from before the rebuild: a run is on screen (or not).
+func set_run_mix(on: bool) -> void:
+	set_state("run" if on else "hub")
+
+
+## Take `bus` down by `db` for `seconds` (eased in 0.15 s, out 0.6 s).
+func duck(bus: String, db: float, seconds: float) -> void:
+	_ducks.append([bus, db, Time.get_ticks_msec() / 1000.0 + seconds, 0.0])
+
+
+## Radio chatter on screen: the music steps back for a moment.
+func duck_music(seconds := 2.5, db := -6.0) -> void:
+	duck("Music", db, seconds)
+
+
+func _duck_db(bus: String) -> float:
+	var out := 0.0
+	for d in _ducks:
+		if d[0] == bus:
+			out += float(d[1]) * float(d[3])
+	return out
+
+
+func _ease_mix(delta: float) -> void:
+	var want: Dictionary = STATES.get(state, {})
+	for bus in GROUPS + CHILDREN.keys():
+		var cur := float(_state_off.get(bus, 0.0))
+		var w := float(want.get(bus, 0.0))
+		_state_off[bus] = move_toward(cur, w, maxf(absf(w - cur), 1.0) * delta / STATE_FADE)
+	var now := Time.get_ticks_msec() / 1000.0
+	# Voice on air (a radio call, cutscene line): the music and the street make room.
+	var vi := AudioServer.get_bus_index("Voice")
+	if AudioServer.get_bus_peak_volume_left_db(vi, 0) > -45.0:
+		_ducks.append(["Music", -8.0, now + 0.5, 1.0])
+		_ducks.append(["World", -4.0, now + 0.5, 1.0])
+	for i in range(_ducks.size() - 1, -1, -1):
+		var d: Array = _ducks[i]
+		if now < float(d[2]):
+			d[3] = minf(1.0, float(d[3]) + delta / 0.15)
+		else:
+			d[3] = float(d[3]) - delta / 0.6
+			if d[3] <= 0.0:
+				_ducks.remove_at(i)
+	# Two identical held ducks on one bus would double: keep the deepest per bus.
+	var best := {}
+	for d in _ducks:
+		var k: String = d[0]
+		if not best.has(k) or float(d[1]) * float(d[3]) < float(best[k][1]) * float(best[k][3]):
+			best[k] = d
+	_ducks = best.values()
+	_apply_faders()
+
+
+# --- Streams --------------------------------------------------------------------------------------
 
 ## Every .ogg/.wav under dir (exported builds list "x.wav.import" / ".remap": strip those).
 static func _audio_files(dir: String) -> Array[String]:
@@ -88,7 +262,6 @@ static func _audio_files(dir: String) -> Array[String]:
 	return out
 
 
-## A few background loads at a time; finished ones are parked in _warm.
 func _warm_step() -> void:
 	for i in range(_warm_busy.size() - 1, -1, -1):
 		var p := _warm_busy[i]
@@ -106,123 +279,44 @@ func _warm_step() -> void:
 			_warm_busy.append(p)
 
 
-## The mix (docs/AUDIO_MIX.md has the targets and the measured levels). Each group bus has a fixed
-## trim (TRIM) that sets the designed balance with every Opções slider at 100 %; a slider only takes
-## its group down from there. No compressor sits on a group bus: ahead of the fader it squashed the
-## cars by ~9 dB at 100 % (Daniel 2026-12-09: "car volume is way lower even on 100%"). The master
-## carries one gentle glue compressor (only the loudest moments: guns over an engine, explosions)
-## and the limiter, so nothing clips. Effects keep their short street slap.
-## Measured 2026-12-09 with tools/mix_probe.gd (sliders 100 %): raw, cars sat at -10.5 dBFS RMS
-## and a gunfight at -7, while the score sat at -28. Targets into Master: cars -19 (player engine, cockpit), gunfight -16,
-## score -24, UI and voices as recorded. "UI" and "Voice" follow the Efeitos slider.
-const TRIM := {"Master": 0.0, "Music": 4.0, "SFX": -9.0, "Cars": -7.0, "UI": 0.0, "Voice": 0.0, "Engines": 0.0}
-var trim := TRIM.duplicate()
-
-func _mix_chain() -> void:
-	var sfx := AudioServer.get_bus_index("SFX")
-	if AudioServer.get_bus_effect_count(sfx) == 0:
-		var rv := AudioEffectReverb.new()
-		rv.room_size = 0.3
-		rv.damping = 0.6
-		rv.spread = 0.8
-		rv.wet = 0.09
-		rv.dry = 1.0
-		rv.predelay_msec = 18.0
-		AudioServer.add_bus_effect(sfx, rv)
-	# Engines: the recorded loops carry almost all their energy under 320 Hz (mids 20 dB down), a
-	# rumble that guns and music mask and small speakers drop: "cars too low even at 150 %"
-	# (Daniel 2026-12-09). The EQ cuts the sub, lifts the 500 Hz-4 kHz snarl so the engine cuts
-	# through, and the trim puts the player's engine at ~-15 dBFS in the cockpit.
-	# Only the engine loops get it ("Engines" -> "Cars"): sirens, tyres and wind are bright already.
-	var eng := AudioServer.get_bus_index("Engines")
-	if AudioServer.get_bus_effect_count(eng) == 0:
-		var eq := AudioEffectEQ10.new()
-		for b in CARS_EQ.size():
-			eq.set_band_gain_db(b, CARS_EQ[b])
-		AudioServer.add_bus_effect(eng, eq)
-	# The score in a run steps out of the engine's way (set_run_mix): less sub, a dip at 1-3 kHz.
-	var music := AudioServer.get_bus_index("Music")
-	if AudioServer.get_bus_effect_count(music) == 0:
-		var meq := AudioEffectEQ6.new()
-		for b in MUSIC_RUN_EQ.size():
-			meq.set_band_gain_db(b, MUSIC_RUN_EQ[b])
-		AudioServer.add_bus_effect(music, meq)
-		AudioServer.set_bus_effect_enabled(music, 0, false)
-	var master := AudioServer.get_bus_index("Master")
-	if AudioServer.get_bus_effect_count(master) == 0:
-		var c := AudioEffectCompressor.new()
-		c.threshold = -8.0      # only the loudest moments; -10 pulled the whole run down ~4 dB
-		c.ratio = 2.5
-		c.attack_us = 10000.0
-		c.release_ms = 220.0
-		c.gain = 0.0
-		AudioServer.add_bus_effect(master, c)
-		var lim := AudioEffectHardLimiter.new()
-		lim.ceiling_db = -1.0
-		AudioServer.add_bus_effect(master, lim)
-
-
-## EQ10 bands 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz (dB).
-const CARS_EQ := [-6.0, -2.0, 0.0, 0.0, 5.0, 8.0, 8.0, 5.0, 2.0, 0.0]
-## EQ6 bands 32, 100, 320, 1k, 3.2k, 10k Hz (dB), on only during a run.
-const MUSIC_RUN_EQ := [-4.0, -2.0, 0.0, -3.0, -2.0, 0.0]
-
-
-## A run is on screen: the score makes room for the engines. Menus, hub and story get it whole.
-func set_run_mix(on: bool) -> void:
-	var m := AudioServer.get_bus_index("Music")
-	if m >= 0 and AudioServer.get_bus_effect_count(m) > 0:
-		AudioServer.set_bus_effect_enabled(m, 0, on)
-
-
-## Radio chatter on screen: the band steps back for a moment, under a squelch.
-func duck_music(seconds := 2.5, db := -6.0) -> void:
-	var bus := AudioServer.get_bus_index("Music")
-	var base := _bus_db("Music", float(Game.settings.get("music_volume", 1.0)))
-	var tw := create_tween()
-	tw.tween_method(func(v): AudioServer.set_bus_volume_db(bus, v), base, base + db, 0.15)
-	tw.tween_interval(seconds)
-	tw.tween_method(func(v): AudioServer.set_bus_volume_db(bus, v), base + db, base, 0.6)
-
-
-func apply_volumes() -> void:
-	var s: Dictionary = Game.settings
-	_set_bus("Master", float(s.get("master_volume", 1.0)))
-	_set_bus("Music", float(s.get("music_volume", 1.0)))
-	_set_bus("SFX", float(s.get("sfx_volume", 1.0)))
-	_set_bus("UI", float(s.get("sfx_volume", 1.0)))
-	_set_bus("Voice", float(s.get("sfx_volume", 1.0)))
-	_set_bus("Cars", float(s.get("car_volume", 1.0)))
-	_set_bus("Engines", 1.0)            # fixed: under Cars, so the Carros slider moves it
-
-
-## A slider's fader in dB: the group's trim plus the slider (100 % = the designed mix).
-func _bus_db(bus: String, v: float) -> float:
-	return float(trim.get(bus, 0.0)) + linear_to_db(maxf(v, 0.0001))
-
-
-func _set_bus(bus: String, v: float) -> void:
-	var i := AudioServer.get_bus_index(bus)
-	AudioServer.set_bus_volume_db(i, _bus_db(bus, v))
-	AudioServer.set_bus_mute(i, v <= 0.001)
-
-
+## The stream for `name`, looping exactly as the catalogue says (whole file, seam checked by
+## tools/fix_loops.py).
 func stream(name: String) -> AudioStream:
 	if not _streams.has(name):
-		# The score is 44.1 kHz stereo Ogg (tools/make_music.py); everything else is wav.
+		var loop := _Cat.is_loop(name)
+		var s: AudioStream = null
 		if ResourceLoader.exists(DIR + name + ".ogg"):
 			var o := load(DIR + name + ".ogg") as AudioStreamOggVorbis
-			if o and (name in LOOPS or name.begins_with("music_")):
-				o.loop = true
-			_streams[name] = o
-			return o
-		var s := load(DIR + name + ".wav") as AudioStreamWAV
-		if s and name in LOOPS:
-			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			s.loop_begin = 0
-			s.loop_end = int(s.get_length() * s.mix_rate)
+			if o:
+				o.loop = loop
+			s = o
+		elif ResourceLoader.exists(DIR + name + ".wav"):
+			var w := load(DIR + name + ".wav") as AudioStreamWAV
+			if w:
+				if loop:
+					w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+					w.loop_begin = 0
+					w.loop_end = int(w.get_length() * w.mix_rate)
+				else:
+					w.loop_mode = AudioStreamWAV.LOOP_DISABLED
+			s = w
 		_streams[name] = s
 	return _streams[name]
+
+
+## A looped sound asked for as a one-shot: a copy with looping off, so it ends by itself.
+func _one_shot_stream(name: String) -> AudioStream:
+	if not _Cat.is_loop(name):
+		return stream(name)
+	if not _once.has(name):
+		var s := stream(name)
+		var c: AudioStream = s.duplicate() if s else null
+		if c is AudioStreamWAV:
+			(c as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_DISABLED
+		elif c is AudioStreamOggVorbis:
+			(c as AudioStreamOggVorbis).loop = false
+		_once[name] = c
+	return _once[name]
 
 
 func _take(name: String) -> String:
@@ -235,7 +329,6 @@ func _take(name: String) -> String:
 	var list: Array = _takes[name]
 	if list.size() == 1:
 		return list[0]
-	# Never the same take twice in a row: a burst or a pile-up shouldn't sound looped.
 	var i := randi() % list.size()
 	if i == int(_last_take.get(name, -1)):
 		i = (i + 1 + randi() % (list.size() - 1)) % list.size()
@@ -243,19 +336,181 @@ func _take(name: String) -> String:
 	return list[i]
 
 
-## `name` if that sound exists, else `fallback` (lets new library sounds drop in without code edits).
+## `name` if that sound exists, else `fallback`.
 func alt(name: String, fallback: String) -> String:
 	if not _exists.has(name):
 		_exists[name] = ResourceLoader.exists(DIR + name + ".wav") or ResourceLoader.exists(DIR + name + ".ogg")
 	return name if _exists[name] else fallback
 
 
-## Beds were set 35+ dB under the engines (measured 2026-12-09: a night run had no street at all);
-## the lift puts the street at -34..-40 dBFS, 15-20 dB under the player's engine. Callers keep their
-## relative levels (city, traffic, sea, botequim, rain).
-const AMB_LIFT := 12.0
+## A pitch the mixer can always take: finite and inside 0.05-4 (car_audio's signal-11 note).
+static func safe_pitch(p: float) -> float:
+	return clampf(p, 0.05, 4.0) if is_finite(p) else 1.0
 
-## Street ambience under a run: a flat stereo bed (city, traffic). Empty list stops it.
+
+# --- One-shots ------------------------------------------------------------------------------------
+
+## Positional one-shot. `volume_db` is this event's offset (a harder hit, a closer gun); the level
+## itself comes from the catalogue. min_gap stops machine-gun sounds stacking into noise; gap_key
+## (default: the name) lets each barrel of a twin gun keep its own gap.
+func at(name: String, pos: Vector3, volume_db := 0.0, pitch_jitter := 0.06, min_gap := 0.0, pitch := 1.0, gap_key := "") -> void:
+	_play3d(name, pos, volume_db, pitch_jitter, min_gap, pitch, gap_key, "")
+
+
+## A car's own drivetrain and tyres (gear clunks, backfires, chirps): your car on PlayerCar,
+## the rest on Traffic.
+func car_at(name: String, pos: Vector3, volume_db := 0.0, pitch_jitter := 0.06, min_gap := 0.0, pitch := 1.0, own := false) -> void:
+	_play3d(name, pos, volume_db, pitch_jitter, min_gap, pitch, "", "PlayerCar" if own else "Traffic")
+
+
+func _play3d(name: String, pos: Vector3, volume_db: float, pitch_jitter: float, min_gap: float, pitch: float, gap_key: String, bus_override: String) -> void:
+	if not pos.is_finite():
+		return
+	var e := _Cat.entry(name)
+	if not _Cat.SOUNDS.has(name) and not _Cat.SOUNDS.has(_Cat._base(name)) and not _warned.has(name):
+		_warned[name] = true
+		push_warning("Sfx: '%s' is not in core/sound_catalogue.gd (plays on Impacts)" % name)
+	var bus: String = bus_override if bus_override != "" else str(e.bus)
+	if not _pools.has(bus):
+		bus = "Impacts"
+	var cam := _listener()
+	var far := float(e.far)
+	if cam and cam.global_position.distance_to(pos) > far:
+		return                                   # out of earshot: don't spend a voice
+	var now := Time.get_ticks_msec() / 1000.0
+	var gk := gap_key if gap_key != "" else name
+	if min_gap > 0.0 and now - float(_last_play.get(gk, -10.0)) < min_gap:
+		return
+	_last_play[gk] = now
+	var prio := int(e.prio)
+	var p := _voice(_pools[bus], name, int(e.voices), prio)
+	if p == null:
+		return
+	_cancel_fade(p)
+	p.stream = _one_shot_stream(_take(name))
+	if p.stream == null:
+		return
+	p.volume_db = volume_db + float(e.gain)
+	p.unit_size = float(e.near)
+	p.max_distance = far
+	p.pitch_scale = safe_pitch(pitch * (1.0 + randf_range(-pitch_jitter, pitch_jitter)))
+	p.global_position = pos
+	p.set_meta("snd", name)
+	p.set_meta("prio", prio)
+	p.set_meta("t", now)
+	p.play()
+	if name == "explosion" and cam and cam.global_position.distance_to(pos) < 60.0:
+		duck("Music", -4.0, 1.2)
+
+
+## A voice for a new sound: a free one; else this sound's own oldest copy when it is at its limit;
+## else the oldest voice of a lower priority. null = drop the new sound (everything is busier).
+func _voice(pool: Array, name: String, limit: int, prio: int) -> AudioStreamPlayer3D:
+	var free: AudioStreamPlayer3D = null
+	var same: Array = []
+	var victim: AudioStreamPlayer3D = null
+	for p in pool:
+		if not p.playing:
+			if free == null:
+				free = p
+			continue
+		if p.get_meta("snd", "") == name:
+			same.append(p)
+		if int(p.get_meta("prio", 0)) <= prio:
+			if victim == null or _older_or_lower(p, victim):
+				victim = p
+	if same.size() >= limit:
+		same.sort_custom(func(a, b): return float(a.get_meta("t", 0.0)) < float(b.get_meta("t", 0.0)))
+		return same[0]
+	return free if free else victim
+
+
+static func _older_or_lower(a: Node, b: Node) -> bool:
+	var pa := int(a.get_meta("prio", 0))
+	var pb := int(b.get_meta("prio", 0))
+	if pa != pb:
+		return pa < pb
+	return float(a.get_meta("t", 0.0)) < float(b.get_meta("t", 0.0))
+
+
+## GameRoot hands over its world SubViewport (the one that hears); the root viewport otherwise.
+var listener_vp: Viewport
+
+func _listener() -> Camera3D:
+	var vp: Viewport = listener_vp if is_instance_valid(listener_vp) else get_viewport()
+	return vp.get_camera_3d() if vp else null
+
+
+## Flat cue (menus, HUD, phone, radio squelch). Plays on the catalogue's bus (UI or Voice).
+func ui(name: String, volume_db := 0.0) -> void:
+	var e := _Cat.entry(name)
+	var bus := str(e.bus) if str(e.bus) in ["UI", "Voice", "World", "Impacts", "Weapons", "PlayerCar"] else "UI"
+	_flat_play(name, volume_db + float(e.gain), bus)
+
+
+func _flat_play(name: String, volume_db: float, bus: String) -> void:
+	var p: AudioStreamPlayer = null
+	for f in _flat:
+		if not f.playing:
+			p = f
+			break
+	if p == null:
+		p = _flat[0]
+		for f in _flat:
+			if f.get_playback_position() > p.get_playback_position():
+				p = f
+	p.bus = bus
+	_cancel_fade(p)
+	p.stream = _one_shot_stream(_take(name))
+	if p.stream == null:
+		return
+	p.volume_db = volume_db
+	p.pitch_scale = 1.0
+	p.play()
+
+
+## Opções: a sample of the group whose slider just moved, so the change is heard at once.
+const AUDITION := {"Cars": ["backfire", "PlayerCar", -4.0], "SFX": ["crash_heavy", "Impacts", -6.0],
+	"Voice": ["radio_squelch", "Voice", -2.0], "UI": ["ui_click", "UI", 0.0]}
+
+func audition(group: String) -> void:
+	var a: Array = AUDITION.get(group, [])
+	if a.is_empty():
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - float(_last_play.get("audition", -10.0)) < 0.35:
+		return
+	_last_play["audition"] = now
+	_flat_play(a[0], a[2], a[1])
+
+
+func _cancel_fade(p: Node) -> void:
+	if not p.has_meta("fade"):
+		return
+	var tw: Variant = p.get_meta("fade")
+	if tw is Tween and (tw as Tween).is_valid():
+		(tw as Tween).kill()
+	p.remove_meta("fade")
+
+
+## Stop every positional one-shot and the street beds, with a short fade. Runs, story scenes and
+## every scene change call it, so nothing from a job follows the player into the debrief.
+func end_scope(fade := 0.25) -> void:
+	for bus in _pools:
+		for p in _pools[bus]:
+			if p.playing:
+				_cancel_fade(p)
+				var tw := create_tween()
+				tw.tween_property(p, "volume_db", p.volume_db - 40.0, fade)
+				tw.tween_callback(p.stop)
+				p.set_meta("fade", tw)
+	ambience([])
+
+
+# --- Beds and emitters ----------------------------------------------------------------------------
+
+## Street ambience under a run: flat stereo beds on World. `volumes_db` are each bed's offset.
+## An empty list fades them out.
 func ambience(names: Array, volumes_db: Array = []) -> void:
 	for a in _amb:
 		var tw := create_tween()
@@ -264,67 +519,51 @@ func ambience(names: Array, volumes_db: Array = []) -> void:
 	_amb.clear()
 	for i in names.size():
 		var a := AudioStreamPlayer.new()
-		a.bus = "SFX"
+		a.bus = "World"
 		a.stream = stream(names[i])
 		if a.stream == null:
-			a.free()                 # a bed with no file yet: skip it instead of erroring
+			a.free()
 			continue
 		a.volume_db = -50.0
 		add_child(a)
 		a.play(randf() * maxf(a.stream.get_length() - 1.0, 0.0))
-		var tw2 := create_tween()
-		tw2.tween_property(a, "volume_db", (float(volumes_db[i]) if i < volumes_db.size() else -12.0) + AMB_LIFT, 2.0)
+		var target := (float(volumes_db[i]) if i < volumes_db.size() else -12.0) + AMB_LIFT + float(_Cat.entry(names[i]).gain)
+		create_tween().tween_property(a, "volume_db", target, 2.0)
 		_amb.append(a)
 
-
-func _free_player(pool: Array) -> Node:
-	for p in pool:
-		if not p.playing:
-			return p
-	return pool[0]
+## Bed callers keep their relative levels (city -14 day, sea -21, rain -13...); this lifts the
+## set to the World reference (docs/AUDIO_MIX.md).
+const AMB_LIFT := 12.0
 
 
-## Positional one-shot. min_gap stops machine-gun sounds from stacking into noise; gap_key
-## (default: the name) lets each barrel of a twin gun keep its own gap, so both hits are heard.
-func at(name: String, pos: Vector3, volume_db := 0.0, pitch_jitter := 0.06, min_gap := 0.0, pitch := 1.0, gap_key := "") -> void:
-	_at(_pool3d, name, pos, volume_db, pitch_jitter, min_gap, pitch, gap_key)
-
-
-## Same, on the Cars bus: a car's own drivetrain (gear clunks, backfires). Its own pool, so no
-## player ever changes bus while it plays (see car_audio's signal-11 note).
-func car_at(name: String, pos: Vector3, volume_db := 0.0, pitch_jitter := 0.06, min_gap := 0.0, pitch := 1.0) -> void:
-	_at(_pool_car, name, pos, volume_db, pitch_jitter, min_gap, pitch)
-
-
-func _at(pool: Array, name: String, pos: Vector3, volume_db: float, pitch_jitter: float, min_gap: float, pitch: float, gap_key := "") -> void:
-	if not pos.is_finite():
-		return
-	var now := Time.get_ticks_msec() / 1000.0
-	var gk := gap_key if gap_key != "" else name
-	if min_gap > 0.0 and now - float(_last_play.get(gk, -10.0)) < min_gap:
-		return
-	_last_play[gk] = now
-	var p: AudioStreamPlayer3D = _free_player(pool)
-	p.stream = stream(_take(name))
-	p.volume_db = volume_db
-	p.pitch_scale = safe_pitch(pitch * (1.0 + randf_range(-pitch_jitter, pitch_jitter)))
-	p.global_position = pos
-	p.play()
-
-
-## Flat (UI, radio, pickups).
-## A pitch the mixer can always take: finite and inside 0.05-4 (see car_audio's signal-11 note).
-static func safe_pitch(p: float) -> float:
-	return clampf(p, 0.05, 4.0) if is_finite(p) else 1.0
-
-
-func ui(name: String, volume_db := 0.0) -> void:
-	var p: AudioStreamPlayer = _free_player(_pool2d)
+## A looping positional player owned by `parent`: it stops and frees with it. The catalogue sets
+## its bus and distance; `bus` overrides the bus (CarAudio puts your car on PlayerCar).
+func emitter(parent: Node3D, name: String, volume_db := 0.0, bus := "") -> AudioStreamPlayer3D:
+	var e := _Cat.entry(name)
+	var p := AudioStreamPlayer3D.new()
+	p.bus = bus if bus != "" else str(e.bus)
+	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	p.unit_size = float(e.near)
+	p.max_distance = float(e.far)
+	p.volume_db = volume_db + float(e.gain)
+	parent.add_child(p)
 	p.stream = stream(name)
-	p.volume_db = volume_db
-	p.pitch_scale = 1.0
 	p.play()
+	return p
 
+
+## Old name for emitter(); the bus argument "Engines"/"Cars"/"SFX" from before the rebuild maps
+## to the catalogue's bus.
+func loop_player(parent: Node3D, name: String, volume_db := 0.0, bus := "") -> AudioStreamPlayer3D:
+	if bus in ["Engines", "Cars", "SFX"]:
+		bus = ""
+	var p := emitter(parent, name, volume_db, bus)
+	if p.bus == &"Traffic":
+		p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_PHYSICS_STEP
+	return p
+
+
+# --- Music ----------------------------------------------------------------------------------------
 
 func music(name: String, volume_db := -6.0) -> void:
 	if name == _music_now:
@@ -364,8 +603,7 @@ func music(name: String, volume_db := -6.0) -> void:
 		_music_a.stream = stream(name)
 		_music_a.volume_db = -40.0
 		_music_a.play()
-		var tw2 := create_tween()
-		tw2.tween_property(_music_a, "volume_db", volume_db, 1.5)
+		create_tween().tween_property(_music_a, "volume_db", volume_db, 1.5)
 
 
 ## A score cue from a stream that isn't one of ours by name (story cues, real-song slots in the
@@ -391,16 +629,6 @@ func set_music_heat(h: float) -> void:
 	_heat_target = clampf(h, 0.0, 1.0)
 
 
-func _process(delta: float) -> void:
-	if not _warm_queue.is_empty() or not _warm_busy.is_empty():
-		_warm_step()
-	if not _layered:
-		return
-	var rate := 0.9 if _heat_target > _heat else 0.18
-	_heat = move_toward(_heat, _heat_target, delta * rate)
-	_layer_mix()
-
-
 func _layer_mix() -> void:
 	var a := _heat * PI * 0.5
 	_music_a.volume_db = _layer_vol + linear_to_db(maxf(_layer_fade * sin(a), 0.001))
@@ -408,15 +636,27 @@ func _layer_mix() -> void:
 		_calm.volume_db = _layer_vol - 2.0 + linear_to_db(maxf(_layer_fade * cos(a), 0.001))
 
 
-## A looping 3D player (a car's engine layers, tyres, siren on "Cars"; crowds on "SFX").
-func loop_player(parent: Node3D, name: String, volume_db := 0.0, bus := "SFX") -> AudioStreamPlayer3D:
-	var p := AudioStreamPlayer3D.new()
-	p.bus = bus
-	p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_PHYSICS_STEP   # cars whoosh past
-	p.unit_size = 10.0
-	p.max_distance = 300.0
-	p.volume_db = volume_db
-	parent.add_child(p)
-	p.stream = stream(name)
-	p.play()
-	return p
+func _process(delta: float) -> void:
+	if not _warm_queue.is_empty() or not _warm_busy.is_empty():
+		_warm_step()
+	_ease_mix(delta)
+	if _layered:
+		var rate := 0.9 if _heat_target > _heat else 0.18
+		_heat = move_toward(_heat, _heat_target, delta * rate)
+		_layer_mix()
+
+
+## Live voices right now (the --audio-report and tests read it).
+func live_voices() -> Dictionary:
+	var out := {}
+	for bus in _pools:
+		var n := 0
+		for p in _pools[bus]:
+			n += int(p.playing)
+		out[bus] = n
+	var f := 0
+	for p in _flat:
+		f += int(p.playing)
+	out["flat"] = f
+	out["beds"] = _amb.size()
+	return out

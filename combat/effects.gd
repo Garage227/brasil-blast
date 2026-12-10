@@ -637,7 +637,7 @@ static func wreck_fire() -> Node3D:
 	crackle.volume_db = -4.0
 	crackle.unit_size = 6.0
 	crackle.max_distance = 70.0
-	crackle.bus = &"SFX" if AudioServer.get_bus_index(&"SFX") >= 0 else &"Master"
+	crackle.bus = &"World"
 	root.add_child(crackle)
 	root.ready.connect(func() -> void:
 		crackle.play()

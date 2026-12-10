@@ -22,7 +22,6 @@ CUTS = {
     "traffic_bed":   ("SoundBits - Pass-By - Trains, Trucks & Cars 2/AMBTraf_Traffic Multiple Cars Passing By 25_SNDBTS_PB-TTC2.wav", 0.5, 17.0, 0.0, False, ""),
     "city_day":      ("Sonik Sound Library - Urban Life/AMBTown_Ambience, Big Town, Streets, Valdemoro, Spain, Daytime, Brush Cutter, Far Traffica, Airplanes, People Activity, Spanish Voices-Stereo_KSL_KS016.wav", 20.0, 60.0, 0.0, False, ""),
     "radio_tune":    ("Sonic Bat - Vintage Radio/SBvr_AM EQ Sweeping 002.wav", 10.0, 4.0, 0.8, True, ""),
-    "cabin_road":    ("InMotionAudio - Car Interior Driving Ambience/VEHCar_TownDrivingAmbience06_InMotionAudio_CarInteriorDrivingAmbience.wav", 34.0, 12.25, 0.0, False, "lowpass=f=700,highpass=f=28"),
     "tram_pass":     ("SoundBits - Pass-By - Trains, Trucks & Cars 2/TRNTram_Generic Tram Pass Py 13_SNDBTS_PB-TTC2.wav", 0.0, 14.0, 2.0, True, ""),
     "firework":      ("Ivo Vicic - Fireworks FX/13 Fireworks_powerful explosions_multiples in a row_near.wav", 2.45, 1.7, 0.9, True, ""),
     "firework_2":    ("Ivo Vicic - Fireworks FX/13 Fireworks_powerful explosions_multiples in a row_near.wav", 7.95, 1.0, 0.5, True, ""),
@@ -31,7 +30,7 @@ CUTS = {
     "crowd":         ("Sonik Sound Library - Spanish Crowds/CRWDCheer_Small Club, 50 People, Crowd, Spanish, Cheering and Applause-Surround_KSL_KS015.wav", 1.0, 24.5, 0.0, True, "highpass=f=120"),
     "radio_on":      ("Sonic Bat - Vintage Radio/SBvr_Power Button 003.wav", 0.0, 0.78, 0.1, True, ""),
 }
-LOOPED = {"traffic_bed", "city_day", "cabin_road", "fireworks_far", "crowd"}       # loop seam crossfaded below
+LOOPED = {"traffic_bed", "city_day", "fireworks_far", "crowd"}       # loop seam crossfaded below
 
 
 def run(name, spec):

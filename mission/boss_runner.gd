@@ -180,7 +180,7 @@ func _strike() -> void:
 	boss.set_lights(true)
 	ai.mode = "pursue"
 	ai.target = run.player
-	Sfx.at("tyre_squeal", boss.global_position, -2.0, 0.1)
+	Sfx.at("tyre_chirp", boss.global_position, 0.0, 0.1)
 	run.radio("boss_strike")
 
 

@@ -18,7 +18,8 @@ func _ready() -> void:
 	get_tree().paused = false
 	Game.quick_mode = false
 	Game.playtest = false
-	Sfx.ambience([])
+	Sfx.end_scope()
+	Sfx.set_state("menu")
 	Story.play_music("menu", -12.0)    # -12 with the Music bus trim of +4 (mix 2026-12-09); our theme, or Daniel's dev_song when his Music_mp3 is there
 	CarRadio.suspend()       # the title plays its own theme; the hub and the car resume the radio
 	var bg := ColorRect.new()

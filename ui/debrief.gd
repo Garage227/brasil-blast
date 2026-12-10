@@ -12,6 +12,11 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = false
 	var r: Dictionary = Game.last_result
+	# Back at the oficina: the job is over. Only the score plays here; the car radio waits for the
+	# hub (playtest 2026-12-10: "audio that stays playing after a mission is done").
+	Sfx.end_scope()
+	Sfx.set_state("debrief")
+	CarRadio.suspend()
 	Sfx.music("music_oficina", -8.0)
 	var bg := ColorRect.new()
 	bg.color = UIStyle.BG
