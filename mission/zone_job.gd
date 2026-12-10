@@ -654,7 +654,7 @@ func _tick_escort(pp: Vector3) -> void:
 		if run.roles.get(e, "") == "hunter" and not e.is_wrecked and run.ai[e].hold:
 			if e.global_position.distance_to(al.global_position) < float(o.get("wake", 75.0)):
 				run.ai[e].hold = false
-				Sfx.at("tyre_squeal", e.global_position, -4.0, 0.1)
+				Sfx.at("tyre_chirp", e.global_position, -2.0, 0.1)
 	goal_point = al.global_position
 	var nm: String = def.ally.get("name", "o carro")
 	var cap := nm.substr(0, 1).to_upper() + nm.substr(1)

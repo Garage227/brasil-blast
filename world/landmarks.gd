@@ -666,7 +666,7 @@ func _reveillon() -> void:
 	_crowd_bed.unit_size = 30.0
 	_crowd_bed.max_distance = 500.0
 	var far := AudioStreamPlayer.new()
-	far.bus = "SFX"
+	far.bus = "World"
 	far.stream = Sfx.stream("fireworks_far")
 	far.volume_db = -12.0
 	add_child(far)
@@ -797,7 +797,7 @@ func _shell_step(delta: float) -> void:
 
 func _bang(pos: Vector3) -> void:
 	var a := AudioStreamPlayer3D.new()
-	a.bus = "SFX"
+	a.bus = "World"
 	a.unit_size = 120.0
 	a.max_distance = 3000.0
 	a.stream = Sfx.stream(["firework", "firework_2", "firework_3"][_rng.randi() % 3])

@@ -62,7 +62,7 @@ func _ready() -> void:
 	_hiss.bus = "Radio"
 	add_child(_hiss)
 	_fx = AudioStreamPlayer.new()
-	_fx.bus = "SFX"
+	_fx.bus = "UI"
 	add_child(_fx)
 	source = str(Game.settings.get("radio_source", "trilha"))
 	if not source in DIAL:

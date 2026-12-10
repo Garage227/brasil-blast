@@ -122,7 +122,7 @@ func _ready() -> void:
 		for i in MAX_SPRAY:
 			_spray.append(_make_spray())
 		_inside = AudioStreamPlayer.new()
-		_inside.bus = "SFX"
+		_inside.bus = "World"
 		_inside.stream = Sfx.stream("rain_window")
 		_inside.volume_db = -60.0
 		add_child(_inside)

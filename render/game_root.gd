@@ -35,6 +35,7 @@ func _ready() -> void:
 	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	viewport.audio_listener_enable_3d = true
 	container.add_child(viewport)
+	Sfx.listener_vp = viewport
 	# Picture grade over the world: Kodachrome, locked.
 	var gm := ShaderMaterial.new()
 	gm.shader = load("res://render/grade.gdshader")

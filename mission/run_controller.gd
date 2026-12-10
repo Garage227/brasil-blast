@@ -1770,8 +1770,8 @@ func abandon() -> void:
 
 func _exit_tree() -> void:
 	Feel.cut_blocker = Callable()
-	Sfx.ambience([])
-	Sfx.set_run_mix(false)
+	Sfx.end_scope()          # every job sound stops here, beds included (audio rebuild 2026-12-10)
+	Sfx.set_state("hub")
 	_horn_next = -1.0
 	if CarRadio.changed.is_connected(_on_radio_changed):
 		CarRadio.changed.disconnect(_on_radio_changed)

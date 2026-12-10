@@ -256,28 +256,28 @@ func _beacon(node: Node3D, i: int) -> OmniLight3D:
 ## Full chase sound (Daniel 2026-12-09: the opening had only the siren). Every car gets its own
 ## recorded engine (the same loops the game drives, CarAudio maps, Game.CARS engine for the named
 ## cars), tyres squeal on the hard lane changes, wind and road roar on the rigs riding with a car.
-## Engines and tyres play on the Cars bus, the siren on SFX, so the Options sliders hold here too.
-## Mix review 2026-12-09: these levels were set against the old untrimmed buses; the Cars and SFX
-## buses now carry trims of -7.5 and -9 dB (Sfx.TRIM) and story music plays 4 dB lower, so the chase
-## keeps the balance it was tuned to (engines just under the score, siren under the engines).
+## Engines, tyres, wind and road play on PlayerCar, the siren on Traffic (both under Carros).
+## Audio rebuild 2026-12-10: the "cutscene" mix state lifts Cars +5 dB (Sfx.STATES), measured with
+## tools/mix_probe.gd on abertura_akira: engines level with the score, the siren 6 dB under them.
 const MIX_LIFT := 5.0
+const SIREN_LIFT := 5.0
 
 func _audio() -> void:
 	for i in mini(cars.size(), 6):
 		var name := _engine_loop(cars[i])
-		var p := _loop(name, -60.0, "Engines")
+		var p := _loop(name, -60.0, "PlayerCar")
 		if p:
 			p.set_meta("single", not name.contains("rec_"))
 			p.seek(randf() * 2.0)
 			_engs.append([p, i])
-	_tyre = _loop("tyre_squeal", -60.0, "Cars")
+	_tyre = _loop("tyre_skid", -60.0, "PlayerCar")
 	if rig in ["bumper", "hood", "chase", "cockpit", "passenger", "track"]:
-		_wind = _loop("wind", -60.0, "SFX")
+		_wind = _loop("wind", -60.0, "PlayerCar")
 	if rig in ["hood", "cockpit", "passenger"]:
-		_road = _loop("cabin_road", -60.0, "Cars")
+		_road = _loop("road_roll", -60.0, "PlayerCar")
 	for c in cars:
 		if c.beacon != null:
-			_siren = _loop("siren", -60.0, "SFX")
+			_siren = _loop("siren", -60.0, "Traffic")
 			break
 
 
@@ -295,7 +295,7 @@ func _engine_loop(c: Dictionary) -> String:
 	return eng + "_on"
 
 
-func _loop(name: String, db: float, bus := "SFX") -> AudioStreamPlayer:
+func _loop(name: String, db: float, bus := "World") -> AudioStreamPlayer:
 	var st := Sfx.stream(name)
 	if st == null:
 		return null
@@ -519,7 +519,7 @@ func _sound(delta: float) -> void:
 			if c.beacon != null and is_instance_valid(c.node):
 				best = minf(best, eye.distance_to((c.node as Node3D).global_position))
 		# Kept under the engines: a cue of who is chasing, not a lead instrument.
-		_siren.volume_db = clampf(-12.0 - 20.0 * log(maxf(best, 6.0) / 6.0) / log(10.0), -40.0, -12.0) + MIX_LIFT
+		_siren.volume_db = clampf(-12.0 - 20.0 * log(maxf(best, 6.0) / 6.0) / log(10.0), -40.0, -12.0) + MIX_LIFT + SIREN_LIFT
 
 
 func _drive_player(p: AudioStreamPlayer, eye: Vector3, i: int, top_db: float) -> void:

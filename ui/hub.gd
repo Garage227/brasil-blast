@@ -25,6 +25,7 @@ func _ready() -> void:
 	Game.changed.connect(_rebuild)
 	resized.connect(_fit)
 	_rebuild()
+	Sfx.set_state("hub")
 	Sfx.music("music_oficina", -8.0)
 	Sfx.ui("radio_tune", -16.0)
 	CarRadio.resume()       # the workshop plays whatever the car radio is on

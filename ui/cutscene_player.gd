@@ -28,6 +28,7 @@ var _wait_t := 0.0
 var _chars := 0.0
 var _cur: Label
 var _vo: AudioStreamPlayer
+var _prev_state := "hub"
 var _vo_done := false
 var _bg: ColorRect
 var _stage: StoryStage
@@ -133,6 +134,8 @@ func _ready() -> void:
 	_hint.z_index = 6
 	add_child(_hint)
 	CarRadio.suspend()
+	_prev_state = Sfx.state
+	Sfx.set_state("cutscene")
 	match beat.get("kind", "scene"):
 		"phone":
 			_caller = str(beat.get("meta", {}).get("speaker", ""))
@@ -515,6 +518,7 @@ func _finish() -> void:
 	if _stage and is_instance_valid(_stage) and _stage.rig and is_instance_valid(_stage.rig):
 		_stage.rig.stop_audio()
 	_vo.stop()
+	Sfx.set_state(_prev_state)
 	if beat.get("kind", "") == "phone":
 		Sfx.ui("ui_click", -6.0)
 	CarRadio.resume()

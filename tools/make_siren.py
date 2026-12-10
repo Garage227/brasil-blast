@@ -24,10 +24,18 @@ def main():
     ph_c = 2 * np.pi * t / CYCLE
     sweep = 0.5 - 0.5 * np.cos(ph_c + 0.35 * np.sin(ph_c))
     f = 330.0 + 350.0 * sweep
+    # Seamless: every partial must finish a whole number of cycles over the loop, or its phase
+    # jumps at the seam (a click every 4.8 s, found by tools/fix_loops.py on 2026-12-10). Scale the
+    # sweep a hair so the fundamental's cycle count is even, and detune the second rotor by whole
+    # cycles instead of a ratio.
+    cyc = f.sum() / SR
+    f = f * (2 * round(cyc / 2) / cyc)
+    cyc = f.sum() / SR
     ph = 2 * np.pi * np.cumsum(f) / SR
     x = sum(np.sin(h * ph) / h ** 2.2 for h in range(1, 6))
-    x += 0.35 * np.sin(2 * np.pi * np.cumsum(f * 1.008) / SR)        # second rotor beating
-    x += 0.12 * np.sin(2 * np.pi * np.cumsum(f * 0.5) / SR)           # motor body
+    beat = round(cyc * 0.008)                                           # ~ +0.8 %, in whole cycles
+    x += 0.35 * np.sin(ph * (1 + beat / cyc))                           # second rotor beating
+    x += 0.12 * np.sin(ph * 0.5)                                        # motor body (cyc is even)
     x *= 0.85 + 0.15 * sweep                                           # louder at the top of the wail
     # Filter three copies and keep the middle one, so the filter's start-up never lands on the seam.
     x = sosfilt(butter(2, [180, 2000], "bandpass", fs=SR, output="sos"), np.tile(x, 3))[n:2 * n]

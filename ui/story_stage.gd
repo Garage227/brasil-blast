@@ -1508,7 +1508,7 @@ func _set_beds(did: String, tod: String, wx: String) -> void:
 			continue
 		var p := AudioStreamPlayer.new()
 		p.stream = st
-		p.bus = "SFX"
+		p.bus = "World"
 		p.volume_db = -50.0
 		add_child(p)
 		p.play(randf() * maxf(st.get_length() - 1.0, 0.0))
