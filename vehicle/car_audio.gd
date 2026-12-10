@@ -31,12 +31,12 @@ const ENGINE_OFF_DB := -7.0
 ## Tyre layers -5..-7 dB from the 2026-12-10 rebuild (Daniel, same day: "tire sound still horrible
 ## and loud"), then -7 more the same afternoon ("still loud and like rolling rocks"): the roll is
 ## now a smooth library road-roar picked by tools/make_roll_loop.py, and barely there at low speed.
-const ROLL_DB := -20.0
+const ROLL_DB := -23.0
 const COBBLE_DB := -19.0
 const WET_DB := -18.0
 const GRAVEL_DB := -17.0
-const SCRUB_DB := -19.0
-const SKID_DB := -12.0
+const SCRUB_DB := -22.0
+const SKID_DB := -15.0
 const WIND_DB := -12.0
 const SIREN_DB := -6.0
 const GATE_DB := -50.0
