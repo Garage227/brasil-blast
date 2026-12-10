@@ -118,6 +118,7 @@ def analyse(rows):
         "peds_fled": max((c.get("fled") or 0 for c in civ), default=0),
         "peds_cowered": max((c.get("cowered") or 0 for c in civ), default=0),
         "peds_gawked": max((c.get("gawked") or 0 for c in civ), default=0),
+        "traffic_moods": (civ[-1].get("traffic") or {}) if civ else {},
         "stimuli": dict(collections.Counter(r["kind"] for r in rows if r["k"] == "stim")),
         "ai_ms_max": max((r["ai_ms_max"] for r in perf), default=0),
         "fps_min": min((r["fps"] for r in perf), default=0),

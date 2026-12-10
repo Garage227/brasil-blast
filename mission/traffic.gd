@@ -8,6 +8,8 @@ extends Node
 ## Civilians are team 4: the HUD doesn't mark them, but bullets, mines and rams all count.
 
 const TEAM := 4
+const _MOODS := preload("res://mission/traffic_moods.gd")
+const _STIM := preload("res://mission/stimuli.gd")
 ## kind -> body, physics and behaviour. size = (width, height, length).
 const KINDS := {
 	"bus": {"model": "bus", "size": Vector3(2.45, 3.0, 10.4), "wb": 5.5, "track": 2.0, "mass": 9000.0,
@@ -49,9 +51,21 @@ var _rng := RandomNumberGenerator.new()
 var _bag: Array = []
 var _tunings := {}
 var _passed := {}                   ## big rigs that already roared past the player
+var moods: RefCounted                ## mission/traffic_moods.gd: alert, panic, abandon, furious, yield
+
+
+func _start_moods(is_zone: bool) -> void:
+	moods = _MOODS.new(self, is_zone)
+	_STIM.listen(moods.hear)
+
+
+func _exit_tree() -> void:
+	if moods:
+		_STIM.unlisten(moods.hear)
 
 
 func _ready() -> void:
+	_start_moods(false)
 	_rng.seed = hash(district.district_id) + 77
 	for k in KINDS:
 		for i in KINDS[k].weight:
@@ -114,6 +128,7 @@ func _physics_process(delta: float) -> void:
 		if rel.length() < 22.0 and close > 7.0:
 			_passed[car] = true
 			Sfx.at("truck_pass", car.global_position, -2.0, 0.08)
+	moods.tick(0.1)
 	# Following and lane changes.
 	for car in cars:
 		if car.is_wrecked:
@@ -121,6 +136,8 @@ func _physics_process(delta: float) -> void:
 		var d: AIDriver = drivers[car]
 		var me := _info_of(car, info)
 		if me.is_empty():
+			continue
+		if moods.steer(car, d, me, info):
 			continue
 		# Narrows (D5): civilians go single file in the right-hand lane from 80 m before, leaving the
 		# left one to overtake in, so a two-lane stretch is tight but never a rolling roadblock.
@@ -136,7 +153,7 @@ func _physics_process(delta: float) -> void:
 					d.lane = ok
 					break
 		var lead := _lead(me, d.lane, info, 38.0)
-		var want: float = base_kmh[car]
+		var want: float = moods.want(car, base_kmh[car])
 		if not lead.is_empty():
 			var gap: float = lead[1] - me[1]
 			var lead_kmh: float = lead[3] * 3.6
@@ -265,6 +282,8 @@ func _clear(s: float, lane: float, spec: Dictionary) -> bool:
 
 func _remove(car: BBVehicle) -> void:
 	cars.erase(car)
+	if moods:
+		moods.forget(car)
 	_passed.erase(car)
 	if drivers.has(car):
 		drivers[car].queue_free()

@@ -91,6 +91,23 @@ static func on_wreck(car: Node3D) -> void:
 		m._on_wreck(car)
 
 
+## A scared civilian abandons a car that still runs (traffic moods, AI plan phase 2): the driver
+## gets out on the kerb side (`kerb` = +1 right, -1 left, 0 = either) and runs. Returns false if
+## there is nobody to bail (no driver figure, a bus or truck cab, or the pool is off).
+static func bail(car: Node3D, kerb := 0.0) -> bool:
+	var m := live()
+	var v := car as BBVehicle
+	if m == null or v == null or not is_instance_valid(v) or v.model_kind in ["bus", "truck"]:
+		return false
+	var drv := v.get_node_or_null("Driver") as Node3D
+	var mesh := _thrown_mesh_for(v.team, {})
+	if drv == null or not drv.visible or mesh == null:
+		return false
+	var sd := kerb if kerb != 0.0 else (1.0 if m._rng.randf() < 0.5 else -1.0)
+	m._bail_out(v, drv, mesh, signf(sd), false)
+	return true
+
+
 ## A blast at `pos`: anyone (thrown bodies, bailers, pedestrians) within `r` is thrown.
 static func blast(tree: SceneTree, pos: Vector3, r: float) -> void:
 	if tree == null or not pos.is_finite():
@@ -547,15 +564,20 @@ func _on_wreck(car: Node3D) -> void:
 		_spawn_body(mesh, drv.global_position + right * sd * 0.6, vel, true, v)
 	else:
 		# Bails out before the tank goes: door open, a dive clear, then runs for it.
-		var cb := func() -> void:
-			if not is_instance_valid(v) or not is_instance_valid(drv) or not drv.visible:
-				return
-			_shed_door(v, sd, right * sd * 2.0)
-			drv.visible = false
-			var out := v.global_transform.basis.x * sd
-			out.y = 0.0
-			_spawn_bailer(mesh, drv.global_position + out.normalized() * 0.9, out.normalized(), v)
-		get_tree().create_timer(_rng.randf_range(0.18, 0.4), false).timeout.connect(cb)
+		get_tree().create_timer(_rng.randf_range(0.18, 0.4), false).timeout.connect(_bail_out.bind(v, drv, mesh, sd, true))
+
+
+## The driver gets out of `v` on side `sd` and runs for it. `door_off` tears the door away (a
+## wreck); a scared driver leaving a sound car (traffic moods) just goes.
+func _bail_out(v: BBVehicle, drv: Node3D, mesh: ArrayMesh, sd: float, door_off: bool) -> void:
+	if not is_instance_valid(v) or not is_instance_valid(drv) or not drv.visible:
+		return
+	if door_off:
+		_shed_door(v, sd, v.global_transform.basis.x * sd * 2.0)
+	drv.visible = false
+	var out := v.global_transform.basis.x * sd
+	out.y = 0.0
+	_spawn_bailer(mesh, drv.global_position + out.normalized() * 0.9, out.normalized(), v)
 
 
 func _shed_door(v: BBVehicle, sd: float, push: Vector3) -> void:

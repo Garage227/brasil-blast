@@ -59,6 +59,10 @@ const SOUNDS := {
 	"ship_horn": {"bus": "World", "voices": 1, "prio": 40, "near": 60.0, "far": 2000.0},
 	"truck_pass": {"bus": "Traffic", "voices": 2, "prio": 35, "near": 8.0, "far": 200.0},
 	"tram_pass": {"bus": "Traffic", "voices": 1, "prio": 35, "near": 8.0, "far": 200.0},
+	# Horns (AI plan phase 2, tools/make_horns.py): traffic moods honk; takes car_horn_2/_3 random.
+	"car_horn": {"bus": "Traffic", "voices": 3, "prio": 45, "near": 10.0, "far": 260.0},
+	"car_horn_long": {"bus": "Traffic", "voices": 2, "prio": 45, "near": 10.0, "far": 260.0},
+	"bus_horn": {"bus": "Traffic", "voices": 1, "prio": 50, "near": 14.0, "far": 380.0},
 	"firework": {"bus": "World", "voices": 4, "prio": 30, "near": 40.0, "far": 1500.0},
 	"car_door": {"bus": "PlayerCar", "voices": 1, "prio": 60},
 	# --- Beds (loops; flat stereo, played by Sfx.ambience or an emitter) ------------------------

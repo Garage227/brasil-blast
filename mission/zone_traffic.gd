@@ -10,6 +10,7 @@ const FAR := 420.0          ## recycle beyond this
 
 
 func _ready() -> void:
+	_start_moods(true)
 	zone = district as Zone
 	_rng.seed = hash(zone.zone_id) + 77
 	for k in KINDS:
@@ -46,6 +47,10 @@ func _physics_process(delta: float) -> void:
 			_wreck_t[car] = _wreck_t.get(car, 0.0) + 0.1
 		if car.global_position.distance_to(pp) > FAR or _wreck_t.get(car, 0.0) > 20.0:
 			_remove(car)
+	moods.tick(0.1)
+	for car in cars:
+		if not car.is_wrecked and drivers.has(car):
+			moods.drive_zone(car, drivers[car])
 	var tries := 0
 	while cars.size() < target_count and tries < 4:
 		tries += 1
