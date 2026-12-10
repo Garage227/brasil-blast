@@ -23,6 +23,9 @@ extends Node
 const _STIM := preload("res://mission/stimuli.gd")
 
 const THINK_HZ := 4.0
+const CONTACT := ["ram", "pit", "block", "box_side"]   ## moves that need the target to themselves
+const MATE_COPY := 0.3            ## a contact move a mate within 70 m is already doing scores this much
+var mate_blocks := 0              ## thinks where a mate stood between the car and its target
 const HYSTERESIS := 1.2
 const COMMIT := Vector2(1.5, 3.0)
 const ROLES := ["escort", "hunter", "chaser", "police", "brawler"]
@@ -368,6 +371,29 @@ func _think(v: BBVehicle, a: AIDriver, b: Dictionary) -> void:
 		var mine_ahead := gap_s < float(brains[mate].get("gap", 0.0))
 		sc["box_lead" if mine_ahead else "box_side"] = (0.5 + 0.5 * aggr) * 1.1
 	b.gap = gap_s
+	# Squad sense (2026-12-10, Daniel: "I don't think they see each other"): don't copy a mate's
+	# contact move, and don't ram or PIT through a mate that sits between you and the target.
+	var blocked := false
+	for o in brains:
+		if o == v or not is_instance_valid(o) or (o as BBVehicle).is_wrecked or (o as BBVehicle).team != v.team:
+			continue
+		var op: Vector3 = (o as Node3D).global_position
+		if op.distance_to(v.global_position) > 70.0:
+			continue
+		var ot: String = brains[o].tactic
+		# Two already on the same move: the newer car (higher id) is the one that yields.
+		if ot in CONTACT and sc.has(ot) and (ot != b.tactic or o.get_instance_id() < v.get_instance_id()):
+			sc[ot] *= MATE_COPY
+		var ab := tp - v.global_position
+		var u := (op - v.global_position).dot(ab) / maxf(ab.length_squared(), 1.0)
+		if u > 0.0 and u < 1.0 and (v.global_position + ab * u).distance_to(op) < 3.0:
+			blocked = true
+	if blocked:
+		sc.ram *= 0.25
+		sc.pit *= 0.25
+		sc.chase *= 0.6
+		sc.flank *= 1.25
+		mate_blocks += 1
 	for k in like:
 		if sc.has(k):
 			sc[k] *= float(like[k])
@@ -400,6 +426,18 @@ func _think(v: BBVehicle, a: AIDriver, b: Dictionary) -> void:
 			"box_lead": boxes += 1
 			"search": searches += 1
 	_apply(v, a, b, best)
+
+
+## The side of the target no teammate is already working (pit, box_side, flank); 0 = either.
+func _free_side(v: BBVehicle, a: AIDriver) -> float:
+	var taken := 0.0
+	for o in brains:
+		if o == v or not is_instance_valid(o) or (o as BBVehicle).team != v.team:
+			continue
+		var oa: AIDriver = run.ai.get(o)
+		if oa and oa.target == a.target and oa.tactic in ["pit", "box_side", "flank"] and oa.tac_side != 0.0:
+			taken = oa.tac_side
+	return -taken
 
 
 func _box_mate(v: BBVehicle, b: Dictionary) -> BBVehicle:
@@ -436,7 +474,7 @@ func _apply(v: BBVehicle, a: AIDriver, b: Dictionary, tac: String) -> void:
 			if a.tactic != tac:
 				a._tac_phase = ""
 				a._tac_t = 0.0
-				a.tac_side = 0.0
+				a.tac_side = _free_side(v, a)
 			a.tactic = tac
 
 

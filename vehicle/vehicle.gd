@@ -755,6 +755,9 @@ func _physics_process(delta: float) -> void:
 		if _fuse <= 0.0:
 			_fuel_tank_blows()
 			return
+	if upright < 0.45 and has_meta("bed_gunner") and team != 0:
+		# Rolling over (or up on two wheels and going): the bed gunner can't hold on.
+		_MAYHEM.throw_gunner(self, global_transform.basis.y * -3.0 + Vector3.UP * 4.0)
 	if upright < 0.25 and _shunt_live() and not _taken_down and shunt_kmh >= 35.0:
 		_td_kmh = shunt_kmh
 		_takedown("capotou")

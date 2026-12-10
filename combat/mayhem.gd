@@ -115,6 +115,12 @@ static func blast(tree: SceneTree, pos: Vector3, r: float) -> void:
 	for c in tree.get_nodes_in_group("civilians"):
 		if c.has_method("blast"):
 			c.blast(pos, r)
+	for car in tree.get_nodes_in_group("vehicles"):
+		if car is BBVehicle and car.has_meta("bed_gunner") and (car as BBVehicle).team != 0:
+			var away: Vector3 = (car as Node3D).global_position - pos
+			if away.length() < r * 0.7:
+				away.y = 0.0
+				throw_gunner(car, away.normalized() * 6.0 + Vector3.UP * 7.0)
 	var m := live()
 	if m:
 		m._blast_bodies(pos, r)
@@ -134,6 +140,46 @@ static func throw_driver(car: Node3D, vel: Vector3) -> void:
 	m._shed_door(v, sd, vel * 0.4)
 	drv.visible = false
 	m._spawn_body(mesh, drv.global_position + v.global_transform.basis.x * sd * 0.6, vel, true, v)
+
+
+## The gunner standing in a pickup bed goes over the side (2026-12-10, Daniel: "make dude in the
+## back of the truck ... fly off when car blow flips etc"): on the wreck blast, on a flip, and
+## when a blast lands close. `push` adds to the car's own velocity. Silences the bed gun.
+static func throw_gunner(car: Node3D, push: Vector3) -> bool:
+	var m := live()
+	var v := car as BBVehicle
+	if m == null or v == null or not is_instance_valid(v) or not v.has_meta("bed_gunner"):
+		return false
+	var gn := v.get_meta("bed_gunner") as Node3D
+	v.remove_meta("bed_gunner")
+	if gn == null or not is_instance_valid(gn) or not gn.visible:
+		return false
+	var ws: Object = v.get_meta("bed_ws") if v.has_meta("bed_ws") else null
+	if ws and is_instance_valid(ws) and ws.has_method("gunner_lost"):
+		ws.gunner_lost()
+	var at := gn.global_position + Vector3.UP * 1.0
+	gn.visible = false
+	var mesh := _gunner_mesh()
+	if mesh == null:
+		return false
+	m._spawn_body(mesh, at, v.linear_velocity * 0.9 + push, true, v)
+	gunners_thrown += 1
+	return true
+
+
+static var gunners_thrown := 0
+static var _gm: ArrayMesh
+
+## The bed gunner's own look with the crowd clips (knocked), built once.
+static func _gunner_mesh() -> ArrayMesh:
+	if _gm == null:
+		var sp: Dictionary = PeopleCast.by_name("Homem do Major (gunner)").duplicate()
+		if sp.is_empty():
+			return _thrown_mesh_for(1, {})
+		sp.erase("prop")
+		sp["name"] = "thrown_gunner"
+		_gm = _GPU.mesh(sp, "stand", true, _GPU.CROWD)
+	return _gm
 
 
 ## Throw a standing person (a crowd-pose mesh with the knocked clip) from `at` at `vel`.
@@ -540,6 +586,12 @@ func _on_wreck(car: Node3D) -> void:
 	var v := car as BBVehicle
 	if v == null or Feel.is_player(v) or v.team == 0:
 		return                              # Juca, Chico and the crew are never thrown
+	if v.has_meta("bed_gunner"):
+		# The tank goes up under him: up and out over the side the blow came from.
+		var hd0: Vector3 = v.get("_hit_dir")
+		var out := -hd0 if hd0.length() > 0.1 else v.global_transform.basis.x * (1.0 if _rng.randf() < 0.5 else -1.0)
+		out.y = 0.0
+		throw_gunner(v, out.normalized() * _rng.randf_range(4.0, 7.0) + Vector3.UP * _rng.randf_range(6.0, 9.0))
 	if v.model_kind in ["bus", "truck"]:
 		return
 	var drv := v.get_node_or_null("Driver") as Node3D
