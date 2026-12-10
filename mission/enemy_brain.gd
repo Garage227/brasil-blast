@@ -190,7 +190,8 @@ func _persona(v: BBVehicle, a: AIDriver, b: Dictionary, delta: float) -> void:
 		b.mist_t = 1.4                      # goes into the next bend too hot
 	var over := 1.14 if float(b.mist_t) > 0.0 else 1.0
 	a.corner_grip = float(b.grip0) * k * over
-	a.top_kmh = float(b.top0) * k
+	# A mate radioed that he's holding the player up: the ones behind put their foot down.
+	a.top_kmh = float(b.top0) * k * (RUSH_TOP if float(b.get("rush_t", 0.0)) > _t else 1.0)
 	# Nerve under fire: a shaky hand. Skill sharpens it.
 	a.aim_mult = (1.0 + (1.0 - float(b.nerve)) * 0.6 * float(b.get("under_fire", 0.0))) / maxf(0.9, float(b.skill))
 	b.under_fire = maxf(0.0, float(b.get("under_fire", 0.0)) - delta * 0.5)
@@ -394,6 +395,30 @@ func _think(v: BBVehicle, a: AIDriver, b: Dictionary) -> void:
 		sc.chase *= 0.6
 		sc.flank *= 1.25
 		mate_blocks += 1
+	# Tailed (2026-12-10, Daniel: cars ahead "react trying uturns to face me (and end up on the
+	# wall)"). With the player behind and coming, a car ahead never turns round or chases
+	# backwards. It thinks: hold the lane and let the rear guns work (lead), brake-check and let
+	# him by to get on his tail (brake_check), or sit in his lane and slow him so the mates behind
+	# catch up (block, or lead with drag in a zone). Squad radio carries the call.
+	var lp := v.global_transform.affine_inverse() * tp
+	var tailed: bool = lp.z > 6.0 and lp.z < 130.0 and absf(lp.x) < 22.0 and v.speed > 4.0
+	b.tailed = tailed
+	b.drag = false
+	if tailed:
+		var behind_n := _mates_behind(v, tgt)
+		var rear_armed: bool = a.weapons != null and (a.weapons.rear_sel != "" or v.has_meta("bed_gunner"))
+		for k in ["ram", "pit", "chase", "flank", "box_lead", "box_side", "shadow", "search"]:
+			sc[k] = 0.0
+		sc.lead = 0.6 + (0.6 if rear_armed else 0.0) + 0.3 * (1.0 - aggr)
+		sc.brake_check = (0.3 + 0.7 * aggr) * (1.0 if armed else 0.5) * (1.0 if lp.z < 35.0 else 0.25) * (1.0 if turn else 0.6)
+		sc.block = 0.0 if zone or not turn else (0.4 + 0.6 * aggr) * (1.0 if heavy else 0.7) * (1.7 if behind_n > 0 else 0.5) * (1.0 if lp.z < 50.0 else 0.3)
+		if zone and behind_n > 0 and turn:
+			sc.lead *= 1.3
+			b.drag = true                 # in the grid: lead him, slowly, into the mates behind
+		b.behind_n = behind_n
+	elif str(b.tactic) in ["lead", "brake_check"] and lp.z < -3.0:
+		# He went by (or we let him): back on his tail.
+		sc.chase = maxf(float(sc.get("chase", 0.0)), 1.0)
 	for k in like:
 		if sc.has(k):
 			sc[k] *= float(like[k])
@@ -421,11 +446,85 @@ func _think(v: BBVehicle, a: AIDriver, b: Dictionary) -> void:
 		b.tactic = best
 		b.commit = _t + _rng.randf_range(COMMIT.x, COMMIT.y)
 		picks += 1
+		if b.get("tailed", false):
+			_radio_call(v, b, best)
 		match best:
 			"pit": pits += 1
 			"box_lead": boxes += 1
 			"search": searches += 1
 	_apply(v, a, b, best)
+
+
+## Mates of `v` that sit behind the player and are coming: a block ahead pays off for them.
+func _mates_behind(v: BBVehicle, tgt: BBVehicle) -> int:
+	var n := 0
+	var inv := tgt.global_transform.affine_inverse()
+	for o in brains:
+		if o == v or not is_instance_valid(o) or (o as BBVehicle).is_wrecked or (o as BBVehicle).team != v.team:
+			continue
+		var l := inv * (o as Node3D).global_position
+		if l.z > 4.0 and l.z < 160.0:
+			n += 1
+	return n
+
+
+# --- Squad radio (2026-12-10, Daniel: "most of the enemies will have radios to talk to each
+# other"). A car with the player on its tail calls its move; a block calls the mates behind in,
+# and they speed up (RUSH_TOP for RUSH_S) and one answers. Juca's scanner picks it up when the
+# caller is near: one call every RADIO_GAP s at most, so it reads as a band, not a chat.
+const RUSH_TOP := 1.1
+const RUSH_S := 8.0
+const RADIO_GAP := 9.0
+const RADIO_NEAR := 150.0
+const CALLS := {
+	"block": ["Tô na frente dele. Vou segurar, encosta aí atrás!", "Seguro ele aqui! Cola, cola!", "Fecho a pista, vocês pegam!"],
+	"brake_check": ["Tá na minha cola. Vou deixar passar e pego por trás.", "Deixa ele passar, eu fecho atrás!"],
+	"lead": ["Ele tá atrás de mim. Mantém a linha.", "Tô na frente dele, de olho no retrovisor."],
+	"drag": ["Tô puxando ele pra vocês, devagar. Fecha a esquina!", "Vem comigo, ele tá atrás. Armem a esquina!"],
+	"rush": ["Tô chegando!", "Copiado, acelerando!", "Segura mais um pouco!"],
+}
+const CALLS_POLICE := {
+	"block": ["Central, viatura à frente do suspeito. Vou fechar.", "Fecha ele aí, as outras estão chegando!"],
+	"brake_check": ["Suspeito na minha traseira. Vou deixar passar e acompanhar."],
+	"lead": ["Suspeito atrás de mim. Mantendo posição."],
+	"drag": ["Conduzindo o suspeito. Fechem o cruzamento."],
+	"rush": ["Viatura a caminho!", "QSL, chegando!"],
+}
+var _radio_at := -99.0
+var radio_calls := 0
+
+func _radio_call(v: BBVehicle, b: Dictionary, tac: String) -> void:
+	var kind := "drag" if tac == "lead" and b.get("drag", false) else tac
+	if not CALLS.has(kind):
+		return
+	var rushing := kind in ["block", "drag"] and int(b.get("behind_n", 0)) > 0
+	if rushing:
+		# Squad effect is real even when nobody hears it: the mates behind put the foot down.
+		var tgt: BBVehicle = run.player
+		var inv := tgt.global_transform.affine_inverse()
+		for o in brains:
+			if o != v and is_instance_valid(o) and (o as BBVehicle).team == v.team and (inv * (o as Node3D).global_position).z > 4.0:
+				brains[o].rush_t = _t + RUSH_S
+	if _t - _radio_at < RADIO_GAP or v.global_position.distance_to(run.player.global_position) > RADIO_NEAR:
+		return
+	var hud: Node = run.get("hud")
+	if hud == null or not hud.has_method("radio"):
+		return
+	_radio_at = _t
+	radio_calls += 1
+	var police := str(b.faction) == "patrulha"
+	var lines: Array = (CALLS_POLICE if police else CALLS)[kind]
+	var who: String = FACTIONS[b.faction].bark
+	hud.radio(who, lines[_rng.randi() % lines.size()])
+	var tr: Node = run.get("ai_trace")
+	if tr and tr.has_method("note"):
+		tr.note({"k": "radio", "what": kind, "id": tr._id(v)})
+	if rushing:
+		var ans: Array = (CALLS_POLICE if police else CALLS).rush
+		var line: String = ans[_rng.randi() % ans.size()]
+		get_tree().create_timer(1.6, false).timeout.connect(func():
+			if is_instance_valid(hud):
+				hud.radio(who, line))
 
 
 ## The side of the target no teammate is already working (pit, box_side, flank); 0 = either.
@@ -468,9 +567,22 @@ func _apply(v: BBVehicle, a: AIDriver, b: Dictionary, tac: String) -> void:
 				last += Vector3(_rng.randf_range(-70, 70), 0, _rng.randf_range(-70, 70))
 				b.last = last
 			a.goal_override = last
+		"lead", "brake_check":
+			a.mode = "escort"
+			a.protect = null
+			a.ram = false
+			if a.tactic != tac:
+				a._tac_phase = ""
+				a._tac_t = 0.0
+			a.tactic = tac
+			a.drag = bool(b.get("drag", false))
+			if run.get("zone") != null:
+				# Keep driving the way we face; the planner must never route back through him.
+				a.goal_override = v.global_position - v.global_transform.basis.z * 90.0
 		_:
 			a.mode = "escort"
 			a.protect = null
+			a.drag = false
 			if a.tactic != tac:
 				a._tac_phase = ""
 				a._tac_t = 0.0

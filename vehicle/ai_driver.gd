@@ -36,6 +36,7 @@ var swipe_every := Vector2(4.0, 7.0)   ## flank: seconds between swipes (the tes
 ## Set by the enemy brain (mission/enemy_brain.gd, AI plan phase 3):
 var aim_mult := 1.0                    ## persona: scales the aim error (skill, nerve under fire)
 var goal_override := Vector3.INF       ## zones: drive here instead of at the target (search, cut-off)
+var drag := false                       ## lead: hold him up for the mates behind (squad radio)
 var tac_side := 0.0                    ## pit / box_side / flank: which side of the target (-1 left, +1 right, 0 = pick)
 const RAM_CLOSE := 9.0          ## m/s: the fastest an AI rammer closes on its target at contact (about 32 km/h)
 const RAM_DECEL := 4.0          ## m/s²: how hard it brakes down to that on the way in
@@ -160,7 +161,12 @@ func _drive(delta: float) -> void:
 			if tgt_alive and near_charge and (dist < 85.0 * aggression or (protect == null and tactic != "ram")):
 				_attack(dist, delta)
 				var plan := _tactic_plan(delta)
-				if plan.is_empty():
+				var tz := (vehicle.global_transform.affine_inverse() * target.global_position).z
+				if plan.is_empty() and tz > 4.0:
+					# He's behind us: never aim back at him (that was a U-turn into the wall).
+					want_lat = lane
+					want_v = maxf(target.linear_velocity.length(), min_v)
+				elif plan.is_empty():
 					use_point = dist < 35.0
 					want_v = top_kmh / 3.6
 					aim = _intercept_point()
@@ -184,7 +190,7 @@ func _drive(delta: float) -> void:
 				var ts := district.offset_of(target.global_position)
 				want_lat = clampf(district.lateral_of(target.global_position, ts), -6.0, 6.0)
 				want_v = top_kmh / 3.6 if ts > s - 5.0 else 25.0 / 3.6
-				if ram and dist < 40.0:
+				if ram and dist < 40.0 and (vehicle.global_transform.affine_inverse() * target.global_position).z < 2.0:
 					use_point = true
 					aim = _intercept_point()
 				elif not ram:
@@ -492,6 +498,8 @@ func _tactic_plan(delta: float) -> Dictionary:
 		_weave_t += delta
 		return {"lat": lane + sin(_weave_t * 0.9) * 2.5, "v": minf(top_kmh / 3.6, tv + 9.0)}
 	var my_lat := district.lateral_of(vehicle.global_position, s)
+	if tactic in ["lead", "brake_check"]:
+		return _tailed_plan(delta, tl, tv, my_lat)
 	match tactic:
 		"chase":
 			# Close up behind in the target's lane, no contact (a shadow with intent).
@@ -570,6 +578,39 @@ func _tactic_plan(delta: float) -> Dictionary:
 				_tac_t = 1.1
 			return plan
 	return {}
+
+
+## The player is on our tail (EnemyBrain "lead" / "brake_check"). Distances in our own frame,
+## so it works in a zone grid too, where the route runs ahead of us and he isn't on it.
+##   lead         keep the lane a touch faster than him (rear devices and the bed gun work);
+##                with drag, a touch slower, tapping the brakes, so the mates behind close in
+##   brake_check  slide into the next lane and brake hard so he goes by, then sit on his tail
+func _tailed_plan(delta: float, tl: float, tv: float, my_lat: float) -> Dictionary:
+	var lp := vehicle.global_transform.affine_inverse() * target.global_position
+	var back := lp.z                              # > 0: metres behind us
+	var zone := district is ZoneRoute
+	var keep := lane if zone else my_lat
+	if tactic == "lead":
+		if drag:
+			if _tac_phase == "tap":
+				if _tac_t <= 0.0:
+					_tac_phase = ""
+					_tac_t = _rng.randf_range(3.0, 5.0)
+				return {"lat": tl if not zone else keep, "v": tv * 0.6}
+			if _tac_t <= 0.0 and back < 30.0 and back > 6.0:
+				_tac_phase = "tap"
+				_tac_t = 0.8
+			return {"lat": tl if not zone else keep, "v": maxf(tv - 2.5, 6.0)}
+		# Hold the gap he gives us, a little more if he closes fast.
+		return {"lat": keep, "v": clampf(tv + clampf((22.0 - back) * 0.25, -2.0, 6.0), 6.0, top_kmh / 3.6)}
+	# brake_check
+	if back < -3.0:
+		_tac_phase = "follow"
+	if _tac_phase == "follow":
+		var gap := -back
+		return {"lat": tl if not zone else keep, "v": clampf(tv + (gap - 10.0) * 0.6, 6.0, top_kmh / 3.6)}
+	var out := 3.6 if tl < 0.0 else -3.6
+	return {"lat": (tl + out) if not zone else keep + 2.0, "v": maxf(tv - 12.0, 4.0)}
 
 
 func _intercept_point() -> Vector3:
