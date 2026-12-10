@@ -82,19 +82,13 @@ Real commercial songs used as temp tracks in Daniel's dev build. The game loads 
 | fe_cega | Fé Cega, Faca Amolada (1975) | Milton Nascimento e Beto Guedes | dev only, needs licence or replacement |
 | aquele_abraco | Aquele Abraço (1969) | Gilberto Gil | dev only, needs licence or replacement |
 
-## Daniel's music collection (Music_mp3/, added 2026-12-09)
+## Daniel's music collection (Music_mp3/): REMOVED 2026-12-10
 
-Daniel's personal copies of the 16 real songs listed above (mp3, plus .ogg copies we made of his
-four .aac files because Godot can't play AAC). **Dev build only, never shipped, never in git.**
-They play on the car radio's "Sua coleção" spot (core/dev_music.gd, core/car_radio.gd) and as the
-story's real-song cues (core/story.gd). Guards: `Music_mp3/.gdignore` (the editor never imports
-or packs it), `Music_mp3/` in .gitignore, `Music_mp3/*` in the export preset's exclude_filter, and
-nothing from it is ever packed. Since 2026-12-09 Daniel's own .exe also reads the folder from disk
-(next to the .exe, or E:\Godot\BrasilBlast\Music_mp3 from build\windows\), and the title and the
-opening montage play his songs (music.json `dev_song`, overridden at run time by Music_mp3/_escolhas.json: menu = Aqui é o País do Futebol (Simonal), abertura = Kilario (Di Melo)).
-**Before any release build:** add the custom `public` feature tag (not `release`, which every release template has) to the export preset's custom_features
-(dev_music.gd reads nothing when it is set), confirm the .exe has no "Sua coleção" on the dial and no
-file from Music_mp3 in the pack, and drop the `dev_song` keys and _escolhas.json or license the songs (table above).
+Daniel 2026-12-10: "Remove all .mp3 music, lets go back to our original tracks." core/dev_music.gd,
+the radio's "Sua coleção" spot and the `dev_song` overrides are gone; real-song cues in
+data/story/music.json play their fallback score cue. No build reads Music_mp3/ any more (the
+.gitignore, .gdignore and export exclude stay as belt and braces). The real-song table above is
+now only a list of slots for a future licence.
 
 Story text and VO: all scene text is ours. Story VO (`audio/vo/`) is empty; when lines are recorded, keep the actor releases with the takes.
 

@@ -69,7 +69,7 @@ title: Madureira, três semanas depois
 note: Cidade de Deus (o narrador se apresenta pelo que não é). Gone in 60 Seconds (a crew aparece pela oficina: Seu Dito, a Lia na solda). Comédia de gêmeos: quem conhece nunca confunde.
 note: Encenação (revisão de 2026-12-08): o túnel é a ferida (Akira), só motor, sem trilha; corte seco pra Madureira ao meio-dia ("Juca, quebrado, de dia"); a máscara da Lia levanta em close; o resto em cobertura (master e planos de quem fala).
 [shot: stage district=aterro tod=night at=-84 cam=behind move=zoom lens=35 zoom=90 time=5 focus=1 cars=hero_coupe,sedan:#0e0e10 block=1]
-[sfx: tyre_squeal]
+[sfx: tyre_chirp]
 > Na boca do túnel, uma viatura sem placa fechou a pista. Ninguém viu o Chico sair do carro. Ninguém viu ele de novo.
 [shot: stage district=oficina tod=noon cam=insert on=holes cars=hero_coupe wear=0.9 people=seu_dito,juca,lia]
 [music: preciso_me_encontrar]

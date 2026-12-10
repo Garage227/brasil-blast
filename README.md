@@ -355,7 +355,6 @@ combat/tyres.gd                    Tyres as a hit zone and as a garage choice. E
 combat/weapon_system.gd            The guns and mines fitted to one car. Drivers write aim_point and the two triggers;
 core/arsenal.gd                    The player's weapons as a shop and a loadout (Gun Art Bible v1, 2026-12-06,
 core/car_radio.gd                  Autoload "CarRadio" (2026-12-05): the car's radio and cassette deck.
-core/dev_music.gd                  Daniel's own music collection, DEV BUILD ONLY (2026-12-09).
 core/economy_def.gd                The money side of a career in one file you can open in the Inspector: part prices, repairs,
 core/extras.gd                     Unlockables: the gallery (archive photos, fact cards, in-world front pages, radio bulletins,
 core/feel.gd                       Autoload Feel: the "weight and steel" layer that every system can poke.

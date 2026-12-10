@@ -20,11 +20,6 @@ const DIR := "res://data/story/"
 const CAST_PATH := "res://data/story/cast.json"
 const MUSIC_PATH := "res://data/story/music.json"
 const VO_DIR := "res://audio/vo/"
-## Real songs for the dev build live OUTSIDE the project so an export can never ship them:
-## %APPDATA%\Godot\app_userdata\Brasil Blast\story_songs\<cue>.ogg|.mp3 (or res://audio/story_songs/).
-const SONG_USER_DIR := "user://story_songs/"
-const SONG_RES_DIR := "res://audio/story_songs/"
-const _DevMusic := preload("res://core/dev_music.gd")
 
 var beats := {}                  ## id -> beat
 var by_trigger := {}             ## trigger -> [beat ids]
@@ -453,65 +448,22 @@ func vo_path(st: Dictionary) -> String:
 	return ""
 
 
-## The stream for a music cue: a real song dropped in story_songs/ (dev build only), else the
-## cue's own file, else its fallback score cue. Returns {stream, label, real, fallback}.
+## The stream for a music cue: always our own score (Daniel 2026-12-10: no more mp3s, back to the
+## original tracks). A cue marked real (a commercial song slot) plays its fallback score cue and
+## names nothing on screen. Returns {stream, label, real, fallback}.
 func music_stream(cue: String) -> Dictionary:
-	var c: Dictionary = music_cues.get(cue, {})
 	if _song_cache.has(cue):
 		return _song_cache[cue]
-	var out := {"stream": null, "label": "", "real": bool(c.get("real", false)), "fallback": str(c.get("fallback", ""))}
-	if c.has("title"):
-		out.label = "♪ %s — %s" % [c.title, c.get("artist", "")]
-	var tries: Array = []
-	for ext in ["ogg", "mp3", "wav"]:
-		tries.append(SONG_USER_DIR + cue + "." + ext)
-		tries.append(SONG_RES_DIR + cue + "." + ext)
-	if c.has("file"):
-		tries.push_front(str(c.file))
-	# Dev build: a score cue can name one of Daniel's songs to play instead (music.json dev_song).
-	var ds := _DevMusic.pick_for(cue)
-	if ds == "":
-		ds = str(c.get("dev_song", ""))
-	var dt: Dictionary = _DevMusic.find(ds) if ds != "" else {}
-	if not dt.is_empty():
-		out.stream = _DevMusic.load_stream(dt.path)
-		out.label = "♪ %s%s" % [dt.title, (" — " + dt.artist) if dt.artist != "" else ""]
-		if out.stream:
-			_song_cache[cue] = out
-			return out
-	for p in tries:
-		var s := _load_audio(p)
-		if s:
-			out.stream = s
-			break
-	if out.stream == null and out.real:
-		# Daniel's own collection in Music_mp3/ (dev build only, core/dev_music.gd).
-		var dp := _DevMusic.path_for_cue(cue)
-		if dp != "":
-			out.stream = _DevMusic.load_stream(dp)
+	var c: Dictionary = music_cues.get(cue, {})
+	var real := bool(c.get("real", false))
+	var out := {"stream": null, "label": "", "real": real, "fallback": str(c.get("fallback", ""))}
+	if not real and c.has("file") and ResourceLoader.exists(str(c.file)):
+		out.stream = load(str(c.file))
+		out.label = "♪ %s — %s" % [c.get("title", cue), c.get("artist", "")]
 	if out.stream == null and out.fallback != "":
 		out.stream = Sfx.stream(out.fallback)
-		if out.real:
-			# The named song isn't here, so the screen names nothing (the score plays); log it for the dev.
-			print_verbose("Story: faixa real '%s' ausente, tocando %s" % [cue, out.fallback])
-			out.label = ""
 	_song_cache[cue] = out
 	return out
-
-
-static func _load_audio(p: String) -> AudioStream:
-	if p.begins_with("res://"):
-		return load(p) if ResourceLoader.exists(p) else null
-	if not FileAccess.file_exists(p):
-		return null
-	match p.get_extension():
-		"ogg":
-			return AudioStreamOggVorbis.load_from_file(p)
-		"mp3":
-			return AudioStreamMP3.load_from_file(p)
-		"wav":
-			return AudioStreamWAV.load_from_file(p)
-	return null
 
 
 ## Play a music cue as the score ("stop" fades it out). Returns the cue's label for a subtitle.

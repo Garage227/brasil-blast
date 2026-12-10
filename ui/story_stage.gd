@@ -1513,5 +1513,7 @@ func _set_beds(did: String, tod: String, wx: String) -> void:
 		add_child(p)
 		p.play(randf() * maxf(st.get_length() - 1.0, 0.0))
 		var tw2 := p.create_tween()
-		tw2.tween_property(p, "volume_db", float(a[1]) + 7.0, 0.8)   # +7: the SFX bus trim is -9 (mix review 2026-12-09)
+		# -1: a scene's street sits well under the lines (Daniel 2026-12-10: "sounds from gameplay
+		# were running under the cinematics"; these beds played at run level, +7, under dialogue).
+		tw2.tween_property(p, "volume_db", float(a[1]) - 1.0, 0.8)
 		_beds.append(p)

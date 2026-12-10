@@ -82,6 +82,21 @@ func _ready() -> void:
 	Game.settings["dynamics"] = "cinema"
 	Sfx.apply_volumes()
 	_ok(not AudioServer.is_bus_effect_enabled(0, 0), "Cinema leaves it off")
+	print("Music:")
+	Sfx.music("music_pega")
+	Sfx.music("music_chefe")
+	Sfx.music_custom("story:x", Sfx.stream("music_oficina"))
+	Sfx.music("music_menu")
+	await get_tree().create_timer(2.0).timeout
+	_ok(Sfx.music_voices().size() == 1, "four fast cue changes leave one track sounding %s" % [Sfx.music_voices()])
+	CarRadio.set_source("suingue", true)
+	await get_tree().create_timer(0.3).timeout
+	_ok(AudioServer.is_bus_mute(AudioServer.get_bus_index("Score")), "a radio station silences the score (and stays so after the mixer runs)")
+	CarRadio.set_source("trilha", true)
+	await get_tree().process_frame
+	_ok(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Score")), "Trilha brings the score back")
+	_ok(not "colecao" in CarRadio.DIAL, "no mp3 collection on the dial")
+	Sfx.music("")
 	print("Lifecycle:")
 	for n in ["wind", "tyre_skid", "siren", "explosion", "mg_shot"]:
 		Sfx.at(n, Vector3.ZERO)

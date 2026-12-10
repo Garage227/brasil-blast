@@ -134,9 +134,7 @@ func check() -> Dictionary:
 	for cue in Story.music_cues:
 		var c: Dictionary = Story.music_cues[cue]
 		if c.get("real", false):
-			var m := Story.music_stream(cue)
-			if str(m.label).contains("ausente"):
-				info.append("faixa real '%s' (%s — %s): sem arquivo, toca %s. Coloque story_songs/%s.ogg|mp3" % [cue, c.title, c.get("artist", ""), c.get("fallback", "?"), cue])
+			info.append("faixa real '%s' (%s — %s): toca a trilha %s" % [cue, c.title, c.get("artist", ""), c.get("fallback", "?")])
 		elif c.has("file") and not ResourceLoader.exists(str(c.file)):
 			errors.append("music.json: '%s' aponta para %s, que não existe" % [cue, c.file])
 	info.append("VO: %d de %d falas gravadas (audio/vo/<id da fala>.ogg)" % [vo_have, vo_total])

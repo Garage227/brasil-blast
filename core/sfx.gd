@@ -179,7 +179,7 @@ func slider(group: String) -> float:
 func _apply_faders() -> void:
 	for bus in GROUPS + CHILDREN.keys():
 		var db := float(trim.get(bus, 0.0)) + float(_state_off.get(bus, 0.0)) + _duck_db(bus)
-		var mute := false
+		var mute: bool = bus == "Score" and not score_on
 		if bus in GROUPS:
 			var v := slider(bus)
 			db += linear_to_db(maxf(v, 0.0001))
@@ -578,24 +578,53 @@ func loop_player(parent: Node3D, name: String, volume_db := 0.0, bus := "") -> A
 
 # --- Music ----------------------------------------------------------------------------------------
 
+## One piece of music at a time (Daniel 2026-12-10: two tracks played over each other). The score
+## owns two players for a 1.2 s crossfade and nothing else; a third cue arriving mid-fade cuts the
+## outgoing one at once. The car radio never mutes the Score bus itself: it calls set_score(), which
+## _apply_faders() honours every frame (it used to unmute the bus under the radio each frame).
+var score_on := true
+var _calm_out: AudioStreamPlayer
+
+func set_score(on: bool) -> void:
+	score_on = on
+	_apply_faders()
+
+
+func _fade_out(p: AudioStreamPlayer, seconds: float) -> void:
+	_cancel_fade(p)
+	if not p.playing:
+		return
+	var tw := create_tween()
+	tw.tween_property(p, "volume_db", -60.0, seconds)
+	tw.tween_callback(p.stop)
+	p.set_meta("fade", tw)
+
+
+## Stop the outgoing pair hard and fade the current one out; the score slot is then free.
+func _score_clear(fade: float) -> void:
+	_cancel_fade(_music_b)
+	_music_b.stop()                                  # a cue still fading from the last switch
+	if is_instance_valid(_calm_out):
+		_calm_out.queue_free()
+	_calm_out = null
+	var old := _music_a
+	_music_a = _music_b
+	_music_b = old
+	_fade_out(old, fade)
+	if _calm:
+		_calm_out = _calm
+		_calm = null
+		var tw3 := create_tween()
+		tw3.tween_property(_calm_out, "volume_db", -60.0, fade)
+		tw3.tween_callback(_calm_out.queue_free)
+	_layered = false
+
+
 func music(name: String, volume_db := -6.0) -> void:
 	if name == _music_now:
 		return
 	_music_now = name
-	var old := _music_a
-	_music_a = _music_b
-	_music_b = old
-	if old.playing:
-		var tw := create_tween()
-		tw.tween_property(old, "volume_db", -60.0, 1.2)
-		tw.tween_callback(old.stop)
-	if _calm:
-		var c := _calm
-		_calm = null
-		var tw3 := create_tween()
-		tw3.tween_property(c, "volume_db", -60.0, 1.2)
-		tw3.tween_callback(c.queue_free)
-	_layered = false
+	_score_clear(1.2)
 	if name != "" and ResourceLoader.exists(DIR + name + "_calm.ogg"):
 		_layered = true
 		_layer_vol = volume_db
@@ -616,25 +645,36 @@ func music(name: String, volume_db := -6.0) -> void:
 		_music_a.stream = stream(name)
 		_music_a.volume_db = -40.0
 		_music_a.play()
-		create_tween().tween_property(_music_a, "volume_db", volume_db, 1.5)
+		var tw := create_tween()
+		tw.tween_property(_music_a, "volume_db", volume_db, 1.5)
+		_music_a.set_meta("fade", tw)
 
 
-## A score cue from a stream that isn't one of ours by name (story cues, real-song slots in the
-## dev build). Same crossfade as music(); `key` stops the same cue restarting.
+## A score cue from a stream that isn't one of ours by name (story cues). Same crossfade as
+## music(); `key` stops the same cue restarting.
 func music_custom(key: String, s: AudioStream, volume_db := -6.0, loop := true, fade := 1.2) -> void:
 	if key == _music_now:
 		return
-	music("", volume_db)
 	_music_now = key
+	_score_clear(maxf(fade, 0.3))
 	if s is AudioStreamOggVorbis:
 		(s as AudioStreamOggVorbis).loop = loop
-	elif s is AudioStreamMP3:
-		(s as AudioStreamMP3).loop = loop
 	_music_a.stream = s
 	_music_a.volume_db = -40.0 if fade > 0.05 else volume_db
 	_music_a.play()
 	if fade > 0.05:
-		create_tween().tween_property(_music_a, "volume_db", volume_db, fade)
+		var tw := create_tween()
+		tw.tween_property(_music_a, "volume_db", volume_db, fade)
+		_music_a.set_meta("fade", tw)
+
+
+## How many music voices are sounding (score players, calm stems, radio): a test hook.
+func music_voices() -> Array:
+	var out: Array = []
+	for p in [_music_a, _music_b, _calm]:
+		if p and p.playing and p.volume_db > -35.0:
+			out.append(str(p.stream.resource_path if p.stream else "?"))
+	return out
 
 
 ## 0 = calm stem only, 1 = the full band. Rises fast, settles slowly.

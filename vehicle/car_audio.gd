@@ -28,12 +28,14 @@ const REC_OFF := [900.0, 2500.0, 4800.0]
 ## Layer levels at full effect (dB, before the bus trims). Measured into the -18 LUFS run mix.
 const ENGINE_ON_DB := -2.0
 const ENGINE_OFF_DB := -7.0
-const ROLL_DB := -6.0
-const COBBLE_DB := -8.0
-const WET_DB := -9.0
-const GRAVEL_DB := -8.0
-const SCRUB_DB := -10.0
-const SKID_DB := -5.0
+## Tyre layers -5..-7 dB from the 2026-12-10 rebuild (Daniel, same day: "tire sound still horrible
+## and loud"); the roll and cobble loops also lost their cabin boom (tools/shape_tyre_loops.py).
+const ROLL_DB := -13.0
+const COBBLE_DB := -15.0
+const WET_DB := -14.0
+const GRAVEL_DB := -13.0
+const SCRUB_DB := -16.0
+const SKID_DB := -10.0
 const WIND_DB := -12.0
 const SIREN_DB := -6.0
 const GATE_DB := -50.0
@@ -314,7 +316,7 @@ func _tyres(delta: float) -> void:
 		var lock := ratio < -0.35 and _prev_ratio > -0.2 and spd > 6.0
 		if spin or lock:
 			_chirp_cd = 1.2
-			Sfx.car_at("tyre_chirp", global_position, -2.0 if own else -4.0, 0.05, 0.0, 1.0 - 0.25 * _heavy, own)
+			Sfx.car_at("tyre_chirp", global_position, -8.0 if own else -9.0, 0.05, 0.0, 1.0 - 0.25 * _heavy, own)
 	_prev_ratio = ratio
 
 
@@ -330,7 +332,7 @@ func _thump(strength: float) -> void:
 	if _thump_cd > 0.0:
 		return
 	_thump_cd = 0.22
-	Sfx.car_at("kerb_thump", global_position + Vector3.DOWN * 0.4, linear_to_db(strength) - (2.0 if own else 6.0), 0.08, 0.0, 1.0 - 0.2 * _heavy, own)
+	Sfx.car_at("kerb_thump", global_position + Vector3.DOWN * 0.4, linear_to_db(strength) - (7.0 if own else 10.0), 0.08, 0.0, 1.0 - 0.2 * _heavy, own)
 
 
 ## Signal-11 hunt (2026-12-08): stop silent layers and restart them when they come back up, and

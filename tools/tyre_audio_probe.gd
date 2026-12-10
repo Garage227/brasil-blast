@@ -7,6 +7,10 @@ var t := 0.0
 var win := 0.0
 var secs := 60.0
 var ca: Node
+var thumps := 0
+var chirps := 0
+var _pt := 0.0
+var _pc := 0.0
 
 
 func _initialize() -> void:
@@ -37,11 +41,19 @@ func _process(delta: float) -> bool:
 			if c.get_script() and c.get_script().resource_path.ends_with("car_audio.gd") and c.get("own"):
 				ca = c
 				break
+	if ca:
+		if ca._thump_cd > _pt + 0.05:
+			thumps += 1
+		if ca._chirp_cd > _pc + 0.05:
+			chirps += 1
+		_pt = ca._thump_cd
+		_pc = ca._chirp_cd
 	if win >= 0.5 and ca:
 		win = 0.0
 		var v = ca.vehicle
 		print("TYRE t=%5.1f kmh %5.0f slip %4.2f | roll %s cobble %s wet %s gravel %s scrub %s skid %s wind %s" % [t, v.linear_velocity.length() * 3.6, ca._slip,
 			_db(ca._roll), _db(ca._cobble), _db(ca._wet), _db(ca._gravel), _db(ca._scrub), _db(ca._skid), _db(ca._wind)])
 	if t > secs:
+		print("TYRE events: %d kerb thumps, %d chirps in %.0f s" % [thumps, chirps, t])
 		quit()
 	return false
