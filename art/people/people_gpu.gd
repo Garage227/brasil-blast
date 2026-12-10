@@ -220,7 +220,7 @@ static func _bake(root: Node3D, joints: Dictionary, rest: Array[Transform3D], cl
 			length = float(p.tempo) * 1.08
 		var frames := STEER_FRAMES if clip == "drive_steer" else maxi(2, roundi(length * FPS))
 		info[clip] = Vector3(rows.size(), frames, 1.0 if loop else 0.0)
-		var periodic := clip in ["walk", "dance", "drive_steer"]
+		var periodic := clip in ["walk", "dance", "drive_steer", "gunner", "gunner_fire"]
 		var xfade := minf(1.0, length * 0.25)
 		for f in frames:
 			var t := float(f) / FPS

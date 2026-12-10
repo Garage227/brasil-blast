@@ -502,19 +502,28 @@ static func _ride(t: float, p: Dictionary, o: Dictionary) -> void:
 
 ## A gunner behind a mounted gun: braced, hands at the grips, the body shakes when it fires.
 static func _gunner(t: float, p: Dictionary, o: Dictionary, fire: float) -> void:
-	var kick := fire * _s(t, 11.0) * 3.0
-	o["hips"] = Vector3(0, 0, 0)
-	o["hip_L"] = Vector3(-6, 0, -8)
-	o["hip_R"] = Vector3(12, 0, 8)
-	o["kn_L"] = Vector3(-10, 0, 0)
-	o["kn_R"] = Vector3(-18, 0, 0)
-	o["chest"] = Vector3(12 - kick, 0, 0)
-	o["head"] = Vector3(-6 + kick * 0.5, 0, 0)
-	o["sh_L"] = Vector3(62 + kick, 0, 14)
-	o["el_L"] = Vector3(30, 0, 0)
-	o["sh_R"] = Vector3(62 + kick, 0, -14)
-	o["el_R"] = Vector3(30, 0, 0)
-	o["drop"] = 0.03
+	# Bed gunner (2026-12-10, Daniel: "make dude in the back of the truck animated"). Idle loops in
+	# 2.0 s (0.5/1/1.5 Hz): breathing, knees riding the bed's bumps, hips swaying, the head
+	# scanning past the gun. Firing loops in 0.6 s (5/10 Hz): the recoil hammers shoulders and
+	# chest, the head shakes, knees brace lower. The car's own lean comes from WeaponSystem.
+	var idle := 1.0 - fire
+	var bob := _s(t, 1.5) * idle + _s(t, 5.0) * fire * 0.5
+	var kick := fire * (0.5 + 0.5 * _s(t, 10.0)) * 7.0
+	o["hips"] = Vector3(0, 4.0 * _s(t, 0.5) * idle, 3.0 * _s(t, 0.5, 1.2) * idle)
+	o["hip_L"] = Vector3(-6 - 4.0 * fire + 3.0 * bob, 0, -8)
+	o["hip_R"] = Vector3(12 + 4.0 * fire + 3.0 * bob, 0, 8)
+	o["kn_L"] = Vector3(-10 - 8.0 * fire - 5.0 * bob, 0, 0)
+	o["kn_R"] = Vector3(-18 - 8.0 * fire - 5.0 * bob, 0, 0)
+	o["an_L"] = Vector3(4.0 * fire + 2.5 * bob, 0, 0)
+	o["an_R"] = Vector3(4.0 * fire + 2.5 * bob, 0, 0)
+	o["chest"] = Vector3(12 + 1.8 * _s(t, 0.5) * idle + 4.0 * fire - kick, -5.0 * _s(t, 0.5) * idle, 0)
+	o["neck"] = Vector3(0, 6.0 * _s(t, 0.5, 0.6) * idle, 0)
+	o["head"] = Vector3(-6 + kick * 0.6 + 3.0 * _s(t, 1.0) * idle, 14.0 * _s(t, 0.5, 0.6) * idle + 3.0 * _s(t, 5.0) * fire, 0)
+	o["sh_L"] = Vector3(62 + kick * 1.3 + 2.0 * _s(t, 1.0) * idle, 0, 14)
+	o["el_L"] = Vector3(30 - kick * 0.8, 0, 0)
+	o["sh_R"] = Vector3(62 + kick * 1.3 + 2.0 * _s(t, 1.0, 0.4) * idle, 0, -14)
+	o["el_R"] = Vector3(30 - kick * 0.8, 0, 0)
+	o["drop"] = 0.03 + 0.015 * fire + 0.012 * (bob * 0.5 + 0.5)
 
 
 static func _wave(t: float, p: Dictionary, o: Dictionary) -> void:

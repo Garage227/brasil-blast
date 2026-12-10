@@ -62,7 +62,8 @@ func _blocker(me: Node, s: float, lat: float, reach: float) -> Array:
 		if not is_instance_valid(i[0]):
 			continue
 		var car: Node3D = i[0]
-		if car == me or (i[4] != 4 and not civ):
+		var mate: bool = me is BBVehicle and i[4] == (me as BBVehicle).team     # own side counts too (2026-12-10)
+		if car == me or (i[4] != 4 and not civ and not mate):
 			continue
 		# A civilian only waits for a car that is going somewhere: two cars politely waiting on
 		# each other at a junction would wait forever.
