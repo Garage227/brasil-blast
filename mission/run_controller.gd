@@ -468,6 +468,7 @@ func _spawn_player() -> void:
 	Feel.player = player
 	player.name = "PlayerCar"
 	player.tuning = Game.build_tuning()
+	player.set_meta("brand_tints", Game.brand_tints())   # CarUnder paints the brands you fitted
 	var car: Dictionary = Game.CARS.get(Game.current_car, Game.CARS.hero_coupe)
 	player.body_color = car.colour
 	player.model_kind = car.model
@@ -1917,12 +1918,43 @@ func _on_story_line(who: String, text: String) -> void:
 const SALVAGE := {
 	"sedan": {"slots": ["engine", "engine", "gearbox", "tyres"], "plus": 0, "weapon": ""},
 	"wagon": {"slots": ["suspension", "tyres", "brakes"], "plus": 0, "weapon": ""},
-	"van": {"slots": ["armour", "armour", "suspension"], "plus": 1, "weapon": ""},
-	"pickup": {"slots": ["diff", "suspension", "engine"], "plus": 0, "weapon": "turret"},
-	"blindado": {"slots": ["armour"], "plus": 1, "weapon": "cannon"},
-	"rival": {"slots": ["engine", "gearbox", "diff"], "plus": 1, "weapon": ""},
-	"coronel": {"slots": ["engine", "armour"], "plus": 1, "weapon": "rockets"},
+	"van": {"slots": ["armour", "armour", "diff", "brakes", "ram"], "plus": 1, "weapon": ""},
+	"pickup": {"slots": ["diff", "engine", "nitro"], "plus": 0, "weapon": "turret"},
+	"blindado": {"slots": ["armour", "tyres", "brakes", "ram"], "plus": 1, "weapon": "cannon"},
+	"rival": {"slots": ["engine", "gearbox", "diff", "nitro"], "plus": 1, "weapon": ""},
+	"coronel": {"slots": ["engine", "armour", "nitro"], "plus": 1, "weapon": "rockets"},
 }
+
+
+## The named part a wreck gives up: a brand its faction runs, a slot the car favours, a grade
+## around your faixa (+0-1, Especial from faixa 3), worn 50-80%, now and then a Remendo.
+func _wreck_part(kind: String, police: bool, sv: Dictionary) -> Dictionary:
+	var brands: Array = Game.Parts.FACTION_BRANDS.get("police" if police else kind, ["faisca", "trovao", "ferrabras", "gaivota"])
+	var b: String = brands[_rng.randi() % brands.size()]
+	var made := Game.Parts.brand_slots(b)
+	var slots: Array = (sv.get("slots", Game.SLOTS) as Array).filter(func(x): return x in made)
+	if slots.is_empty():
+		slots = made
+	if slots.is_empty():
+		return {}
+	var grade := clampi(Game.tier + int(sv.get("plus", 0)) + (1 if _rng.randf() < 0.5 else 0), 2, 4)
+	var id := Game.Parts.pick(b, str(slots[_rng.randi() % slots.size()]), grade, _rng)
+	if id == "":
+		return {}
+	return {"id": id, "cond": snappedf(_rng.randf_range(50.0, 80.0), 1.0), "r": _rng.randf() < 0.2}
+
+
+## A gun make the wreck's faction runs, for a gun you own and don't have that make of yet.
+func _wreck_make(kind: String, police: bool) -> String:
+	if Game.quick_mode or Game.prologue:
+		return ""
+	var brands: Array = Game.Parts.FACTION_BRANDS.get("police" if police else kind, [])
+	var options: Array = []
+	for w in Game.weapons_owned:
+		for m in Game.Parts.makes_for(str(w)):
+			if Game.Parts.def(m).brand in brands and not m in Game.makes_owned:
+				options.append(m)
+	return str(options[_rng.randi() % options.size()]) if not options.is_empty() else ""
 
 
 func _drop_crate(pos: Vector3, role: String, kind := "") -> void:
@@ -1955,17 +1987,24 @@ func _drop_crate(pos: Vector3, role: String, kind := "") -> void:
 	beam.position = Vector3.UP * 7.0
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	c.add_child(beam)
-	# Police wrecks only give scrap; criminal and rival cars carry parts that match the car.
+	# Criminal and rival cars carry the named parts their faction runs (named-part garage,
+	# 2026-12-10); police and army wrecks now and then give up Intendência surplus.
 	var sv: Dictionary = SALVAGE.get(kind, {})
-	if role != "police" and not sv.is_empty() and sv.weapon != "" and not sv.weapon in Game.weapons_owned and _rng.randf() < 0.5:
+	var police := role == "police"
+	var make := _wreck_make(kind, police)
+	if not police and not sv.is_empty() and sv.weapon != "" and not sv.weapon in Game.weapons_owned and _rng.randf() < 0.5:
 		c.set_meta("weapon", sv.weapon)
 		mi.material_override = Effects.glow(Color(1.0, 0.45, 0.15))
-	elif role != "police" and _rng.randf() < (0.85 if not sv.is_empty() else 0.65):
-		var slots: Array = sv.get("slots", Game.SLOTS)
-		var slot: String = slots[_rng.randi() % slots.size()]
-		var tier := mini(4, Game.tier + int(sv.get("plus", 0)) + (1 if _rng.randf() < 0.5 else 0))
-		tier = maxi(2, tier)
-		c.set_meta("part", {"slot": slot, "tier": tier})
+	elif make != "" and _rng.randf() < 0.25:
+		c.set_meta("weapon", make)
+		mi.material_override = Effects.glow(Game.Parts.brand_colour(make))
+	elif (police and _rng.randf() < 0.33) or (not police and _rng.randf() < (0.85 if not sv.is_empty() else 0.65)):
+		var p := _wreck_part(kind, police, sv)
+		if p.is_empty():
+			c.set_meta("cash", _rng.randi_range(3, 7) * 100)
+		else:
+			c.set_meta("part", p)
+			mi.material_override = Effects.glow(Game.Parts.brand_colour(str(p.id)).lerp(Color(0.95, 0.75, 0.15), 0.35))
 	else:
 		c.set_meta("cash", _rng.randi_range(3, 7) * 100 * (2 if kind == "patrol" else 1))
 	var bc: Color = (mi.material_override as StandardMaterial3D).albedo_color
@@ -2009,12 +2048,15 @@ func _update_crates() -> void:
 				var wid: String = c.get_meta("weapon")
 				salvage_weapons.append(wid)
 				Sfx.ui("pickup", -2.0)
-				hud.toast("Arma inteira no destroço: %s!" % WeaponSystem.SPECS[wid].name, 4.0)
+				if Game.Parts.has(wid):
+					hud.toast("Marca de arma no destroço: %s!" % Game.Parts.name_of(wid), 4.0)
+				else:
+					hud.toast("Arma inteira no destroço: %s!" % WeaponSystem.SPECS[wid].name, 4.0)
 			elif c.has_meta("part"):
 				var p: Dictionary = c.get_meta("part")
 				salvage.append(p)
 				Sfx.ui("pickup", -4.0)
-				hud.toast("Peça: %s T%d" % [Game.SLOT_NAMES[p.slot], p.tier])
+				hud.toast("Peça: %s%s · %d%%" % [Game.Parts.name_of(str(p.id)), " (remendo)" if p.get("r", false) else "", int(p.cond)])
 			else:
 				var cash: int = Game.scrap_value(int(c.get_meta("cash")))
 				scrap_cash += cash

@@ -140,9 +140,19 @@ func _ready() -> void:
 	vb.add_child(_gap(4))
 	vb.add_child(got)
 	for s2 in r.salvage:
-		_stat(got, "PEÇA DA SUCATA", "%s T%d" % [Game.SLOT_NAMES[s2.slot], s2.tier], UIStyle.YELLOW)
+		# Named parts (2026-12-10): each one in its brand's colour, with the shape it came off in.
+		var e := Game.salvage_entry(s2)
+		var sig: bool = Game.Parts.def(str(e.id)) != null and Game.Parts.def(str(e.id)).brand == "assinatura"
+		_stat(got, "PEÇA DE ASSINATURA" if sig else "PEÇA DA SUCATA", "%s · %s%s · %d%%" % [Game.Parts.name_of(str(e.id)),
+			Game.Parts.grade_name(str(e.id)), " · remendo" if e.r else "", int(e.cond)], Game.Parts.brand_colour(str(e.id)))
 	for w in r.get("salvage_weapons", []):
-		_stat(got, "ARMA DO DESTROÇO", WeaponSystem.SPECS[w].name, UIStyle.YELLOW)
+		if Game.Parts.has(str(w)):
+			_stat(got, "MARCA DE ARMA", Game.Parts.name_of(str(w)), Game.Parts.brand_colour(str(w)))
+		else:
+			_stat(got, "ARMA DO DESTROÇO", WeaponSystem.SPECS[w].name, UIStyle.YELLOW)
+	if r.success and def.type == "pega" and Game.Parts.SIGNATURE_BY_CAR.has(def.pink_slip):
+		var sid: String = Game.Parts.SIGNATURE_BY_CAR[def.pink_slip]
+		_stat(got, "PEÇA DE ASSINATURA", Game.Parts.name_of(sid), Game.Parts.brand_colour(sid))
 	if r.success and def.reputation > 0:
 		_stat(got, "REPUTAÇÃO", "+%d  →  %d" % [Game.reputation - rep0, Game.reputation], UIStyle.TEXT)
 	for d in rides_new:

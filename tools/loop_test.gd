@@ -44,8 +44,7 @@ func _ready() -> void:
 			# Start further up the career with the kit a player would have by then.
 			var t := int(a.substr(7))
 			Game.tier = t
-			for sl in Game.SLOTS:
-				Game.upgrades[sl] = t
+			Game.set_loaner_grade(t)
 			Game.weapons_owned = ["mg", "mines", "oil", "smoke", "cannon", "rockets"]
 			Game.weapons_fitted = ["mg", "mines"] if t < 3 else (["mg", "mines", "cannon"] if t == 3 else ["mg", "oil", "rockets"])
 			Game.cash = 4000 * t
@@ -122,7 +121,7 @@ func _on_ended(r: Dictionary) -> void:
 		money.pay += Game.cash - cash0 - street
 	elif r.get("totalled", false):
 		money.tow += Game.tow_fee()
-	print("settled: cash %d -> %d tier=%d day=%d completed=%s cars=%s salvage=%s" % [cash0, Game.cash, Game.tier, Game.day, Game.completed_jobs, Game.cars_owned, Game.salvage])
+	print("settled: cash %d -> %d tier=%d day=%d completed=%s cars=%s salvage=%s" % [cash0, Game.cash, Game.tier, Game.day, Game.completed_jobs, Game.cars_owned, Game.stash])
 	if "cometa_gt" in Game.cars_owned and Game.current_car == "hero_coupe" and not back_to_hero:
 		Game.switch_car("cometa_gt")
 		print("garage: switched to %s" % Game.car_name())
@@ -143,10 +142,12 @@ func _on_ended(r: Dictionary) -> void:
 	if debt0 > 0 and Game.debt > debt0:
 		print("debt: MISSED, now %d" % Game.debt)
 	for slot in ([] if no_buy else ["engine", "tyres", "armour"]):
+		# Named parts: the next grade's default part when the shop has it and the cash is there.
 		var c1 := Game.cash
-		if Game.buy_upgrade(slot):
+		var want := Game.Parts.default_for(slot, Game.upgrades[slot] + 1)
+		if Game.upgrades[slot] < 3 and Game.part_on_sale(want) and Game.buy_part(want):
 			money.parts += c1 - Game.cash
-			print("garage: bought %s T%d, cash %d" % [slot, Game.upgrades[slot], Game.cash])
+			print("garage: bought %s %s, cash %d" % [slot, Game.Parts.name_of(want), Game.cash])
 	var inc: int = money.pay + money.scrap + money.takedowns
 	print("MONEY after %s: cash=%d income=%d (pay %d, scrap %d = %d%%, takedowns %d) repairs=%d parts=%d instalments=%d debt=%d" % [r.job,
 		Game.cash, inc, money.pay, money.scrap, int(100.0 * money.scrap / maxf(1.0, inc)), money.takedowns, money.repairs, money.parts, money.instalments, Game.debt])

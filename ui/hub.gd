@@ -230,6 +230,7 @@ func _rebuild() -> void:
 	_phone_tab()
 	_map_tab()
 	_garage_tab()
+	_visual_tab()
 	_junkyard_tab()
 	_radio_tab()
 	_extras_tab()
@@ -664,149 +665,60 @@ func _avg_condition() -> float:
 
 # ---------------------------------------------------------------- garage
 
-const PART_NAMES := {
-	"engine": "Motor", "brakes": "Freios", "chassis": "Chassi",
-	"tyre_fl": "Pneu diant. esq.", "tyre_fr": "Pneu diant. dir.", "tyre_rl": "Pneu tras. esq.", "tyre_rr": "Pneu tras. dir.",
-	"susp_fl": "Suspensão diant. esq.", "susp_fr": "Suspensão diant. dir.", "susp_rl": "Suspensão tras. esq.", "susp_rr": "Suspensão tras. dir.",
-	"armour_front": "Blindagem frente", "armour_rear": "Blindagem traseira", "armour_left": "Blindagem esquerda",
-	"armour_right": "Blindagem direita", "armour_top": "Blindagem teto",
-}
-
-
+## The garage is the loadout screen (named-part garage, 2026-12-10): ui/loadout_panel.gd.
 func _garage_tab() -> void:
-	var root := HBoxContainer.new()
-	root.name = "Garagem"
-	root.add_theme_constant_override("separation", 18)
-	tabs.add_child(root)
-	# Repairs.
-	var rep := PanelContainer.new()
-	rep.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root.add_child(rep)
-	var rsc := ScrollContainer.new()
-	rsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	rsc.follow_focus = true
-	rep.add_child(rsc)
-	var rv := VBoxContainer.new()
-	rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rsc.add_child(rv)
-	rv.add_child(UIStyle.label("Na rampa: %s" % Game.car_name(), 22, UIStyle.GOOD))
-	if DisplayServer.get_name() != "headless":
-		# The car itself, live: guns, Mk, vanity and the dents it came back with.
-		var pv: Control = preload("res://ui/car_preview.gd").new()   # by path: no class cache needed
-		pv.custom_minimum_size = Vector2(320, 200)
-		pv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		rv.add_child(pv)
-	rv.add_child(UIStyle.label("Conserto", 20, UIStyle.AMBER))
-	rv.add_child(UIStyle.wrap("A gambiarra depois de cada trampo deixa tudo em %d%%. O resto é Cr$ %s por ponto." % [int(Game.GAMBIARRA_FLOOR), str(snappedf(Game.REPAIR_PER_POINT * float(Game.campaign_value("conserto")), 0.5)).trim_suffix(".0")], 13, UIStyle.DIM, 300))
-	var all_cost := Game.repair_all_cost()
-	rv.add_child(UIStyle.button("Consertar tudo  (%s)" % Game.money(all_cost), func(): Game.repair_all(), all_cost > 0 and Game.cash > 0))
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 10)
-	rv.add_child(grid)
-	for k in PART_NAMES:
-		if not Game.condition.has(k):
-			continue
-		grid.add_child(UIStyle.label(PART_NAMES[k], 14))
-		grid.add_child(UIStyle.bar(Game.condition[k], 100))
-		var c := Game.repair_cost(k)
-		var b := UIStyle.button(Game.money(c) if c > 0 else "ok", func(): Game.repair(k), c > 0 and c <= Game.cash)
-		b.add_theme_font_size_override("font_size", 13)
-		grid.add_child(b)
-	# Upgrades and weapons.
-	var up := PanelContainer.new()
-	up.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root.add_child(up)
-	var usc := ScrollContainer.new()
-	usc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	usc.follow_focus = true
-	up.add_child(usc)
-	var uv := VBoxContainer.new()
-	uv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	usc.add_child(uv)
-	uv.add_child(UIStyle.label("Peças (T1 de fábrica até T4)", 20, UIStyle.AMBER))
-	uv.add_child(UIStyle.wrap("O ferro-velho vende até uma faixa acima da sua. Peça de sucata do mesmo nível dá %d%% de desconto." % roundi(Game.SALVAGE_DISCOUNT * 100.0), 13, UIStyle.DIM, 300))
-	var ug := GridContainer.new()
-	ug.columns = 3
-	ug.add_theme_constant_override("h_separation", 12)
-	uv.add_child(ug)
-	for slot in Game.SLOTS:
-		var cur: int = Game.upgrades[slot]
-		var sl := UIStyle.label(Game.SLOT_NAMES[slot], 15)
-		sl.tooltip_text = Game.UPGRADE_TRADE.get(slot, "")
-		sl.mouse_filter = Control.MOUSE_FILTER_PASS
-		ug.add_child(sl)
-		ug.add_child(UIStyle.label("T%d %s" % [cur, "■".repeat(cur) + "□".repeat(4 - cur)], 15, UIStyle.AMBER))
-		if cur >= 4:
-			ug.add_child(UIStyle.label("no máximo", 13, UIStyle.DIM))
-		else:
-			var price := Game.upgrade_price(slot)
-			var avail := Game.upgrade_available(slot)
-			var note := " (sucata)" if Game.has_salvage(slot, cur + 1) else ""
-			var txt := ("T%d  %s%s" % [cur + 1, Game.money(price), note]) if avail else "T%d: faixa %d" % [cur + 1, cur]
-			ug.add_child(UIStyle.button(txt, func(): Game.buy_upgrade(slot), avail and price <= Game.cash))
-	uv.add_child(UIStyle.label("Toda peça cobra na pilotagem", 15, UIStyle.ORANGE))
-	for slot in Game.SLOTS:
-		uv.add_child(UIStyle.wrap("%s: %s" % [Game.SLOT_NAMES[slot], Game.UPGRADE_TRADE[slot]], 12, UIStyle.DIM, 300))
-	if Game.SPECIALS.has(Game.current_car):
-		var sp: Dictionary = Game.SPECIALS[Game.current_car]
-		uv.add_child(HSeparator.new())
-		uv.add_child(UIStyle.label("Peça especial: %s" % sp.name, 18, UIStyle.ORANGE))
-		uv.add_child(UIStyle.wrap(sp.desc, 13, UIStyle.DIM, 300))
-		if Game.upgrades.get("special", 0) > 0:
-			uv.add_child(UIStyle.label("montada", 14, UIStyle.GOOD))
-		elif Game.tier < Game.SPECIAL_TIER:
-			uv.add_child(UIStyle.label("libera na faixa %d" % Game.SPECIAL_TIER, 14, UIStyle.DIM))
-		else:
-			uv.add_child(UIStyle.button("Montar  %s" % Game.money(Game.SPECIAL_PRICE), func(): Game.buy_special(), Game.cash >= Game.SPECIAL_PRICE))
-	# Tyre sets: a choice, not a ladder. Each trades grip and weight for staying power under fire.
-	uv.add_child(HSeparator.new())
-	uv.add_child(UIStyle.label("Jogo de pneus", 20, UIStyle.AMBER))
-	uv.add_child(UIStyle.wrap("Pneu é alvo: tiro no pneu não passa pela blindagem. Radial estoura e roda no aro; run-flat e blindado aguentam, mas pesam e grudam menos.", 13, UIStyle.DIM, 300))
-	for kind in Tyres.ORDER:
-		var ts: Dictionary = Tyres.KINDS[kind]
-		var trow := HBoxContainer.new()
-		trow.add_theme_constant_override("separation", 10)
-		uv.add_child(trow)
-		var tcol := VBoxContainer.new()
-		tcol.custom_minimum_size.x = 220
-		tcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		trow.add_child(tcol)
-		tcol.add_child(UIStyle.label("%s%s" % [ts.name, ("  ·  +%d kg" % int(ts.mass)) if ts.mass > 0 else ""], 15))
-		tcol.add_child(UIStyle.wrap(ts.desc, 12, UIStyle.DIM, 220))
-		if Game.tyre_kind() == kind:
-			trow.add_child(UIStyle.label("montado", 14, UIStyle.GOOD))
-		elif Game.tyre_owned(kind):
-			trow.add_child(UIStyle.button("Montar", func(): Game.fit_tyres(kind)))
-		elif not Game.tyre_available(kind):
-			trow.add_child(UIStyle.label("libera na faixa %d" % int(ts.tier), 13, UIStyle.DIM))
-		else:
-			trow.add_child(UIStyle.button("Comprar %s" % Game.money(int(ts.price)), func(): Game.fit_tyres(kind), Game.cash >= int(ts.price)))
-	uv.add_child(HSeparator.new())
-	ArsenalPanel.fill(uv)            # weapons by hardpoint, Mk levels (Gun Art Bible v1)
-	root.add_child(VanityPanel.column())   # Visual: plates, charms, mascots, decals, aero
+	tabs.add_child(preload("res://ui/loadout_panel.gd").build())
+
+
+## Plates, charms, mascots, decals and aero: cosmetic only, never stats.
+func _visual_tab() -> void:
+	var col := VanityPanel.column()
+	col.name = "Visual"
+	tabs.add_child(col)
 
 
 # ---------------------------------------------------------------- junkyard
 
 func _junkyard_tab() -> void:
 	var vb := _scroll("Ferro-velho")
-	vb.add_child(UIStyle.label("Sucata recolhida nos trampos", 20, UIStyle.AMBER))
-	if Game.salvage.is_empty():
-		vb.add_child(UIStyle.label("Nada no pátio. Destrua carros e passe por cima das caixas amarelas.", 15, UIStyle.DIM))
-	for key in Game.salvage.keys():
-		var parts: PackedStringArray = key.split(":")
+	# Named parts (2026-12-10): what's in the pátio, to sell. Fitting happens in the garage.
+	var P := preload("res://core/parts.gd")
+	vb.add_child(UIStyle.label("Seu pátio: peças guardadas", 20, UIStyle.AMBER))
+	vb.add_child(UIStyle.wrap("Peça tirada de destroço e peça trocada esperam aqui. Monte na Garagem, ou venda pro ferro-velho.", 13, UIStyle.DIM, 520))
+	if Game.stash.is_empty():
+		vb.add_child(UIStyle.label("Nada no pátio. Destrua carros e passe por cima das caixas.", 15, UIStyle.DIM))
+	for i in Game.stash.size():
+		var e: Dictionary = Game.stash[i]
+		var id := str(e.id)
+		var d := P.def(id)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		vb.add_child(row)
-		var l := UIStyle.label("%s T%s  × %d" % [Game.SLOT_NAMES.get(parts[0], parts[0]), parts[1], Game.salvage[key]], 16)
-		l.custom_minimum_size.x = 260
+		var sw := ColorRect.new()
+		sw.color = P.brand_colour(id)
+		sw.custom_minimum_size = Vector2(8, 22)
+		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(sw)
+		var l := UIStyle.label("%s  ·  %s  ·  %s  ·  %d%%%s" % [P.SLOT_NAMES.get(str(d.slot), ""), P.name_of(id), P.grade_name(id), int(e.cond), "  ·  remendo" if e.get("r", false) else ""], 15)
+		l.custom_minimum_size.x = 520
 		row.add_child(l)
-		var t := int(parts[1])
-		var price := int(Game.UPGRADE_PRICE[t - 1] * 0.25) + 150
-		row.add_child(UIStyle.button("Vender %s" % Game.money(price), func(): Game.sell_salvage(key)))
-		if Game.upgrades.get(parts[0], 1) == t - 1:
-			row.add_child(UIStyle.label("serve pro próximo upgrade!", 13, UIStyle.GOOD))
+		var sig: bool = d.brand == "assinatura"
+		var sb := UIStyle.button("Vender %s" % Game.money(P.sell_price(id, float(e.cond), bool(e.get("r", false)))), func(): Game.sell_stash(i), not sig)
+		if sig:
+			sb.tooltip_text = "Peça de assinatura não se vende."
+		row.add_child(sb)
+	if not Game.weapon_salvage.is_empty():
+		vb.add_child(HSeparator.new())
+		vb.add_child(UIStyle.label("Armas de destroço no pátio", 18, UIStyle.ORANGE))
+		vb.add_child(UIStyle.wrap("Arma igual à sua tirada de um destroço: %d%% de desconto no próximo Mk, ou venda." % roundi(Game.SALVAGE_DISCOUNT * 100.0), 12, UIStyle.DIM, 520))
+		for w in Game.weapon_salvage:
+			var wrow := HBoxContainer.new()
+			wrow.add_theme_constant_override("separation", 10)
+			vb.add_child(wrow)
+			var wl := UIStyle.label("%s × %d" % [ArsenalPanel._name(w), int(Game.weapon_salvage[w])], 15)
+			wl.custom_minimum_size.x = 300
+			wrow.add_child(wl)
+			wrow.add_child(UIStyle.button("Vender %s" % Game.money(Game.weapon_salvage_value(w)), func(): Game.sell_weapon_salvage(w)))
 	vb.add_child(HSeparator.new())
 	vb.add_child(UIStyle.label("Carros na garagem", 20, UIStyle.AMBER))
 	vb.add_child(UIStyle.wrap("Cada carro guarda o próprio estado e as próprias peças. Armas montadas passam pro carro que sair.", 13, UIStyle.DIM, 520))

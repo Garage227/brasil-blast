@@ -40,7 +40,7 @@ const DIR := "res://data/bosses/"
 ##   crew: dark cars that join at this phase; flee: run for an exit (escape = you lose).
 @export var phases: Array[Dictionary] = []
 @export var crew_colour := Color(0.12, 0.12, 0.13)
-@export var reward: Dictionary = {}         ## signature salvage {slot, tier} on the first win
+@export var reward: Dictionary = {}         ## signature part {id, cond} (core/parts.gd) on the win; old {slot, tier} still read
 
 
 static func load_id(bid: String) -> BossDef:

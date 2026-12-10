@@ -45,8 +45,7 @@ func _frames(n: int) -> void:
 
 func _kit(t: int) -> void:
 	Game.tier = t
-	for sl in Game.SLOTS:
-		Game.upgrades[sl] = t
+	Game.set_loaner_grade(t)
 	Game.weapons_owned = ["mg", "mines", "oil", "smoke", "cannon", "rockets", "turret"]
 	Game.weapons_fitted = ["mg", "mines"] if t < 3 else (["mg", "mines", "cannon"] if t == 3 else ["mg", "oil", "rockets"])
 	for k in Game.condition:

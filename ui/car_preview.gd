@@ -6,6 +6,25 @@ extends Control
 ## whenever Game.changed fires (a part bought, a gun fitted, a repair).
 
 const SPIN_DEG_S := 9.0
+## Named-part garage (2026-12-10): picking a slot frames that part on the car. slot -> [camera
+## position, look-at point, lift the car on the jack (m)]. The car stops turning while framed.
+const FOCUS := {
+	"engine": [Vector3(-2.3, 2.5, -5.2), Vector3(0.0, 0.7, -1.5), 0.0],
+	"gearbox": [Vector3(-5.2, 0.9, -0.8), Vector3(0.0, 0.35, 0.0), 0.35],
+	"diff": [Vector3(-3.0, 0.8, 4.8), Vector3(0.0, 0.35, 1.3), 0.35],
+	"suspension": [Vector3(-5.6, 1.5, -4.2), Vector3(-0.5, 0.65, -0.9), 0.35],
+	"tyres": [Vector3(-5.0, 1.2, -3.9), Vector3(-0.7, 0.4, -1.1), 0.0],
+	"brakes": [Vector3(-4.3, 1.1, -3.4), Vector3(-0.8, 0.65, -1.3), 0.35],
+	"ram": [Vector3(-1.9, 1.0, -6.4), Vector3(0.0, 0.5, -2.0), 0.0],
+	"nitro": [Vector3(-2.5, 1.6, 5.8), Vector3(0.0, 0.6, 1.8), 0.0],
+	"hp:hood": [Vector3(-2.6, 2.7, -5.2), Vector3(0.0, 0.9, -1.2), 0.0],
+	"hp:roof": [Vector3(-4.6, 4.3, -3.2), Vector3(0.0, 1.3, 0.0), 0.0],
+	"hp:side": [Vector3(-5.8, 1.2, 0.0), Vector3(0.0, 0.6, 0.0), 0.0],
+	"hp:rear": [Vector3(-2.5, 1.5, 5.8), Vector3(0.0, 0.6, 1.8), 0.0],
+}
+
+## The slot to frame ("" = the slow turn on the ramp). Set before the preview enters the tree.
+var focus := ""
 
 var _pivot: Node3D
 var _car: BBVehicle
@@ -76,6 +95,18 @@ func _ready() -> void:
 	_pivot = Node3D.new()
 	vp.add_child(_pivot)
 	_build_car()
+	if FOCUS.has(focus):
+		var f: Array = FOCUS[focus]
+		# A short dolly in from a little further out, so the eye follows the move to the part.
+		var to: Vector3 = f[0]
+		var at: Vector3 = f[1]
+		cam.position = to + (to - at).normalized() * 1.2
+		cam.look_at(at, Vector3.UP)
+		_pivot.position.y = float(f[2])
+		var tw := cam.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_method(func(k: float):
+			cam.position = (to + (to - at).normalized() * 1.2).lerp(to, k)
+			cam.look_at(at, Vector3.UP), 0.0, 1.0, 0.45)
 
 
 func _build_car() -> void:
@@ -83,6 +114,7 @@ func _build_car() -> void:
 	_car = BBVehicle.new()
 	_car.name = "RampCar"
 	_car.tuning = Game.build_tuning()
+	_car.set_meta("brand_tints", Game.brand_tints())
 	_car.body_color = info.colour
 	_car.model_kind = info.model
 	_car.team = 0
@@ -110,5 +142,5 @@ func _fit() -> void:
 
 
 func _process(delta: float) -> void:
-	if _pivot:
+	if _pivot and not FOCUS.has(focus):
 		_pivot.rotate_y(deg_to_rad(SPIN_DEG_S) * delta)

@@ -973,6 +973,11 @@ func _collision_damage(state: PhysicsDirectBodyState3D, xf: Transform3D) -> void
 			dmg *= o.nitro.ram_dealt()
 		if nitro and boosting and face == "front":
 			dmg *= Nitro.RAM_TAKEN
+		# Para-choque parts: a bar on the other car's nose hits harder, one on ours soaks it up.
+		if o.tuning and o.facing_of(where) == "front":
+			dmg *= o.tuning.ram_dealt
+		if tuning and face == "front":
+			dmg *= tuning.ram_taken
 		dmg = minf(dmg, 85.0)
 	# Loose street props (cones, barrels, newsstands) get shoved; they only scuff the paint.
 	if other is RigidBody3D and not (other as Node).is_in_group("vehicles"):

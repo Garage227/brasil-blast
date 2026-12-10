@@ -25,12 +25,13 @@ func _ready() -> void:
 	Game.reset_new_game()
 	Game.cash = 9800
 	Game.debt = 2400
-	Game.add_salvage("engine", 2)
+	Game.stash.append({"id": "trovao_quatro_bocas", "cond": 72.0, "r": false})
 	Game.condition["armour_front"] = 64.0
 	await _frames(2)
 	var shots := [
-		["menu", "u01_title"], ["menu_page", "u01b_menu_campaign", "_campaign_page"], ["menu_page", "u01c_menu_options", "_options_page", "video"], ["menu_page", "u01d_options_audio", "_options_page", "audio"], ["menu_page", "u01e_options_jogo", "_options_page", "jogo"], ["menu_page", "u01f_options_interface", "_options_page", "interface"], ["menu_page", "u01g_options_controles", "_options_page", "controles"], ["hub", "u02_hub_phone", 0], ["hub", "u03_hub_map", 1], ["hub", "u04_hub_garage", 2],
-		["hub", "u05_hub_ferro", 3], ["hub", "u06_hub_radio", 4], ["hub", "u07_hub_extras", 5], ["hub", "u08_hub_options", 6],
+		["menu", "u01_title"], ["menu_page", "u01b_menu_campaign", "_campaign_page"], ["menu_page", "u01c_menu_options", "_options_page", "video"], ["menu_page", "u01d_options_audio", "_options_page", "audio"], ["menu_page", "u01e_options_jogo", "_options_page", "jogo"], ["menu_page", "u01f_options_interface", "_options_page", "interface"], ["menu_page", "u01g_options_controles", "_options_page", "controles"], ["hub", "u02_hub_phone", 0], ["hub", "u03_hub_map", 1], ["hub", "u04_hub_garage", 2, "engine"],
+		["hub", "u04b_garage_suspension", 2, "suspension"], ["hub", "u04c_garage_gun", 2, "hp:hood"], ["hub", "u04d_garage_repair", 2, "conserto"], ["hub", "u04e_hub_visual", 3],
+		["hub", "u05_hub_ferro", 4], ["hub", "u06_hub_radio", 5], ["hub", "u07_hub_extras", 6], ["hub", "u08_hub_options", 7],
 		["debrief", "u09_debrief"], ["pause", "u10_pause"], ["pause_menu", "u11_pause_confirm"], ["run", "u12_hud_cockpit", "cockpit"],
 		["run", "u13_hud_chase", "chase"], ["news", "u14_debrief_news"], ["filecard", "u15_story_filecard"],
 		["dossier", "u16_extras_dossier"],
@@ -59,6 +60,8 @@ func _ready() -> void:
 				await _shot(s[1])
 				mp.queue_free()
 			"hub":
+				if s.size() > 3:
+					preload("res://ui/loadout_panel.gd").sel = s[3]      # garage slot (named parts, 2026-12-10)
 				var h: Control = load("res://ui/hub.tscn").instantiate()
 				add_child(h)
 				await _frames(3)

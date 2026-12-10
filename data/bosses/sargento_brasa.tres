@@ -33,6 +33,6 @@ phases = Array[Dictionary]([{
 }])
 crew_colour = Color(0.1, 0.1, 0.11, 1)
 reward = {
-"slot": "armour",
-"tier": 3
+"cond": 100.0,
+"id": "intendencia_chapa_viatura"
 }

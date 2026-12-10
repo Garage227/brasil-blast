@@ -95,3 +95,8 @@ Story text and VO: all scene text is ours. Story VO (`audio/vo/`) is empty; when
 Bodywork pass (2026-12-06): dents, loose parts, engine bays and door cards are built in code from
 the existing car meshes (`vehicle/car_deform.gd`); sounds reuse existing `debris`, `impact` and
 `crash_heavy`. No new outside assets.
+
+Named parts (2026-12-10): every maker in data/parts/catalogue.tres (Faísca Competição, Trovão
+Envenenamentos, Ferrabrás Pesados, Gaivota, Intendência excedente, Remendo) and every part and gun-make
+name is invented for the game. Before release, run a trademark search on the six maker names in Brazil
+(INPI) and the US/EU, since short Portuguese words may be registered in auto-parts classes.

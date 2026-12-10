@@ -1,6 +1,6 @@
 extends Node3D
 ## Headless physics regression for the test track.
-## godot --headless --fixed-fps 120 res://tools/autotest.tscn  [-- --only=drag,skidpad --state=beaten]
+## godot --headless --fixed-fps 120 res://tools/autotest.tscn  [-- --only=drag,skidpad --state=beaten --car=hero_coupe --parts=engine:<id>]
 ## Prints one JSON line per test plus a summary table, and writes user://telemetry/autotest.json.
 
 var track: TestTrack
@@ -11,6 +11,7 @@ var state_value := 100.0
 var state_name := "fresh"
 var overrides := []
 var car_id := ""                ## --car=<Game.CARS id>: test that car's layout (stock parts, Standard assists)
+var part_list: PackedStringArray = []   ## --parts=slot:id,slot:id (with --car): fit named parts first
 
 
 func _ready() -> void:
@@ -21,6 +22,8 @@ func _ready() -> void:
 			overrides = a.substr(6).split(";")
 		elif a.begins_with("--car="):
 			car_id = a.substr(6)
+		elif a.begins_with("--parts="):
+			part_list = a.substr(8).split(",")
 		elif a.begins_with("--state="):
 			state_name = a.substr(8)
 			state_value = {"fresh": 100.0, "beaten": 60.0, "wrecked": 30.0}.get(state_name, 100.0)
@@ -32,6 +35,10 @@ func _ready() -> void:
 	if car_id != "":
 		Game.reset_new_game()
 		Game.current_car = car_id
+		for p in part_list:
+			var kv := p.split(":")
+			if kv.size() == 2:
+				Game.parts[kv[0]] = {"id": kv[1], "r": false}
 		car.tuning = Game.build_tuning()
 		car.model_kind = Game.CARS[car_id].model
 	if car_id == "":

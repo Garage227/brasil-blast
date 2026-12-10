@@ -72,6 +72,12 @@ extends Resource
 @export var nitro_heat_s := 4.5            ## seconds of burn without a break before it boils
 @export var nitro_fill := 1.0              ## x what takedowns and raspões pay into the bottle
 
+@export_group("Ram")
+## The para-choque slot (named-part garage, 2026-12-10): x the crash damage this car's nose deals to
+## another car, and x the damage its own nose takes when it is the one ramming.
+@export var ram_dealt := 1.0
+@export var ram_taken := 1.0
+
 @export_group("Steering and brakes")
 @export var max_steer_deg := 34.0
 @export var steer_deg_at_speed := 10.0
