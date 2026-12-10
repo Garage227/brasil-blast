@@ -700,12 +700,6 @@ func _garage_tab() -> void:
 	rv.add_child(UIStyle.wrap("A gambiarra depois de cada trampo deixa tudo em %d%%. O resto é Cr$ %s por ponto." % [int(Game.GAMBIARRA_FLOOR), str(snappedf(Game.REPAIR_PER_POINT * float(Game.campaign_value("conserto")), 0.5)).trim_suffix(".0")], 13, UIStyle.DIM, 300))
 	var all_cost := Game.repair_all_cost()
 	rv.add_child(UIStyle.button("Consertar tudo  (%s)" % Game.money(all_cost), func(): Game.repair_all(), all_cost > 0 and Game.cash > 0))
-	var tab := Game.repair_on_tab_cost()
-	if tab > 0:
-		# Not enough cash: the rest goes on Seu Dito's tab (with his cut), so a bad run never strands you.
-		var tb := UIStyle.button("Conserto no fiado  (+%s na conta do Seu Dito)" % Game.money(tab), func(): Game.repair_on_tab(), true)
-		tb.tooltip_text = "Usa o que tem no caixa e põe o resto, mais 20%, na dívida."
-		rv.add_child(tb)
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 10)

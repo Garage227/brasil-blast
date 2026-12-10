@@ -134,12 +134,6 @@ func _on_ended(r: Dictionary) -> void:
 	var spent := Game.repair_all()
 	money.repairs += spent
 	print("garage: repair_all spent %d, cash %d" % [spent, Game.cash])
-	if Game.repair_on_tab_cost() > 0 and not r.success:
-		# Lost and broke: what a player would do, the rest of the repair on Seu Dito's tab.
-		var tab := Game.repair_on_tab_cost()
-		Game.repair_on_tab()
-		money["tab"] = int(money.get("tab", 0)) + tab
-		print("garage: repair on the tab +%d, debt %d" % [tab, Game.debt])
 	# Seu Dito: pay the instalment when it falls due tomorrow (a careful player).
 	if Game.debt > 0 and Game.debt_due <= Game.day + 1:
 		var c0 := Game.cash
