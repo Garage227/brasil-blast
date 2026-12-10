@@ -20,7 +20,7 @@ Rebuilt from scratch on 2026-12-10 after Daniel's playtest: "volume levels are j
 | Score | Music | | 0 | EQ6 on only in a run: 32 Hz −4, 100 −2, 1k −3, 3.2k −2 | score cues, story music, title |
 | Radio | Music | | 0 | AM/FM band filters | car radio, tapes, Sua coleção |
 | Cars | Master | Carros (`car_volume`) | −13 | none | PlayerCar + Traffic |
-| PlayerCar | Cars | | 0 | none | your engine, tyres, road, wind |
+| PlayerCar | Cars | | +5 (Daniel 2026-12-10: engine too low) | none | your engine, tyres, road, wind |
 | Traffic | Cars | | −1 | none | every other car, sirens, helicopter, passing trucks and trams |
 | SFX | Master | Efeitos (`sfx_volume`) | −12 | none | Weapons + Impacts + World |
 | Weapons | SFX | | 0 | street slap reverb | every gun, cannon, rocket |
@@ -50,7 +50,7 @@ Every layer is a loop driven by the physics each frame. Your car plays on Player
 | Layer | Source | Driven by |
 |---|---|---|
 | Engine on/off | recorded loops per engine family (D4) | rpm and throttle load |
-| Roll | road_roll (Firebird interior / Sound Sower pass-by) | speed and the share of wheels on the ground; pitch 0.7–1.3, darker on heavy cars |
+| Roll | road_roll / road_roll_ext: shaped brown/pink noise (tools/make_roll_noise.py; Daniel: recordings sounded like "rolling rocks") | speed and the share of wheels on the ground; pitch 0.7–1.3, darker on heavy cars |
 | Cobble | road_cobble | wheels on cobbles |
 | Wet | road_wet (Soundholder wet asphalt) | road wetness |
 | Gravel | skid_gravel | wheels on dirt, sand, grass |

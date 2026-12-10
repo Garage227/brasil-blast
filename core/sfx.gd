@@ -39,7 +39,7 @@ const SLIDER := {"Music": "music_volume", "Cars": "car_volume", "SFX": "sfx_volu
 ## The designed mix with every slider at 100 % (measured with tools/mix_probe.gd, docs/AUDIO_MIX.md).
 ## Measured 2026-12-10 (aterro_intercept, porto_cais, lapa_pega autoplay): run ~-18 LUFS on Master.
 const TRIM := {"Master": 0.0, "Music": 5.0, "Cars": -13.0, "SFX": -12.0, "Voice": 0.0, "UI": -2.0,
-	"Score": 0.0, "Radio": 0.0, "PlayerCar": 0.0, "Traffic": -1.0, "Weapons": 0.0, "Impacts": 2.0, "World": 8.0}
+	"Score": 0.0, "Radio": 0.0, "PlayerCar": 5.0, "Traffic": -1.0, "Weapons": 0.0, "Impacts": 2.0, "World": 8.0}
 var trim := TRIM.duplicate()
 
 ## Per-state offsets (dB) on top of the trims, faded in over STATE_FADE seconds.

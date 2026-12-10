@@ -29,13 +29,14 @@ const REC_OFF := [900.0, 2500.0, 4800.0]
 const ENGINE_ON_DB := -2.0
 const ENGINE_OFF_DB := -7.0
 ## Tyre layers -5..-7 dB from the 2026-12-10 rebuild (Daniel, same day: "tire sound still horrible
-## and loud"); the roll and cobble loops also lost their cabin boom (tools/shape_tyre_loops.py).
-const ROLL_DB := -13.0
-const COBBLE_DB := -15.0
-const WET_DB := -14.0
-const GRAVEL_DB := -13.0
-const SCRUB_DB := -16.0
-const SKID_DB := -10.0
+## and loud"), then -7 more the same afternoon ("still loud and like rolling rocks"): the roll is
+## now a smooth library road-roar picked by tools/make_roll_loop.py, and barely there at low speed.
+const ROLL_DB := -23.0
+const COBBLE_DB := -19.0
+const WET_DB := -18.0
+const GRAVEL_DB := -17.0
+const SCRUB_DB := -22.0
+const SKID_DB := -15.0
 const WIND_DB := -12.0
 const SIREN_DB := -6.0
 const GATE_DB := -50.0
@@ -287,7 +288,7 @@ func _tyres(delta: float) -> void:
 	var moving := clampf((spd - 1.5) / 6.0, 0.0, 1.0)
 	var sp := clampf(spd / 45.0, 0.0, 1.0)
 	# Roll: level and brightness follow speed. Heavy cars roll darker.
-	_level(_roll, on_ground * moving * (0.25 + 0.75 * pow(sp, 0.8)), ROLL_DB - (3.0 if lite else 0.0))
+	_level(_roll, on_ground * moving * (0.12 + 0.88 * pow(sp, 1.3)), ROLL_DB - (3.0 if lite else 0.0))
 	_roll.pitch_scale = Sfx.safe_pitch((0.7 + 0.6 * sp) * (1.0 - 0.18 * _heavy))
 	if _cobble:
 		_level(_cobble, float(cobble) / n * moving * (0.35 + 0.65 * sp), COBBLE_DB)
