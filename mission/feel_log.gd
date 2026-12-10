@@ -34,7 +34,7 @@ const COLS := ["date", "job", "type", "tier", "car", "camera", "input", "assists
 	"dmg_taken", "cinema_s", "cuts", "cuts_hot", "slowmo_s", "slide_s", "slide_max", "hot_s", "callouts", "crits",
 	"nitro_uses", "near_misses", "cover_s", "trigger_s", "beat_gap", "reason", "civ_hits", "peds_dived",
 	"fps_avg", "fps_low", "frame_max_ms", "draws_avg", "prims_avg_k", "load_s", "res",
-	"run_id", "ai_decisions", "turns_mean", "tactic_mix", "ai_ms_max"]
+	"run_id", "ai_decisions", "turns_mean", "tactic_mix", "ai_ms_max", "rogue_n"]
 const BEAT_S := 8.0           ## wrecks this close together are one fight (a chain), not two
 
 var run: RunController

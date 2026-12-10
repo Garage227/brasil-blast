@@ -13,6 +13,7 @@ extends Node
 ##             target id, pos, yaw, kmh, chassis %, distance and bearing to the player, in the
 ##             player's gun cone, AI flags (spooked, hold, squeeze, reverse)
 ##   tr        civilian traffic within TRAFFIC_RANGE at 1 Hz: id, pos, kmh, wrecked, mood
+##   rogue     O Imprevisto: phase telegraph/go, kind, id
 ##   cmood     a traffic car's mood changed (alert, panic, abandon, furious, "" = calm)
 ##   dec       an NPC's behaviour changed (mode, tactic or tactic phase): from -> to
 ##   hit       damage landed: by, on, amount, facing (player and NPCs, civilians included)
@@ -62,6 +63,7 @@ var _moods_seen := {}                  ## traffic car -> last mood written (cmoo
 
 ## Summary for FeelLog (filled as the run goes).
 var decisions := 0
+var rogues := 0                       ## O Imprevisto moments fired
 var tactic_time := {}                ## "mode/tactic" -> seconds summed over hostiles
 var attackers_sum := 0.0             ## hostiles within ATTACK_M of the player, summed per sample while hot
 var attackers_n := 0
@@ -75,6 +77,16 @@ func _ready() -> void:
 	_open()
 	Feel.combat_event.connect(_on_cev)
 	AIDriver.take_frame_us()             # the counter is static: drop what earlier runs and the build left
+
+
+## A line from another system (O Imprevisto's rogue moments), stamped with the run time.
+func note(line: Dictionary) -> void:
+	if _done:
+		return
+	line["t"] = _t()
+	_w(line)
+	if str(line.get("k", "")) == "rogue" and str(line.get("phase", "")) == "go":
+		rogues += 1
 
 
 func _exit_tree() -> void:
@@ -408,7 +420,7 @@ func summary() -> Dictionary:
 		mix.append("%s:%d" % [k, int(tactic_time[k])])
 	return {"run_id": file_name, "ai_decisions": decisions,
 		"turns_mean": snappedf(attackers_sum / attackers_n, 0.01) if attackers_n > 0 else 0.0,
-		"tactic_mix": " ".join(mix), "ai_ms_max": snappedf(_ai_ms_run, 0.01)}
+		"tactic_mix": " ".join(mix), "ai_ms_max": snappedf(_ai_ms_run, 0.01), "rogue_n": rogues}
 
 
 func _on_stim(kind: String, pos: Vector3, r: float, source: Node) -> void:

@@ -73,6 +73,9 @@ func _draw_all() -> void:
 				txt += "/" + a._tac_phase
 			if a.hold:
 				txt += " (parado)"
+			var br = run.get("brain")
+			if br and br.brains.has(v):
+				txt += "  [%s]" % br.describe(v)
 		txt += "  %d%%  %dm" % [int(v.condition.get("chassis", 0)), int(v.global_position.distance_to(pp))]
 		if v.is_wrecked:
 			txt = "X " + txt

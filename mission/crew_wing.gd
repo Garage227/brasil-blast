@@ -255,6 +255,15 @@ func _pick_target(m: Dictionary) -> void:
 			score -= 30.0
 		if m.trouble_by == e:
 			score -= 200.0
+		# Same brain, ally side (AI plan phase 6): whoever holds an attack turn on Juca is the
+		# real threat; the ones waiting in the mirror can wait.
+		var br: Node = run.get("brain")
+		if br and br.brains.has(e) and br.brains[e].turn and ea and ea.target == run.player:
+			score -= 50.0
+			var behind: bool = (-run.player.global_transform.basis.z).dot(e.global_position - run.player.global_position) < -4.0
+			if behind and e.global_position.distance_to(run.player.global_position) < 40.0 and t > float(m.get("warn_t", 0.0)):
+				m["warn_t"] = t + 25.0
+				bark(m, "player_hurt")        # call trouble early: one with a turn is on his tail
 		if score < best_score:
 			best_score = score
 			best = e

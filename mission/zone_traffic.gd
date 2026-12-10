@@ -48,6 +48,7 @@ func _physics_process(delta: float) -> void:
 		if car.global_position.distance_to(pp) > FAR or _wreck_t.get(car, 0.0) > 20.0:
 			_remove(car)
 	moods.tick(0.1)
+	_lod(0.0)
 	for car in cars:
 		if not car.is_wrecked and drivers.has(car):
 			moods.drive_zone(car, drivers[car])
