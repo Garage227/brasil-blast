@@ -35,7 +35,17 @@ const LANDMARKS := {
 }
 
 
+var _built := false
+
+
 func _ready() -> void:
+	if not _built:
+		build()
+
+
+## Also called on a worker thread before the district enters the tree (District.build_detached).
+func build() -> void:
+	_built = true
 	name = "RioSkyline"
 	_rng.seed = hash(district.district_id) + 1968
 	_st = SurfaceTool.new()

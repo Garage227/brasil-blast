@@ -29,6 +29,7 @@ const _IDLE := preload("res://art/people/idle_motion.gd")
 const _RIG := preload("res://ui/cine_rig.gd")
 const _GOV := preload("res://render/res_governor.gd")      ## Resolução dinâmica (60 fps target)
 const _STREET := preload("res://art/street_props_art.gd")   ## orelhão set + bancas (2026-12-08)
+const _BG := preload("res://core/bg_build.gd")
 const TOD_ALIAS := {"dawn": "dusk", "sunrise": "dusk", "day": "noon", "": "dusk"}
 const KIND_COLOURS := {"sedan": Color(0.62, 0.10, 0.08), "pickup": Color(0.10, 0.10, 0.10), "van": Color(0.30, 0.36, 0.26),
 	"blindado": Color(0.22, 0.24, 0.20), "patrol": Color(0.06, 0.06, 0.07), "wagon": Color(0.30, 0.42, 0.26)}
@@ -282,6 +283,15 @@ func prewarm_shots(steps: Array) -> void:
 			if not seen.has(path) and ResourceLoader.exists(path):
 				seen[path] = true
 				_warm_refs.append(load(path))
+		# The chase pack too (CineRig picks the same paint): with districts building on a worker
+		# during the opening, the main thread should only copy car templates, never paint them.
+		for id in str(kv.get("chase", "")).split(",", false):
+			var cm: String = Game.CARS[id].model if Game.CARS.has(id) else id
+			var cc: Color = Game.CARS[id].colour if Game.CARS.has(id) else (Color(0.06, 0.06, 0.07) if id.begins_with("police") else Color(0.5, 0.5, 0.5))
+			var ck := "%s|%s" % [cm, cc.to_html()]
+			if not seen.has(ck):
+				seen[ck] = true
+				CarArt.display(cm, cc).free()
 		for entry in str(kv.get("park", "")).split(",", false):
 			var id: String = entry.get_slice(":", 0)
 			var model: String = Game.CARS[id].model if Game.CARS.has(id) else id
@@ -392,7 +402,9 @@ func _build(did: String, tod: String, wx: String, landmark: String) -> void:
 		_cars.clear()
 		_people.clear()
 		return
-	district = District.new()
+	var did2: String = did if District.DISPLAY_NAMES.has(did) else "aterro"
+	var pre: District = _BG.take("stage:" + did2)    # built on a worker during the opening (core/bg_build.gd)
+	district = pre if pre else District.new()
 	district.district_id = did if District.DISPLAY_NAMES.has(did) else "aterro"
 	root.add_child(district)
 	district.set_night(tod == "night" or wx == "storm")

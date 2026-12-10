@@ -10,6 +10,7 @@ extends CanvasLayer
 ## No class_name (the .bat run has no editor scan): callers load it by path.
 
 const UIDossieC := preload("res://ui/theme/dossie.gd")
+const _BG := preload("res://core/bg_build.gd")
 const RUN := "res://mission/run.tscn"
 const MIN_SHOW := 1.8          ## seconds the art stays up even when the load is quick
 const FADE := 0.35
@@ -81,6 +82,14 @@ static func take_held(tree: SceneTree) -> bool:
 
 
 static func go_run(tree: SceneTree, path := RUN) -> void:
+	# The opening's background builds (core/bg_build.gd). Played through: a slow worker is waited
+	# for on the last frame of the opening, then what the cards had no room for runs (normally
+	# nothing) and the held run swaps in. Skipped: the loading card goes up first and waits for the
+	# worker to stop there (the main thread must not build a district while it runs: shared caches).
+	if not _BG.is_idle() and not District.abort_detached:
+		await _BG.idle(tree)
+	if _BG.is_idle():
+		_BG.flush_jobs()
 	if path == RUN and take_held(tree):
 		return
 	want_held = ""       # a skipped opening never built it: load the normal way
@@ -88,6 +97,8 @@ static func go_run(tree: SceneTree, path := RUN) -> void:
 	card.layer = 120
 	tree.root.add_child(card)
 	card._build()
+	if not _BG.is_idle():
+		await _BG.idle(tree)
 	var t0 := Time.get_ticks_msec()
 	await tree.process_frame
 	await tree.process_frame

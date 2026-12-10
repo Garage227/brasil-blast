@@ -32,6 +32,8 @@ var _prev_state := "hub"
 var _vo_done := false
 var _bg: ColorRect
 var _stage: StoryStage
+const _BG := preload("res://core/bg_build.gd")
+var _bg_live := false        ## this opening started background builds (core/bg_build.gd)
 var _still: TextureRect
 var _bars: Array[ColorRect] = []
 var _drama: VBoxContainer          # black mode: lines stacked in the middle
@@ -193,30 +195,62 @@ func _gate() -> bool:
 	return false
 
 
-## Cine prebuild behind the loading card (Daniel 2026-12-09: "We also have the splash... Loading
-## screens."): the splash art goes up, the stages, cast and cars of the coming shots build and draw
-## once under it, then it fades and the edit starts on the music's clock. Before, the build froze a
-## black screen for a few seconds.
-func _prebuild_behind_card(list: String) -> void:
-	var card: CanvasLayer = load("res://ui/loading_card.gd").new()
-	card.layer = 120
-	get_tree().root.add_child(card)
-	card._build()
-	card.set_progress(0.5, "MONTANDO A CIDADE…")
+## Cine prebuild with no loading card (Daniel 2026-12-10: "We dont really need a loading screen
+## before the opening cinematic"; the card came in 2026-12-09). Only the first stage (and its
+## cockpit car) builds up front, on a beat of black before the music. The other districts, and the
+## cold open's own when the caller wants the run held (new career), build on a worker thread while
+## the opening plays (core/bg_build.gd). Work that must stay on the main thread (car paint
+## templates, the held run) waits for the still frames of the cards (_bg_window).
+func _prebuild_live(list: String) -> void:
 	await get_tree().process_frame
-	await get_tree().process_frame
+	var items := list.split(",", false)
+	if is_instance_valid(_stage) and not items.is_empty():
+		_stage.prebuild(items[0])
+	var q := []
+	for i in range(1, items.size()):
+		var did := items[i].get_slice(":", 0)
+		q.append(["stage:" + did, did])
+	var LC: GDScript = load("res://ui/loading_card.gd")
+	if LC.want_held != "":
+		var def := MissionDef.load_id(Game.current_job)
+		var run_key := ""
+		if def and def.layout == "":
+			run_key = "run:" + def.district
+			q.append([run_key, def.district])
+		if def:
+			for j in RunController.paint_jobs(def):
+				var model: String = j[0]
+				var col: Color = j[2]
+				_BG.job(func(): CarArt.build(model, col, 0.0, Vector3(1.8, 1.4, 4.6), Vector2(-1.3, 1.4)).free(), 0.22)
+		var tree := get_tree()
+		_BG.job(func(): LC.build_held(tree), 1.6, func(): return run_key == "" or not _BG.pending(run_key))
+	_bg_live = true
+	_BG.districts(q)
 	if is_instance_valid(_stage):
 		_stage.prewarm_shots(beat.steps.slice(_pc))
-		_stage.prebuild(list)
-	# The first level too, when the caller asked (new career: the cold open after the opening).
-	load("res://ui/loading_card.gd").build_held(get_tree())
-	if is_instance_valid(card):
-		card.set_progress(1.0, "PRONTO")
-		await get_tree().process_frame
-		var tw := card.create_tween()
-		tw.tween_property(card._root, "modulate:a", 0.0, 0.35)
-		tw.tween_callback(card.queue_free)
 	if _waiting == "prebuild":
+		_run()
+
+
+## A card holds a still frame for its bars: once it has drawn, the main-thread jobs that fit run
+## there, and a stall shows nothing (the music plays on in the audio thread, the edit keeps its clock).
+func _bg_window() -> void:
+	if not _bg_live or _BG.jobs_left() == 0:
+		return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if _waiting == "done" or _skipping:
+		return
+	var left := _seg_end - _now() - 0.3
+	if left > 0.15:
+		_BG.run_jobs(Time.get_ticks_msec() + int(left * 1000.0))
+
+
+## A shot on a stage whose district is still on the worker waits for it (only on a slow PC).
+func _bg_wait_stage(key: String) -> void:
+	while _BG.pending(key) and is_inside_tree():
+		await get_tree().process_frame
+	if is_inside_tree() and _waiting == "bg":
 		_run()
 
 
@@ -245,7 +279,7 @@ func _exec(st: Dictionary) -> bool:
 					move_child(_stage, _bg.get_index() + 1)
 				_stage.visible = false
 				_waiting = "prebuild"
-				_prebuild_behind_card(str(st.kv.prebuild))
+				_prebuild_live(str(st.kv.prebuild))
 				return true
 		"logo":
 			if not _skipping:
@@ -324,6 +358,12 @@ func _exec(st: Dictionary) -> bool:
 				if _cine:
 					if _gate():
 						return true
+					var bg_key := "stage:" + str(st.kv.get("district", "aterro"))
+					if _bg_live and _BG.pending(bg_key):
+						_pc -= 1
+						_waiting = "bg"
+						_bg_wait_stage(bg_key)
+						return true
 					var len_s := float(st.kv.get("bars", 2.0)) * _bar
 					st.kv["dur"] = len_s
 					_overlay_clear()
@@ -377,6 +417,7 @@ func _exec(st: Dictionary) -> bool:
 				_card(st)
 				_waiting = ""
 				_segment(float(st.kv.get("bars", 1.0)))
+				_bg_window()
 				return false
 			_card(st)
 			return true
@@ -506,6 +547,8 @@ func _skip() -> void:
 	_vo.stop()
 	_overlay_clear()
 	_skipping = true
+	if _bg_live:
+		_BG.cancel()      # the run loads the normal way (go_run waits for the worker to stop)
 	if _stage and is_instance_valid(_stage) and _stage.rig and is_instance_valid(_stage.rig):
 		_stage.rig.stop_audio()
 	_run()
