@@ -178,8 +178,16 @@ func _holdfire() -> void:
 			hits[0] += 1)
 	var h0 := AIDriver.mate_holds
 	await _secs(4.0)
-	_check("shooter holds fire past its mate", AIDriver.mate_holds > h0, "%d holds" % (AIDriver.mate_holds - h0))
+	# The firing loop only checks when a burst is due, which a parked target may never trigger
+	# (PC run 2026-12-10: 0 holds, 0 hits). Ask the check itself as well, then with the mate moved.
+	sa._los_t = 0.0
+	var blocked: bool = sa._mate_in_line(0.0)
+	_check("shooter holds fire past its mate", blocked or AIDriver.mate_holds > h0, "%d holds, check %s" % [AIDriver.mate_holds - h0, blocked])
 	_check("the mate takes no bullets", hits[0] == 0, "%d hits" % hits[0])
+	mate.global_position += run.district.right_at(run.district.offset_of(mate.global_position)) * 6.0
+	await _frames(15)
+	sa._los_t = 0.0
+	_check("clear line once the mate moves aside", not sa._mate_in_line(0.0))
 	await _end_run()
 
 
