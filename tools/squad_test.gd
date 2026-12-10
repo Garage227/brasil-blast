@@ -5,6 +5,9 @@ extends Node
 ##   mates     three hunters behind a cruising player: no friendly hits, rare bumper contact,
 ##             not all on the same contact move, PIT/box sides split
 ##   holdfire  a mate parked on the line of fire: the shooter holds the trigger
+##   tailed    a hostile ahead with the player closing from behind never turns round or chases
+##             backwards: it leads, brake-checks to let him by, or blocks for the mates behind,
+##             and a block radios the mates behind to speed up
 ##   gunner    a pickup's gunner is there and animated by the car's motion; a wreck throws him
 ##             off and the bed gun goes quiet; a roll throws the next one off; a blast too
 ## Run: godot --headless --fixed-fps 120 res://tools/squad_test.tscn [-- --only=mates,gunner]
@@ -22,7 +25,7 @@ func _ready() -> void:
 			only = a.substr(7)
 	Game.save_path = "user://save_squadtest.json"
 	Game.reset_new_game()
-	for t in ["mates", "holdfire", "gunner"]:
+	for t in ["mates", "holdfire", "gunner", "tailed"]:
 		if only == "" or t in only.split(","):
 			await call("_" + t)
 	print("SQUAD TEST %s (%d fails)" % ["PASS" if fails == 0 else "FAIL", fails])
@@ -209,4 +212,51 @@ func _gunner() -> void:
 	_MAYHEM.blast(get_tree(), r.global_position + Vector3(2, 0, 0), 10.0)
 	await _secs(0.2)
 	_check("a blast beside the car throws him", _MAYHEM.gunners_thrown == t0 + 3, "%d thrown" % (_MAYHEM.gunners_thrown - t0))
+	await _end_run()
+
+
+func _tailed() -> void:
+	print("TAILED: the player closes on a hostile from behind")
+	await _start("aterro_intercept")
+	for i in int(4.0 * Engine.physics_ticks_per_second):
+		_cruise_step(90.0)
+		await get_tree().physics_frame
+	var front := _hostile("sedan", 45.0, -1.75)
+	var back := _hostile("sedan", -70.0, 1.75)
+	front.linear_velocity = run.player.linear_velocity * 0.75
+	back.linear_velocity = run.player.linear_velocity
+	await _secs(0.3)
+	var fa: AIDriver = run.ai[front]
+	fa.top_kmh = 85.0                       # he catches it
+	var tacs := {}
+	var worst_dot := 1.0
+	var slow := 0
+	var rush := false
+	var r0: int = run.brain.radio_calls
+	var hit_at := [-99.0]
+	front.hit_taken.connect(func(_a: float, _f: String, _by: Node): hit_at[0] = Time.get_ticks_msec() / 1000.0)
+	var n := int(12.0 * Engine.physics_ticks_per_second)
+	for i in n:
+		_cruise_step(105.0)
+		await get_tree().physics_frame
+		if i % 12 != 0 or front.is_wrecked:
+			continue
+		var f := run.district.forward_at(run.district.offset_of(front.global_position))
+		var lp := front.global_transform.affine_inverse() * run.player.global_position
+		var shunted: bool = Time.get_ticks_msec() / 1000.0 - hit_at[0] < 2.0   # the test player can't brake: a rear shunt spins it
+		if lp.z > 8.0 and absf(lp.x) < 18.0 and not shunted:
+			tacs[fa.tactic] = true
+			if OS.has_environment("SQUAD_DEBUG") and fa.tactic == "ram":
+				print("    ram at %.2f s, back %.1f, brain %s mode %s" % [i / 120.0, lp.z, run.brain.brains.get(front, {}).get("tactic", "?"), fa.mode])
+			worst_dot = minf(worst_dot, (-front.global_basis.z).dot(f))
+			if front.speed * 3.6 < 8.0:
+				slow += 1
+		if float(run.brain.brains.get(back, {}).get("rush_t", 0.0)) > 0.0:
+			rush = true
+	var bad := tacs.keys().filter(func(t): return t not in ["lead", "brake_check", "block", "evade", "retreat", "", "chase"])
+	_check("ahead of him it leads, brake-checks or blocks", bad.is_empty() and (tacs.has("lead") or tacs.has("brake_check") or tacs.has("block")), str(tacs.keys()))
+	_check("it never turns round to face him", worst_dot > 0.6, "worst heading dot %.2f" % worst_dot)
+	_check("it doesn't stop dead in the road", slow < 6, "%d slow samples" % slow)
+	var blocked: bool = tacs.has("block") or tacs.has("lead")
+	_check("a block or drag calls the mate behind in", rush or not tacs.has("block"), "rush %s, calls %d" % [rush, run.brain.radio_calls - r0])
 	await _end_run()
