@@ -86,7 +86,14 @@ def analyse(rows):
     hostile_samples = sum(1 for lst in npc.values() for r in lst if r.get("tm") in (1, 2, 3) and not r.get("wr"))
     fire = sum(1 for r in p if r["in"][4])
     pv = [abs(r["kmh"]) for r in p]
-    peds_max = max((c["peds"] for c in civ), key=lambda x: sum(x[1:]), default=[0] * 6)
+    calm = ("idle", "walk", "IDLE", "WALK")
+
+    def reacting(p):
+        if isinstance(p, dict):
+            return sum(v for k, v in p.items() if k not in calm)
+        return sum(p[1:])  # old traces: [IDLE, ALERT, DIVE, LIE, GETUP, DOWN]
+
+    peds_max = max((c["peds"] for c in civ), key=reacting, default=[0] * 6)
     summary = {
         "file": "", "job": meta.get("job", ""), "type": meta.get("type", ""), "tier": meta.get("tier", ""),
         "camera": meta.get("camera", ""), "success": end.get("success", ""), "reason": end.get("reason", ""),
@@ -107,7 +114,11 @@ def analyse(rows):
         "decisions_per_hostile_min": round(len(decs) / max(1, summary_hostiles(spawns)) / max(dur / 60.0, 0.01), 2),
         "tactic_mix": " ".join("%s:%d" % (k, v) for k, v in tactic_s.most_common(5)),
         "dives": len(dives),
-        "peds_reacting_max": sum(peds_max[1:]),
+        "peds_reacting_max": reacting(peds_max),
+        "peds_fled": max((c.get("fled") or 0 for c in civ), default=0),
+        "peds_cowered": max((c.get("cowered") or 0 for c in civ), default=0),
+        "peds_gawked": max((c.get("gawked") or 0 for c in civ), default=0),
+        "stimuli": dict(collections.Counter(r["kind"] for r in rows if r["k"] == "stim")),
         "ai_ms_max": max((r["ai_ms_max"] for r in perf), default=0),
         "fps_min": min((r["fps"] for r in perf), default=0),
         "combat_events": dict(collections.Counter(c["kind"] for c in cev)),

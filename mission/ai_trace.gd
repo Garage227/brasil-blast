@@ -19,6 +19,7 @@ extends Node
 ##   cev       Feel.combat_event (takedowns, crits, tyres, explosions...): kind, victim, attacker
 ##   wave      the pacing director sent a wave (count so far)
 ##   spawn     an NPC joined the run: id, role, kind, team
+##   stim      stimulus bus post: kind, at, r, by (gun posts are throttled per shooter)
 ##   civ       pedestrians and traffic at 1 Hz: counts by ped state, dives, knocks, civ incidents
 ##   perf      1 Hz: fps, frame ms (max over the second), AI ms (AIDriver total, max per frame), draws
 ##   end       result: success, reason, time
@@ -31,7 +32,8 @@ const NPC_RANGE := 250.0
 const TRAFFIC_RANGE := 160.0
 const GUN_CONE_DEG := 12.0           ## half-angle of the player's guns, for "in the cone"
 const KEEP_FILES := 200              ## oldest traces beyond this are deleted (disk rule)
-const VERSION := 1
+const VERSION := 2                  ## 2: civ peds as {state: n}, stim lines
+const _STIM := preload("res://mission/stimuli.gd")
 
 var run: Node                        ## RunController
 var file_name := ""                  ## run_id for FeelLog
@@ -66,6 +68,7 @@ const ATTACK_M := 40.0
 
 func _ready() -> void:
 	name = "AITrace"
+	_STIM.listen(_on_stim)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_open()
 	Feel.combat_event.connect(_on_cev)
@@ -73,6 +76,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_STIM.unlisten(_on_stim)
 	if Feel.combat_event.is_connected(_on_cev):
 		Feel.combat_event.disconnect(_on_cev)
 	if _f:
@@ -354,12 +358,8 @@ func _slow_sample(p: BBVehicle) -> void:
 			_w({"k": "tr", "t": _t(), "cars": cars})
 	var cv: Node = run.get("civilians")
 	if cv:
-		var counts := [0, 0, 0, 0, 0, 0]          # IDLE, ALERT, DIVE, LIE, GETUP, DOWN (civilians.gd enum)
-		var states: PackedByteArray = cv.get("_state")
-		for s in states:
-			if s < counts.size():
-				counts[s] += 1
-		_w({"k": "civ", "t": _t(), "peds": counts, "dived": cv.get("dived"), "ped_hits": cv.get("ped_n"),
+		_w({"k": "civ", "t": _t(), "peds": cv.state_counts(), "dived": cv.get("dived"), "ped_hits": cv.get("ped_n"),
+			"fled": cv.get("fled"), "cowered": cv.get("cowered"), "gawked": cv.get("gawked"), "heard": cv.get("heard"),
 			"crash": cv.get("crash_n"), "shot": cv.get("shot_n")})
 	var n := maxi(_frames, 1)
 	_w({"k": "perf", "t": _t(), "fps": snappedf(n / maxf(_frame_sum, 0.001), 0.1), "ms_max": snappedf(_frame_max * 1000.0, 0.1),
@@ -402,3 +402,12 @@ func summary() -> Dictionary:
 	return {"run_id": file_name, "ai_decisions": decisions,
 		"turns_mean": snappedf(attackers_sum / attackers_n, 0.01) if attackers_n > 0 else 0.0,
 		"tactic_mix": " ".join(mix), "ai_ms_max": snappedf(_ai_ms_run, 0.01)}
+
+
+func _on_stim(kind: String, pos: Vector3, r: float, source: Node) -> void:
+	if _done:
+		return
+	var line := {"k": "stim", "t": _t(), "kind": kind, "at": _v3(pos), "r": snappedf(r, 1.0)}
+	if source != null and is_instance_valid(source):
+		line["by"] = _id(source)
+	_w(line)

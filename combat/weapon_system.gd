@@ -5,6 +5,7 @@ extends Node3D
 ## Bullets are simulated points with travel time: each tick a bullet moves and sweeps a ray over
 ## the step, so they stay exact at 120 Hz on every machine, and you lead a crossing target.
 ## Bullets inherit the firing car's velocity, so lead against the relative velocity.
+const _STIM := preload("res://mission/stimuli.gd")   ## gunfire is heard by the street (AI plan phase 1)
 
 signal fired(id: String)
 signal ammo_changed
@@ -495,6 +496,7 @@ func _shoot(id: String, spec: Dictionary, muzzle: Vector3, dir: Vector3, share :
 	var d := dir.rotated(axis1, _rng.randfn(0.0, sp)).rotated(axis2, _rng.randfn(0.0, sp))
 	var world := vehicle.get_parent()
 	shots_fired += 1
+	_STIM.post("gun", muzzle, -1.0, vehicle)       # the street hears it (AI plan phase 1)
 	# Twin guns: each barrel its own take (Sfx never plays the same take twice running), the
 	# second a touch lower and quieter, so the pair stacks into a thicker report, not a louder one.
 	var vol := -3.0 if id != "smg" else -6.0

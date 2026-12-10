@@ -8,7 +8,9 @@ extends CanvasLayer
 const KEY := KEY_F7
 const PED_RANGE := 90.0
 const NPC_RANGE := 260.0
-const PED_COL := [Color(1, 1, 1, 0.7), Color(1, 0.9, 0.2), Color(1, 0.55, 0.1), Color(1, 0.55, 0.1), Color(0.6, 0.9, 1.0), Color(1, 0.15, 0.1)]
+## Ped dot colour by civilians.gd state: IDLE ALERT DIVE LIE GETUP DOWN WALK LOOK FLEE COWER GAWK
+const PED_COL := [Color(1, 1, 1, 0.7), Color(1, 0.9, 0.2), Color(1, 0.55, 0.1), Color(1, 0.55, 0.1), Color(0.6, 0.9, 1.0), Color(1, 0.15, 0.1),
+	Color(0.7, 1, 0.7, 0.7), Color(1, 1, 0.5), Color(1, 0.3, 0.8), Color(0.8, 0.4, 1.0), Color(0.3, 0.8, 1.0)]
 const TEAM_COL := {1: Color(1, 0.35, 0.3), 2: Color(1, 0.6, 0.2), 3: Color(0.75, 0.5, 1.0), 4: Color(0.7, 0.7, 0.7)}
 
 var run: Node

@@ -14,6 +14,7 @@ signal ended(result: Dictionary)
 const _JOB_MODS := preload("res://mission/job_mods.gd")
 const _LOD := preload("res://render/lod.gd")
 const _CIV := preload("res://mission/civilians.gd")
+const _STIM := preload("res://mission/stimuli.gd")
 const _AI_TRACE := preload("res://mission/ai_trace.gd")
 const _AI_OVERLAY := preload("res://ui/ai_overlay.gd")
 const _CREW := preload("res://mission/crew_wing.gd")
@@ -130,6 +131,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_DISABLED if held else Node.PROCESS_MODE_PAUSABLE
 	_rng.randomize()
 	add_child(_LOD.new())                 # distance culling for AI car detail and road props
+	_STIM.reset()                         # stimulus bus: no listeners or posts from the last run
 	civilians = _CIV.new()                # people dive clear; civilian tally for the feel log
 	civilians.run = self
 	add_child(civilians)
