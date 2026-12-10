@@ -34,6 +34,10 @@ func _ready() -> void:
 		Game.current_car = car_id
 		car.tuning = Game.build_tuning()
 		car.model_kind = Game.CARS[car_id].model
+	if car_id == "":
+		# The game drives on Standard assists (no counter-steer help); test the car the player gets.
+		car.tuning = load("res://data/tuning/hero_coupe.tres").duplicate(true)
+		car.tuning.countersteer_assist = 0.0
 	track.add_child(car)
 	track.car = car
 	await get_tree().physics_frame
@@ -75,6 +79,8 @@ func _run_all() -> void:
 	if _want("hairpin"): await t_hairpin_downhill()
 	if _want("drift"): await t_drift()
 	if _want("slideangle"): await t_slide_angle()
+	if _want("turnin"): await t_turn_in()
+	if _want("pad"): await t_pad()
 
 
 # ---------------------------------------------------------------- helpers
@@ -715,7 +721,117 @@ func t_slide_angle() -> void:
 				bn += 1
 			else:
 				run_t = 0.0
-		var good := best >= 2.0 and not spun
+		# Grip pass (Daniel 2026-12-10 overrides D3 toward grip): only the middle 18 deg slide has to hold;
+		# shallow and deep slides at speed now settle back into grip, by design.
+		var good: bool = (best >= 2.0 or target != 18.0) and not spun
 		ok = ok and good
 		rows.append({"target": target, "best_hold_s": snappedf(best, 0.01), "mean_slip": snappedf(bsum / maxf(bn, 1), 0.1), "spun": spun, "ok": good})
-	record("slideangle", {"rows": rows}, ok, "holds 12, 18 and 24 deg slides (+-4) for 2 s at 80-130 km/h (target 10-25 deg)")
+	record("slideangle", {"rows": rows}, ok, "an 18 deg slide (+-4) holds 2 s at 80-130 km/h, no spin (12/24 info since the grip pass)")
+
+
+## Grip pass (Daniel 2026-12-10: "no real feeling that the car is actually going to turn, no matter
+## how slow you go"). A keyboard player holds full steer into a corner at a steady speed: does the
+## car commit to the turn (fast yaw build, lateral g near the skidpad limit) or plough on screeching
+## fronts? skid = share of ticks the tyre audio would be screeching (slip past ~12 deg); body = tail out.
+func t_turn_in() -> void:
+	var rows := []
+	var ok := true
+	for kmh in [30.0, 50.0, 70.0, 90.0, 110.0]:
+		place(Vector3(-900, 0, 900), 0.0)
+		await tick(30)
+		while car.kmh() < kmh:
+			_inputs(1.0, 0.0, hold_line(Vector3(-900, 0, 900), 0.0), false)
+			await tick()
+		for i in 60:
+			var sp0 := hold_speed(kmh)
+			_inputs(sp0.x, sp0.y, hold_line(Vector3(-900, 0, 900), 0.0), false)
+			await tick()
+		var yr := []
+		var skid := 0
+		var g_sum := 0.0
+		var sf := 0.0
+		var sr := 0.0
+		var n := 0
+		var max_body := 0.0
+		var s := 0.0
+		var v0 := car.kmh()
+		for i in 240:
+			s = move_toward(s, -1.0, (1.0 / 120.0) / car.tuning.steer_rate_in)
+			var sp := hold_speed(kmh)
+			_inputs(sp.x, 0.0, s, false)
+			await tick()
+			yr.append(absf(car.angular_velocity.y))
+			var slip := 0.0
+			for w in car.wheels:
+				if w.grounded:
+					slip = maxf(slip, maxf(absf(w.slip_angle) / 14.0, absf(w.slip_ratio) / 0.25))
+			if slip > 0.85:
+				skid += 1
+			max_body = maxf(max_body, absf(car.body_slip_deg))
+			if i >= 120:
+				g_sum += absf(car.g_lateral)
+				sf += absf(car.wheels[0].slip_angle + car.wheels[1].slip_angle) * 0.5
+				sr += absf(car.wheels[2].slip_angle + car.wheels[3].slip_angle) * 0.5
+				n += 1
+		var peak := 0.0
+		for y in yr:
+			peak = maxf(peak, y)
+		var t63 := 0.0
+		for i in yr.size():
+			if yr[i] >= peak * 0.63:
+				t63 = (i + 1) / 120.0
+				break
+		var g := g_sum / maxf(n, 1)
+		var row := {"kmh": kmh, "t63_s": snappedf(t63, 0.01), "yaw_peak": snappedf(peak, 0.01), "g": snappedf(g, 0.01),
+			"slip_f": snappedf(sf / maxf(n, 1), 0.1), "slip_r": snappedf(sr / maxf(n, 1), 0.1), "body_max": snappedf(max_body, 0.1),
+			"skid_pct": int(100.0 * skid / 240.0), "kmh_end": snappedf(car.kmh(), 0.1), "kmh_in": snappedf(v0, 0.1)}
+		rows.append(row)
+		if OS.has_environment("BB_DEBUG"):
+			print("turnin ", row)
+	# Pass: from 50 km/h up a held full lock pulls >= 0.7 g; tyres screech < 30% of the corner; tail
+	# never steps past 12 deg without the handbrake or a floored throttle.
+	for r in rows:
+		if float(r.kmh) >= 50.0 and float(r.g) < 0.7:
+			ok = false
+		if int(r.skid_pct) >= 30 or float(r.body_max) > 12.0:
+			ok = false
+	record("turnin", {"rows": rows}, ok, "full keyboard lock commits: >= 0.7 g from 50 km/h, screech < 30%, tail < 12 deg")
+
+
+## Grip pass, pads (Daniel 2026-12-10: "we will also have controllers"). A held analog stick at
+## 25/50/75/100% through a 70 km/h corner: lateral g should climb steadily with the stick (no dead
+## travel past where the fronts stop gripping), full stick at the limit without screeching.
+func t_pad() -> void:
+	var rows := []
+	var ok := true
+	var prev_g := 0.0
+	car.steer_spread = true
+	for stick in [0.25, 0.5, 0.75, 1.0]:
+		place(Vector3(-900, 0, 900), 0.0)
+		await tick(30)
+		while car.kmh() < 70.0:
+			_inputs(1.0, 0.0, hold_line(Vector3(-900, 0, 900), 0.0), false)
+			await tick()
+		var g_sum := 0.0
+		var n := 0
+		var skid := 0
+		for i in 240:
+			var sp := hold_speed(70.0)
+			_inputs(sp.x, 0.0, -pow(stick, 1.4), false)   # PlayerDriver's stick curve
+			await tick()
+			var slip := 0.0
+			for w in car.wheels:
+				if w.grounded:
+					slip = maxf(slip, absf(w.slip_angle) / 14.0)
+			if slip > 0.85:
+				skid += 1
+			if i >= 120:
+				g_sum += absf(car.g_lateral)
+				n += 1
+		var g := g_sum / maxf(n, 1)
+		rows.append({"stick": stick, "g": snappedf(g, 0.01), "skid_pct": int(100.0 * skid / 240.0)})
+		if g < prev_g + 0.08 or skid >= 72:
+			ok = false
+		prev_g = g
+	car.steer_spread = false
+	record("pad", {"rows": rows}, ok, "70 km/h corner: g rises >= 0.08 per quarter stick, no screech")

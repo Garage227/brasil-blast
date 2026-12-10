@@ -31,6 +31,8 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if vehicle == null or suspended:
+		if vehicle:
+			vehicle.steer_spread = false   # an autopilot steers by fractions of the old lock
 		_kb_steer = 0.0
 		return
 	if _gearbox_for != vehicle:
@@ -72,6 +74,7 @@ func _physics_process(delta: float) -> void:
 	elif kb_dir != 0.0 or kb_throttle > 0.0 or kb_brake > 0.0:
 		using_pad = false
 	vehicle.steer_input = clampf(pad_steer if using_pad else _kb_steer, -1.0, 1.0)
+	vehicle.steer_spread = true
 	vehicle.throttle_input = maxf(kb_throttle, pad_throttle)
 	vehicle.brake_input = maxf(kb_brake, pad_brake)
 	vehicle.handbrake_input = Input.is_action_pressed("handbrake")

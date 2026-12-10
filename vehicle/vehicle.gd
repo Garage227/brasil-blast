@@ -44,6 +44,7 @@ var last_attacker: Node = null
 var throttle_input := 0.0   ## 0..1
 var brake_input := 0.0      ## 0..1
 var steer_input := 0.0      ## -1 left .. +1 right
+var steer_spread := false   ## PlayerDriver: the stick spans the grip-limited lock (grip pass); others clip at it
 var handbrake_input := false
 var manual_gearbox := false
 
@@ -347,7 +348,29 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var in_lock := lock
 	if body_slip_deg != 0.0 and signf(steer_input) == signf(body_slip_deg):
 		in_lock = maxf(lock, minf(deg_to_rad(t.max_steer_deg), deg_to_rad(absf(body_slip_deg) + COUNTER_MARGIN_DEG)))
-	steer_angle = clampf(steer_input * in_lock + assist, -deg_to_rad(t.max_steer_deg), deg_to_rad(t.max_steer_deg)) + chassis_pull + _tyre_pull()
+	# Grip-limited lock (grip pass, Daniel 2026-12-10: "no corner is ever possible to be turned into").
+	# Full keyboard lock used to put the fronts 16-23 deg past where the tyre grips best (~7 deg), so
+	# they ploughed and screeched and the car turned less than it could. Turning INTO a corner, full
+	# lock now sits where the front tyres reach their grip peak, measured from where the front axle is
+	# really travelling, so full lock is the fastest turn the car can make. The whole input range is
+	# spread over that lock (not clipped), so a pad stick has its full travel: half stick is half the
+	# grip-limited angle. It never steers for the player: it only trims how far they turn in, and it
+	# lets go for slow manoeuvres, handbrake turns and deliberate slides past steer_slip_free_deg.
+	if t.steer_slip_limit_deg > 0.0 and speed > 3.0 and _hb_timer <= 0.0 and steer_input != 0.0:
+		var p_front := fwd * t.com_behind_front_axle()
+		var v_front := lin + ang.cross(p_front)
+		var theta_f := atan2(v_front.dot(right), maxf(v_front.dot(fwd), 0.5))
+		var room := deg_to_rad(t.steer_slip_limit_deg)
+		var cap := maxf(0.0, signf(steer_input) * theta_f + room)
+		var w_lim := smoothstep(3.0, 7.0, speed) * (1.0 - smoothstep(t.steer_slip_free_deg, t.steer_slip_free_deg + 8.0, absf(body_slip_deg)))
+		if steer_spread:
+			in_lock = lerpf(in_lock, minf(in_lock, cap), w_lim)
+		else:
+			# AI drivers and scripted tests steer by fractions of the old lock: clip, don't rescale.
+			var r0 := absf(steer_input) * in_lock
+			in_lock *= lerpf(1.0, minf(r0, cap) / maxf(r0, 0.0001), w_lim)
+	var raw_steer := steer_input * in_lock
+	steer_angle = clampf(raw_steer + assist, -deg_to_rad(t.max_steer_deg), deg_to_rad(t.max_steer_deg)) + chassis_pull + _tyre_pull()
 
 	# --- Suspension rays
 	var was_airborne := grounded_count == 0
@@ -617,7 +640,12 @@ func _wheel_mu(w: Wheel) -> float:
 	tyre *= 1.0 + float(ts.mu)
 	var over := maxf(0.0, w.load / maxf(w.static_load, 1.0) - 1.0)
 	var sens := maxf(0.5, 1.0 - t.load_sensitivity * over)
-	return t.peak_mu * tyre * sens * w.surface * surface_multiplier
+	# Wider rear rubber holds the tail behind the nose while the car is gripping; once the rear is
+	# really sliding (a deliberate power or handbrake slide) it is just rubber sliding, so the slide holds.
+	var rear := 1.0
+	if not w.front:
+		rear = lerpf(t.rear_grip, 1.0, smoothstep(t.rear_grip_slide_deg, t.rear_grip_slide_deg + 6.0, absf(w.slip_angle)))
+	return t.peak_mu * tyre * sens * w.surface * surface_multiplier * rear
 
 
 func driven_rpm() -> float:

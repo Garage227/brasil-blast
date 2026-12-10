@@ -744,7 +744,8 @@ func build_tuning() -> VehicleTuning:
 			t.power_oversteer = 0.05
 		"pro":
 			t.countersteer_assist = 0.0
-			t.power_oversteer = 0.2
+			t.power_oversteer += 0.08                # was a flat 0.2 (0.15 + 0.05) before the grip pass
+			t.steer_slip_limit_deg = 11.0            # grip pass: Pro may turn the fronts past their peak
 			t.impact_yaw_damping = 0.0
 		_:
 			t.countersteer_assist = 0.0

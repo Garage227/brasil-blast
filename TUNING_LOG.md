@@ -296,3 +296,42 @@ Loose parts: 24 in the world max, 14 s each.
   | trauma decay | 1.4 /s | 1.8 /s |
   | head knock impulse / roll, neck damping | 1.7 / 2.5, ζ 0.45 | 1.25 / 1.8, ζ 0.6 |
   The Options "Tremor" setting (0 / 0.5 / 1) still scales trauma on top.
+
+## 2026-12-10 — grip pass (Daniel: "no corner is ever possible to be turned into", "we will also have controllers")
+
+Canon: this overrides feel review D3 toward grip. Slides stay, but as a choice (handbrake flick or a
+floored throttle in a low gear), not what a steady corner does. Measured on **Standard** assists (no
+counter-steer help): until now the plain autotest ran the .tres default `countersteer_assist` 0.3,
+which the game only gives on Easy, so it flattered the tail. `autotest` now zeroes it unless `--car`.
+
+Cause, measured with the new `turnin` test (hold a speed, keyboard full lock for 2 s): full lock put
+the front tyres at 16-23° of slip, far past their 7° grip peak. The fronts ploughed and screeched
+92% of every corner and the car pulled only 0.65-0.70 g (the skidpad car holds 0.85). On a pad it
+was worse: past half stick the car turned *less* and screeched more (`pad` test).
+
+| Change | Why |
+|---|---|
+| Grip-limited lock (`steer_slip_limit_deg` 7.5, `BBVehicle`): turning into a corner, the fronts stop where their slip reaches 7.5°, measured from where the front axle is really travelling | full lock = the fastest turn the car can make, no plough, no screech. Only trims how far you turn in; never counter-steers for you; off below ~15 km/h, while the handbrake is held, and once body slip passes `steer_slip_free_deg` 15° (a deliberate slide). Pro: 11° |
+| Pad stick spans that lock (`steer_spread`, set by PlayerDriver) | half stick = half the grip-limited angle, so the whole stick travel steers. AI drivers and scripted tests keep fractions of the old lock, clipped at the limit |
+| `rear_grip` 1.15, fading out between 11° and 17° of rear slip (`rear_grip_slide_deg`) | with the fronts now gripping, the tail stepped out at 90-110 km/h. Wider rear rubber, as muscle cars ran, keeps the tail behind the nose; once the rear really slides it is just rubber sliding, so handbrake and power slides still hold |
+| `power_oversteer` 0.15 → 0.25; Pro is now +0.08 on the car's value (was a flat 0.2) | the extra rear grip made the throttle too polite in 2nd |
+| `slideangle` now requires only the 18° hold | shallow (12°) and deep (24°) slides at speed settle back into grip: that is the grip ask |
+
+### Results (Standard assists)
+
+| Test | Before | After |
+|---|---|---|
+| turnin, Ventania, 30/50/70/90/110 km/h | 0.65/0.67/0.70/0.75/0.81 g, screech 87-93%, front slip 16-23° | 0.77/0.85/0.87/0.88/0.90 g, screech 0%, tail ≤ 10° |
+| turnin, all seven cars | 0.63-0.81 g, screech 85-94% | 0.75-0.90 g, screech 0%, tail ≤ 10.3° |
+| pad, 70 km/h, stick 25/50/75/100% | 0.61/0.84/0.76/0.70 g, screech 0/60/85/99% | 0.19/0.45/0.71/0.87 g, screech 0% (all cars alike) |
+| lane change 80 km/h | 17.4° body slip | 6.9° |
+| power oversteer (2nd, floored) | 27.3° | 20.1° |
+| drift hold 110/130 km/h | 4.7 / 6.6 s | 4.5 / 6.5 s |
+| slideangle 18° | 4.9 s | 4.8 s |
+| skidpad / slalom / handbrake | 0.85 g / clean / 177° | 0.86 g / clean / 174° |
+
+Full autotest 20/20 fresh, beaten passes all but the 100-0 brake (56.7 m, same before this pass).
+Per car (`--car`): Lebre 7°, Perua 10°, Besouro 5° of power oversteer (were 14°, 22°, 7°): the
+front-heavy and traction cars no longer break the tail with throttle alone, by design. Besouro's
+18° slide holds 1.2 s (was 4.1 s drift). Other per-car FAILs (drag, top, brake, cobble) are the
+layout differences already noted on 2026-12-04.

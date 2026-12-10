@@ -41,6 +41,8 @@ extends Resource
 @export var load_sensitivity := 0.08       ## mu drops this much per 100% load above static
 @export var long_weight := 0.9             ## friction ellipse: longitudinal axis weight
 @export var lat_weight := 1.0
+@export var rear_grip := 1.15               ## rear tyre grip x this (wider rear rubber, as muscle cars ran): > 1 keeps the tail behind the nose at the limit
+@export var rear_grip_slide_deg := 11.0    ## rear slip where the extra rear grip starts fading (gone 6° later): a real slide is just rubber sliding
 @export var low_speed_blend := 3.0         ## m/s
 @export var handbrake_rear_lat := 0.55
 @export var tyre_relaxation := 0.6         ## m, smooths slip angle (lag ~ length / speed)
@@ -55,7 +57,7 @@ extends Resource
 @export var final_drive := 3.20
 @export var driveline_efficiency := 0.85
 @export var diff_lock := 0.25              ## 0 = open diff
-@export var power_oversteer := 0.15        ## throttle eats rear lateral grip in proportion to drive torque vs available grip (low gears)
+@export var power_oversteer := 0.25        ## throttle eats rear lateral grip in proportion to drive torque vs available grip (low gears)
 @export var shift_time := 0.25
 @export var upshift_rpm := 4600.0
 @export var downshift_rpm := 2000.0
@@ -66,6 +68,8 @@ extends Resource
 @export var max_steer_deg := 34.0
 @export var steer_deg_at_speed := 10.0
 @export var steer_falloff_kmh := 120.0
+@export var steer_slip_limit_deg := 7.5    ## turning in stops where the front tyres reach this slip (just past the 7° grip peak); 0 = off
+@export var steer_slip_free_deg := 15.0    ## body slip past this (a deliberate slide) lets the steering go to full lock again
 @export var steer_rate_in := 0.18          ## s to full lock (keyboard)
 @export var steer_rate_out := 0.12         ## s to centre (keyboard)
 @export var brake_torque := 4450.0         ## N·m total at full pedal
