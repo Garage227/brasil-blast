@@ -71,29 +71,87 @@ const SUBS := {
 
 
 # ---------------------------------------------------------------- nitro
-## The nitro meter: driving on the edge fills it, Shift (pad L3) burns it for a shove along the nose.
-##   Two sources only (feel pass Phase 3, systems diet): takedown +40% and raspão (near miss past
-##   a car at speed) +8/12%. Slides and jumps are counted but no longer pay or pop text.
-## A full bar lasts NITRO_BURN seconds.
-const NITRO_BURN := 4.0
+## The nitro meter: the player's car's bottle (vehicle/nitro.gd holds the burn, heat, tranco and FX).
+##   Two sources only (feel pass Phase 3, systems diet): takedown +40% (+10% more if it was made
+##   on nitro) and raspão (near miss past a car at speed) +8/12%. Slides and jumps pay nothing.
+## Keyboard: hold Shift. Pad: LS click lights it and it stays lit (a stick click can't be held
+## while steering) until LS again, the brake, an empty bottle or a boil.
+const NITRO_START := 0.35             ## a job opens with a third of a bottle (pega: PEGA_NITRO)
+const PEGA_NITRO := 0.6
 const NEAR_MIN := 1.95                ## centre-to-centre side gap: closer than this is contact
 const NEAR_MAX := 3.3                 ## further than this is just passing
-var nitro := 0.25
+## The bottle's fill, 0..1 (tests and the HUD read and set it).
+var nitro: float:
+	get:
+		var b := bottle()
+		return b.amount if b else _nitro_start
+	set(value):
+		var b := bottle()
+		if b:
+			b.amount = clampf(value, 0.0, 1.0)
+		else:
+			_nitro_start = value
+var _nitro_start := NITRO_START
+var _latched := false
+var _boost_held := false
+var _latch_grace := 0.0
+var _flair_cd := 0.0
 var near_misses := 0
 var drifts := 0
 var jumps := 0
 var _near := {}                       ## car -> {side: closest side gap while alongside, along: was alongside}
 var _drift_t := 0.0
 var _air_was := 0.0
-var _boost_fx := 0.0
 var _was_boosting := false
 
 
+## The player's bottle, made on first ask (filled to the job's start).
+func bottle() -> Nitro:
+	if run == null or run.player == null or not is_instance_valid(run.player):
+		return null
+	var p := run.player
+	if p.nitro == null:
+		var b := p.ensure_nitro(_nitro_start)
+		b.own = true
+		b.lit.connect(_on_nitro_lit)
+		b.stopped.connect(_on_nitro_stopped)
+		b.dry.connect(func(): _flair("SÓ A PINGA"))
+	return p.nitro
+
+
 func add_nitro(amount: float) -> void:
-	var before := nitro
-	nitro = clampf(nitro + amount, 0.0, 1.0)
-	if before < 1.0 and nitro >= 1.0 and run and run.hud:
+	var b := bottle()
+	if b == null:
+		return
+	var before := b.amount
+	b.add(amount)
+	if before < 1.0 and b.amount >= 1.0 and run and run.hud:
 		run.hud.flair("NITRO CHEIO!")
+
+
+func _flair(text: String) -> void:
+	if _flair_cd > 0.0 or run == null or run.hud == null:
+		return
+	_flair_cd = 1.5
+	run.hud.flair(text)
+
+
+func _on_nitro_lit(kick: bool) -> void:
+	if kick:
+		Feel.add_trauma(0.22)
+		Feel.rumble(0.6, 0.55, 0.35)
+	else:
+		Feel.rumble(0.3, 0.2, 0.15)
+
+
+func _on_nitro_stopped(reason: String) -> void:
+	_latched = false
+	match reason:
+		"boiled":
+			_flair("NITRO FERVEU!")
+			Feel.rumble(0.2, 0.6, 0.4)
+		"empty":
+			_flair("GARRAFA VAZIA")
 
 
 func _physics_process(delta: float) -> void:
@@ -101,20 +159,27 @@ func _physics_process(delta: float) -> void:
 		return
 	var p := run.player
 	var live: bool = run.state == "live" and not p.is_wrecked
-	# Burn.
-	var want := live and Input.is_action_pressed("boost") and p.brake_input < 0.5
-	p.boosting = want and nitro > 0.0
-	if p.boosting:
-		nitro = maxf(0.0, nitro - delta / NITRO_BURN)
-		_boost_fx -= delta
-		if _boost_fx <= 0.0:
-			_boost_fx = 0.09
-			for side in [-0.45, 0.45]:
-				Effects.muzzle_flash(p, Vector3(side, 0.35, 2.35))
-		if not _was_boosting:
-			Sfx.at("backfire", p.global_position, 2.0)
-			Feel.add_trauma(0.15)
-			Feel.rumble(0.5, 0.3, 0.25)
+	# Burn: hold on keys; on a pad LS click latches it (see the note on the meter).
+	_flair_cd = maxf(0.0, _flair_cd - delta)
+	var b := bottle()
+	if b:
+		var held := Input.is_action_pressed("boost")
+		var pressed := held and not _boost_held
+		_boost_held = held
+		if pressed and GameInput.using_pad:
+			_latched = not b.burning()
+			_latch_grace = 0.15
+		if _latched and not b.burning():
+			_latch_grace -= delta
+			if _latch_grace <= 0.0:
+				_latched = false        # it didn't light (dry, boiling): don't light by itself later
+		var braking := p.brake_input >= 0.5
+		if braking or not live:
+			_latched = false
+		b.want = live and not braking and (held or _latched)
+		if b.burning():
+			# A steady rumble while it burns, so a pad player feels it without looking.
+			Feel.rumble(0.15, 0.05, 0.05)
 	_was_boosting = p.boosting
 	if not live:
 		return
@@ -236,12 +301,16 @@ func _ready() -> void:
 	# Races have few takedowns to earn nitro from since slides stopped paying (Phase 3), so a
 	# pega starts with a fuller bottle; raspões past traffic still top it up.
 	if run and run.def and run.def.type == "pega":
-		nitro = 0.6
+		nitro = PEGA_NITRO
+	else:
+		nitro = NITRO_START
 
 
 func _exit_tree() -> void:
 	if run and run.player and is_instance_valid(run.player):
 		run.player.boosting = false
+		if run.player.nitro:
+			run.player.nitro.want = false
 	if Feel.combat_event.is_connected(_on_event):
 		Feel.combat_event.disconnect(_on_event)
 	Engine.time_scale = 1.0
@@ -284,8 +353,12 @@ func _on_event(kind: String, victim: Node, attacker: Node) -> void:
 			sub = "Revanche! " + sub
 		elif chain >= 3:
 			sub = ["Brabo! ", "Fera! ", "Uma brasa! "][randi() % 3] + sub
+		# Made on nitro: the bottle pays back a little more, so a ram on nitro feeds the next one.
+		var on_nitro := run.player != null and is_instance_valid(run.player) and run.player.boosting
+		if on_nitro and not revenge:
+			sub = "No nitro! " + sub
 		run.hud.callout(title, "%s  +%s" % [sub, Game.money(int(pay))], true)
-		add_nitro(0.4)
+		add_nitro(0.5 if on_nitro else 0.4)
 		Sfx.ui("pickup", -2.0 + minf(chain, 4) )
 		Feel.add_trauma(0.35)
 		# First link gets the crash cam; links inside a chain get a slow-mo dip so you keep driving,

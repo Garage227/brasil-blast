@@ -323,6 +323,7 @@ static func extras(root: Node3D, spec: Dictionary) -> void:
 			"exhausts":
 				for x in [0.40, 0.55]:
 					LoftCar.part(root, LoftCar.cylinder_x(0.035, 0.22, 8), LoftCar.solid(Color(0.16, 0.16, 0.17), PixelPaint.CHROME), Vector3(x, 0.27, float(spec.z.y) - 0.01), Vector3(0, PI * 0.5, 0))
+					CarParts.exhaust_tip(root, Vector3(x, 0.27, float(spec.z.y) + 0.10))
 			"roof_rack":
 				var ry := LoftCar.prof(spec.top, 0.6) + 0.03
 				for x in [-0.55, 0.55]:
@@ -380,6 +381,7 @@ static func extras(root: Node3D, spec: Dictionary) -> void:
 			"side_pipes":
 				for sx in [-1.0, 1.0]:
 					LoftCar.part(root, LoftCar.cylinder_x(0.05, 1.5, 8), chrome, Vector3(sx * 0.95, 0.26, -0.15), Vector3(0, PI * 0.5, 0))
+					CarParts.exhaust_tip(root, Vector3(sx * 0.95, 0.26, 0.60))
 			"armour":                                    # Viúva Negra: bolted steel over doors and flanks
 				var steel := LoftCar.solid(Color(0.13, 0.13, 0.14), PixelPaint.CHROME)
 				var bolt := LoftCar.solid(Color(0.45, 0.45, 0.44), PixelPaint.CHROME)

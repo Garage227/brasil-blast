@@ -335,3 +335,21 @@ Per car (`--car`): Lebre 7°, Perua 10°, Besouro 5° of power oversteer (were 1
 front-heavy and traction cars no longer break the tail with throttle alone, by design. Besouro's
 18° slide holds 1.2 s (was 4.1 s drift). Other per-car FAILs (drag, top, brake, cobble) are the
 layout differences already noted on 2026-12-04.
+
+## 2026-12-10 — nitro v2 (Claude, Daniel: "kind of useless, really short burst, flames not on the pipes")
+
+The meter moved off CombatDirector into a per-car bottle, `vehicle/nitro.gd`; every number a garage part could change is a VehicleTuning field (group Nitro), so PartDef mods reach it through `Game._apply_mods`.
+
+| Field | Was | Now | Why |
+|---|---|---|---|
+| bottle | 4 s, job start 25% (1 s) | `nitro_capacity_s` 6 s, job start 35% (2.1 s), pega 60% | A start of one second read as "a really short burst". |
+| thrust | 4.2 m/s², x0.25 floor at 260 km/h | `nitro_thrust` 6.5 m/s², x0.2 floor at 240 km/h | Felt like nothing; now +30 km/h over 2 s from 70 (85 vs 115 in tyre_test) and the top end goes ~186 -> ~230 km/h. |
+| tranco | — | `nitro_kick` x2 for the first 0.5 s of a light after 0.7 s off; each light costs 3% | The moment you press it has to hit (bang, FOV punch, rumble). |
+| heat | — | `nitro_heat_s` 4.5 s of burn without a break boils it: 2.5 s lockout, steam; cools in 3 s off | Holding it down is the weak play; pulsing is the skill. |
+| ram | — | burning car's ram damage x1.5 (x1.8 in the tranco), its nose takes x0.7, cap 85 | Nitro is a weapon, not only speed (D2). |
+| earn | takedown +40%, raspão +8/12% | same, takedown made on nitro +50% | Canon P3 sources kept. |
+| pad | hold LS click | LS click latches (click again, brake, empty or boil cuts) | A stick click can't be held while steering. |
+
+Pega rivals carry a full bottle: a tranco off the line, bursts on straights when behind, never into a bend, never to the boil.
+FX: flame cones, glow, embers and boil steam out of every tailpipe the car art registers (`CarParts.exhaust_tip`); backfire pops use the same tips. Sounds from `tools/make_nitro_audio.py`.
+Tests: `tyre_test --only=nitro` (meter, tips on the pipes, faster, boil, cool, pad latch, raspão) PASS; autotest PASS; aterro_pega loop run won.

@@ -82,8 +82,12 @@ const SOUNDS := {
 	"backfire": {"bus": "Traffic", "voices": 3, "prio": 65, "near": 8.0, "far": 220.0},
 	"tyre_chirp": {"bus": "Traffic", "voices": 3, "prio": 60, "near": 6.0, "far": 160.0},
 	"kerb_thump": {"bus": "Traffic", "voices": 3, "prio": 50, "near": 5.0, "far": 60.0},
+	"nitro_kick": {"bus": "Traffic", "voices": 3, "prio": 70, "near": 8.0, "far": 200.0},
+	"nitro_cut": {"bus": "Traffic", "voices": 3, "prio": 55, "near": 6.0, "far": 120.0},
+	"nitro_boil": {"bus": "Traffic", "voices": 2, "prio": 60, "near": 6.0, "far": 120.0},
 	# --- Cars: loops, played by CarAudio's emitters ---------------------------------------------
 	"tyre_skid": {"bus": "Traffic", "loop": true, "near": 7.0, "far": 220.0},
+	"nitro_burn": {"bus": "Traffic", "loop": true, "near": 7.0, "far": 200.0},
 	"tyre_scrub": {"bus": "Traffic", "loop": true, "near": 5.0, "far": 90.0},
 	"road_roll": {"bus": "PlayerCar", "loop": true},
 	"road_roll_ext": {"bus": "Traffic", "loop": true, "near": 5.0, "far": 90.0},

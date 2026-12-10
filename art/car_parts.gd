@@ -280,6 +280,18 @@ static func hero_front(root: Node3D, spec: Dictionary) -> void:
 # ---------------------------------------------------------------- generic ends (fleet specs)
 
 ## Texture column (0..63 on the 64 px end pages) to body-space x.
+## Record a tailpipe's open end (model space; pipes point down +z, out the back) so the nitro flame
+## and backfire pops come out of the pipes the car really has (nitro v2, 2026-12-10).
+## CarArt carries the list onto every copy as meta "exhaust_tips".
+static func exhaust_tip(root: Node3D, tip: Vector3) -> void:
+	var tips: PackedVector3Array = root.get_meta("exhaust_tips", PackedVector3Array())
+	for o in tips:
+		if Vector2(o.x - tip.x, o.z - tip.z).length() < 0.09:
+			return
+	tips.append(tip)
+	root.set_meta("exhaust_tips", tips)
+
+
 static func _px(spec: Dictionary, px: float) -> float:
 	var tw: float = spec.get("tex_hw", 0.95)
 	return ((px + 0.5) / 64.0 * 2.0 - 1.0) * tw
@@ -418,6 +430,7 @@ static func ends(root: Node3D, spec: Dictionary) -> void:
 	var ex := LoftCar.part(root, LoftCar.cylinder_x(0.035, 0.28, 10), chrome,
 		Vector3(_px(spec, 46.0), float(spec.clear) + 0.02, zb - 0.06), Vector3(0, PI * 0.5, 0))
 	ex.name = "Exhaust"
+	exhaust_tip(root, Vector3(_px(spec, 46.0), float(spec.clear) + 0.02, zb + 0.08))
 
 
 ## Hero tail: four lamps in chrome bezels on a black panel, fuel filler.

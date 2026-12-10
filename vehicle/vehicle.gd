@@ -63,8 +63,8 @@ var oil_until_ms := 0             ## on an oil slick until this time: tyres bare
 var shift_timer := 0.0
 var steer_angle := 0.0      ## rad, applied at the front wheels (+ = right)
 var speed := 0.0            ## m/s, signed along forward
-var boosting := false       ## nitro burning (the run's CombatDirector owns the meter)
-const BOOST_ACCEL := 4.2    ## m/s² of extra shove at low speed, fading toward 260 km/h
+var boosting := false       ## nitro burning (written by the car's Nitro each physics frame)
+var nitro: Nitro = null     ## the bottle, on cars that have one (ensure_nitro)
 var grounded_count := 0
 var g_lateral := 0.0
 var g_longitudinal := 0.0
@@ -539,9 +539,9 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var sp_w := clampf(absf(speed) / 12.0, 0.0, 1.0)
 		state.apply_torque(-up * steer_input * t.handbrake_yaw_assist * sp_w)
 
-	# --- Nitro: a steady shove along the nose while it burns (grounded, rolling forward).
-	if boosting and grounded_count >= 2 and speed > 2.0 and not is_wrecked:
-		state.apply_central_force(fwd * _mass_now * BOOST_ACCEL * clampf(1.0 - kmh / 260.0, 0.25, 1.0))
+	# --- Nitro: a shove along the nose while it burns (grounded, rolling forward); see Nitro.
+	if nitro and boosting and grounded_count >= 2 and speed > 2.0 and not is_wrecked:
+		state.apply_central_force(fwd * _mass_now * nitro.accel(kmh))
 
 	# --- Aero drag
 	state.apply_central_force(-lin * lin.length() * t.drag_coefficient)
@@ -781,6 +781,17 @@ func right_car() -> void:
 	flip_timer = 0.0
 
 
+## Give this car a nitro bottle (the player's car; pega rivals), filled to `fill` of a full one.
+func ensure_nitro(fill := 0.0) -> Nitro:
+	if nitro == null:
+		nitro = Nitro.new()
+		nitro.vehicle = self
+		nitro.own = Feel.is_player(self) or team == 0
+		add_child(nitro)
+	nitro.amount = clampf(fill, 0.0, 1.0)
+	return nitro
+
+
 func teleport(xf: Transform3D) -> void:
 	PhysicsServer3D.body_set_state(get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, xf)
 	global_transform = xf
@@ -954,7 +965,15 @@ func _collision_damage(state: PhysicsDirectBodyState3D, xf: Transform3D) -> void
 	# Ramming hurts both cars but one crash never totals a healthy car on its own.
 	var dmg := minf(60.0, pow(dv - 4.0, 1.3) * 4.0)
 	if other is BBVehicle:
-		dmg *= float(RAM_FACING.get(facing_of(where), 1.0))
+		var face := facing_of(where)
+		dmg *= float(RAM_FACING.get(face, 1.0))
+		# Nitro rams: the burning car hits harder and its nose takes less (nitro v2).
+		var o := other as BBVehicle
+		if o.nitro and o.boosting:
+			dmg *= o.nitro.ram_dealt()
+		if nitro and boosting and face == "front":
+			dmg *= Nitro.RAM_TAKEN
+		dmg = minf(dmg, 85.0)
 	# Loose street props (cones, barrels, newsstands) get shoved; they only scuff the paint.
 	if other is RigidBody3D and not (other as Node).is_in_group("vehicles"):
 		dmg = minf(dmg, 4.0)

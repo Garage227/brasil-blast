@@ -591,7 +591,10 @@ func _process(delta: float) -> void:
 	chase_cam.global_position = _pos + Vector3.DOWN * fast * 0.35 + Basis(Vector3.UP, yaw) * shake_o
 	chase_cam.look_at(vehicle.global_position + Vector3.UP * (chase_look_height + _orbit.y * 3.0), Vector3.UP)
 	chase_cam.rotate_object_local(Vector3.BACK, Feel.shake_roll())
-	_fov_kick = lerpf(_fov_kick, clampf(vehicle.g_longitudinal, 0.0, 0.5) * 8.0 + (7.0 if vehicle.boosting else 0.0), clampf(delta * 3.0, 0.0, 1.0))
+	# Nitro: the FOV opens while it burns and punches wider (and faster) in the tranco.
+	var kick: bool = vehicle.nitro != null and vehicle.nitro.kicking()
+	var nitro_fov := (13.0 if kick else 8.0) if vehicle.boosting else 0.0
+	_fov_kick = lerpf(_fov_kick, clampf(vehicle.g_longitudinal, 0.0, 0.5) * 8.0 + nitro_fov, clampf(delta * (7.0 if kick else 3.0), 0.0, 1.0))
 	chase_cam.fov = chase_fov + spd * 8.0 + fast * 6.0 + _fov_kick
 	# --- Cockpit
 	_shake_t += delta

@@ -243,12 +243,16 @@ func _shift_and_pops(rpm: float, thr: float, delta: float) -> void:
 		_pop()
 
 
+var _tips := PackedVector3Array()     ## tailpipe ends (Nitro.tips_of), found on the first pop
+
+
 func _pop() -> void:
 	if _pop_cd > 0.0:
 		return
 	_pop_cd = 0.35
-	var t := vehicle.tuning
-	var exhaust := Vector3(0.45, -t.com_height + 0.35, t.size.z * 0.5 + 0.1)
+	if _tips.is_empty():
+		_tips = Nitro.tips_of(vehicle)
+	var exhaust := _tips[_rng.randi() % _tips.size()] + Vector3(0, 0, 0.08)
 	Sfx.car_at("backfire", vehicle.global_transform * exhaust, -2.0 if own else -4.0, 0.15, 0.0, 1.0, own)
 	Effects.muzzle_flash(vehicle, exhaust)
 

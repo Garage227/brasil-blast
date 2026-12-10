@@ -314,6 +314,7 @@ static func hero_extras(root: Node3D, spec: Dictionary) -> void:
 	LoftCar.part(root, LoftCar.cylinder_x(0.006, 0.9, 4), chrome, Vector3(0.84, 1.30, 1.95), Vector3(0, 0, PI * 0.5 - 0.10))
 	for x in [0.40, 0.55]:
 		LoftCar.part(root, LoftCar.cylinder_x(0.035, 0.22, 8), gun, Vector3(x, 0.27, 2.55), Vector3(0, PI * 0.5, 0))
+		CarParts.exhaust_tip(root, Vector3(x, 0.27, 2.66))
 	# Twin hood guns on a cowl mount (look-dev only: in the game the weapon system mounts guns).
 	if not spec.get("show_guns", false):
 		return

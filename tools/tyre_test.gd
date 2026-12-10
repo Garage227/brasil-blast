@@ -381,9 +381,51 @@ func _nitro() -> void:
 		Input.action_release("boost")
 		spd[boost] = absf(p.kmh())
 		if boost:
-			_check("nitro burns the meter", run.director.nitro < 0.6, "meter %.2f" % run.director.nitro)
+			# 2 s of a 6 s bottle plus the light's cost.
+			_check("nitro burns the meter", run.director.nitro < 0.75 and run.director.nitro > 0.5, "meter %.2f" % run.director.nitro)
+			var tips: PackedVector3Array = p.nitro.tips
+			_check("flames sit on the tailpipes", tips.size() >= 1 and tips[0].z > p.tuning.size.z * 0.4 and tips[0].y < 0.0,
+				"%d tips, first %s" % [tips.size(), str(tips[0]) if tips.size() else "-"])
 		await _end_run()
 	_check("nitro is faster", spd[true] > spd[false] + 12.0, "plain %.0f km/h, nitro %.0f km/h" % [spd[false], spd[true]])
+	# Heat: a held burn boils it and locks it out; letting go cools it. Pad: LS click latches it.
+	await _start("aterro_fuga")
+	if true:
+		var d := run.district
+		var p := run.player
+		var s0 := d.length * 0.2
+		p.teleport(d.frame_at(s0, -1.75, 0.6))
+		await _frames(60)
+		run.director.nitro = 1.0
+		Input.action_press("boost")
+		var boiled_at := -1.0
+		for i in 720:
+			p.throttle_input = 0.3
+			var aim := d.point_at(d.offset_of(p.global_position) + 25.0, -1.75)
+			var l := p.global_transform.affine_inverse() * aim
+			p.steer_input = clampf(atan2(l.x, -l.z) * 2.0, -1.0, 1.0)
+			await get_tree().physics_frame
+			if boiled_at < 0.0 and p.nitro.boiled():
+				boiled_at = i / 120.0
+		_check("a held burn boils it", boiled_at > 3.5 and boiled_at < 5.5, "boiled at %.2f s" % boiled_at)
+		_check("boiled: no relight while held", not p.boosting, "boosting %s" % p.boosting)
+		Input.action_release("boost")
+		await _frames(400)
+		_check("cooled after the boil", not p.nitro.boiled() and p.nitro.heat < 0.6, "heat %.2f" % p.nitro.heat)
+		GameInput.using_pad = true
+		run.director.nitro = 1.0
+		Input.action_press("boost")
+		await _frames(3)
+		Input.action_release("boost")
+		await _frames(60)
+		_check("pad click latches the burn", p.boosting, "boosting %s" % p.boosting)
+		Input.action_press("boost")
+		await _frames(3)
+		Input.action_release("boost")
+		await _frames(10)
+		_check("second click cuts it", not p.boosting, "boosting %s" % p.boosting)
+		GameInput.using_pad = false
+		await _end_run()
 	# Near miss: a parked civilian 2.6 m beside the lane, passed at 110 km/h.
 	for gap in [2.6, 1.2]:
 		await _start("aterro_fuga")

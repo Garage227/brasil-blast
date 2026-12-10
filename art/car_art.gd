@@ -31,6 +31,7 @@ static func build(kind: String, paint: Color, ground: float, size: Vector3, axle
 	if not _templates.has(key):
 		_templates[key] = _make_template(spec)
 	var model := (_templates[key] as MeshInstance3D).duplicate() as MeshInstance3D
+	model.set_meta("exhaust_tips", (_templates[key] as Node).get_meta("exhaust_tips", PackedVector3Array()))
 	# Own body material per car (wear, burn); textures stay shared.
 	var mat := (model.material_override as ShaderMaterial).duplicate() as ShaderMaterial
 	model.material_override = mat

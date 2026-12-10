@@ -878,24 +878,39 @@ func _gear_text(v: BBVehicle) -> String:
 	return "R" if v.gear == -1 else ("N" if v.gear == 0 else "%dª" % v.gear)
 
 
-## Nitro as slanted segments; pulses when full, glows orange while burning.
+## Nitro as slanted segments; pulses when full, glows orange while burning. Under it, the heat
+## line (nitro v2): it climbs while the bottle burns, goes red near the boil, and FERVEU blinks
+## while it's locked out.
 func _draw_nitro(o: Vector2, w: float, h: float, k: float, v: BBVehicle) -> void:
 	if run.director == null:
 		return
 	var nf := clampf(run.director.nitro, 0.0, 1.0)
+	var b: Nitro = v.nitro
+	var heat := b.heat if b else 0.0
+	var boiled := b != null and b.boiled()
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
 	var col := UIStyle.YELLOW
-	if v.boosting:
+	if boiled:
+		col = RED.lerp(UIStyle.DIM, pulse)
+	elif v.boosting:
 		col = UIStyle.ORANGE.lerp(UIStyle.TEXT, pulse * 0.5)
 	elif nf >= 0.999:
 		col = col.lerp(UIStyle.TEXT, pulse * 0.6)
+	elif nf < Nitro.MIN_LIGHT:
+		col = UIStyle.DIM
 	var n := 10
 	var gap := 3.0 * k
 	var sw := (w - gap * (n - 1)) / n
 	for i in n:
 		var on := nf >= (i + 0.5) / n
 		_plate(Rect2(o.x + i * (sw + gap), o.y, sw, h), col if on else Color(1, 1, 1, 0.14), h * 0.35)
-	_text_flat(o + Vector2(0, -6 * k), "NITRO", int(13 * k), UIStyle.TEXT if nf > 0.05 else UIStyle.DIM)
+	if heat > 0.02:
+		var hc := UIStyle.ORANGE.lerp(RED, smoothstep(0.55, 0.85, heat))
+		if heat > 0.8 and not boiled:
+			hc = hc.lerp(UIStyle.TEXT, pulse * 0.6)
+		_plate(Rect2(o.x, o.y + h + 3.0 * k, w * clampf(heat, 0.0, 1.0), 3.0 * k), hc, 0)
+	var label := "FERVEU" if boiled else "NITRO"
+	_text_flat(o + Vector2(0, -6 * k), label, int(13 * k), RED if boiled else (UIStyle.TEXT if nf > 0.05 else UIStyle.DIM))
 	if nf > 0.05:
 		UIGlyph.paint(canvas, o + Vector2(52 * k, -22 * k), "boost", int(18 * k), _xf)
 

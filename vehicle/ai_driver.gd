@@ -279,6 +279,8 @@ func _drive(delta: float) -> void:
 	var ang := atan2(local.x, -local.z)
 	var steer := clampf(ang * 2.2, -1.0, 1.0)
 	var fwd := vehicle.speed
+	if mode == "race" and vehicle.team == 3 and not Feel.is_player(vehicle):
+		want_v = _rival_nitro(want_v, ang, r, tgt_alive)
 	var throttle := clampf((want_v - fwd) * 0.35, 0.0, 1.0)
 	var brake := clampf((fwd - want_v) * (0.6 if ram_capped else 0.12), 0.0, 1.0)
 	if absf(ang) > 1.2 and fwd > 12.0:
@@ -315,6 +317,31 @@ func _drive(delta: float) -> void:
 	vehicle.throttle_input = throttle
 	vehicle.brake_input = brake
 	vehicle.handbrake_input = false
+
+
+## Pega rivals carry a full bottle (nitro v2) and use it like a driver would: a tranco off the
+## line, then bursts on open road when they're behind or being caught, never into a bend and
+## never long enough to boil it. Returns want_v, lifted while it burns so the AI doesn't brake
+## against its own nitro.
+var _rival_nitro_t := 0.0
+func _rival_nitro(want_v: float, ang: float, radius: float, tgt_alive: bool) -> float:
+	var b := vehicle.nitro
+	if b == null:
+		b = vehicle.ensure_nitro(1.0)
+	_rival_nitro_t = maxf(0.0, _rival_nitro_t - get_physics_process_delta_time())
+	var straight := absf(ang) < 0.12 and radius > 160.0
+	var behind := false
+	if tgt_alive:
+		var lead := district.offset_of(vehicle.global_position) - district.offset_of(target.global_position)
+		behind = lead < 8.0 and lead > -160.0
+	var launch := vehicle.kmh() < 45.0 and vehicle.kmh() > 5.0 and b.amount > 0.9
+	if b.burning():
+		b.want = straight and b.heat < 0.7 and _rival_nitro_t > 0.0
+	else:
+		b.want = (launch or (behind and straight and b.amount > 0.2)) and b.heat < 0.3
+		if b.want:
+			_rival_nitro_t = 1.0 if launch else randf_range(1.2, 2.2)
+	return want_v * 1.3 if b.burning() or b.want else want_v
 
 
 ## Zone driving: pick the goal for the current behaviour and keep a route to it.

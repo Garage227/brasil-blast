@@ -19,6 +19,10 @@ func _ready() -> void:
 		await _blowout("91_crash_cam_takedown", true)
 		get_tree().quit()
 		return
+	if "--nitro" in OS.get_cmdline_user_args():
+		await _nitro_flames()
+		get_tree().quit()
+		return
 	if "--round3" in OS.get_cmdline_user_args():
 		await _end_shot()
 		await _nitro_hud()
@@ -190,6 +194,37 @@ func _end_shot() -> void:
 	await _shot("95_end_shot_stopped")
 	g.queue_free()
 	await _frames(3)
+
+
+## Nitro v2: the tranco and the steady burn out of the car's own tailpipes, then a boil.
+func _nitro_flames() -> void:
+	var g := await _run("aterro_fuga")
+	var r: RunController = g.world
+	var d := r.district
+	var s0 := d.offset_of(r.player.global_position) + 60.0
+	r.player.teleport(d.frame_at(s0, -1.75, 0.9))
+	await _frames(2)
+	r.player.linear_velocity = d.forward_at(s0) * 22.0
+	r.driver.process_mode = Node.PROCESS_MODE_DISABLED
+	r.cams.snap()
+	await _frames(30)
+	r.director.nitro = 1.0
+	Input.action_press("boost")
+	for i in 600:
+		r.player.throttle_input = 1.0
+		var aim := d.point_at(d.offset_of(r.player.global_position) + 25.0, -1.75)
+		var l := r.player.global_transform.affine_inverse() * aim
+		r.player.steer_input = clampf(atan2(l.x, -l.z) * 2.0, -1.0, 1.0)
+		await get_tree().process_frame
+		if i == 6:
+			await _shot("97_nitro_kick")
+		elif i == 70:
+			await _shot("98_nitro_burn")
+		elif r.player.nitro.boiled():
+			await _frames(20)
+			await _shot("99_nitro_boil")
+			break
+	Input.action_release("boost")
 
 
 ## Nitro burning, with a raspão line under the callout.

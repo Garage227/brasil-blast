@@ -64,6 +64,14 @@ extends Resource
 @export var wheel_inertia := 1.4           ## kg·m² per wheel incl. driveline share
 @export var engine_brake := 35.0           ## N·m at the crank when off throttle
 
+@export_group("Nitro")
+## Nitro v2 (vehicle/nitro.gd). Garage parts lean these through their mods like any other key.
+@export var nitro_capacity_s := 6.0        ## seconds of burn in a full bottle
+@export var nitro_thrust := 6.5            ## m/s² of shove at low speed, fading to 20% at 240 km/h
+@export var nitro_kick := 2.0              ## x the thrust in the first half second of a light (the tranco)
+@export var nitro_heat_s := 4.5            ## seconds of burn without a break before it boils
+@export var nitro_fill := 1.0              ## x what takedowns and raspões pay into the bottle
+
 @export_group("Steering and brakes")
 @export var max_steer_deg := 34.0
 @export var steer_deg_at_speed := 10.0
