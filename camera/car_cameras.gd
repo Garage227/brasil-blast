@@ -13,7 +13,7 @@ extends Node3D
 @export var yaw_lag := 4.5
 @export var cockpit_fov := 74.0
 @export var cockpit_eye := Vector3(-0.38, 0.74, 0.15)   ## relative to CoM
-@export var shake_strength := 0.012
+@export var shake_strength := 0.006
 
 enum Mode { CHASE, COCKPIT }
 var mode := Mode.CHASE
@@ -107,7 +107,7 @@ func _set_time(ts: float) -> void:
 ## windows on keys (1 / 3), and turns toward big events (a ram, a shove, a takedown the crash cam
 ## didn't cut to, a heavy hit and who fired it). All of it is cockpit only.
 const HEAD_FREQ := 3.0          ## Hz, the neck spring
-const HEAD_ZETA := 0.45
+const HEAD_ZETA := 0.6           ## 0.45 -> 0.6 (2026-12-10): knocks settle in one swing, no wobble
 const HEAD_LEAN := 0.0065       ## metres of lean per m/s² of acceleration
 const HEAD_MAX := 0.085
 const GLANCE_YAW := 1.25        ## rad, a held glance
@@ -128,8 +128,8 @@ var _att_yaw := 0.0
 
 
 func _on_knock(local_dir: Vector3, strength: float) -> void:
-	_head_vel += local_dir * strength * 1.7
-	_head_roll_vel += -local_dir.x * strength * 2.5
+	_head_vel += local_dir * strength * 1.25
+	_head_roll_vel += -local_dir.x * strength * 1.8
 
 
 func _on_attention(target: Node3D, seconds: float) -> void:
@@ -237,6 +237,8 @@ func snap() -> void:
 	var f := -vehicle.global_transform.basis.z
 	_yaw = atan2(-f.x, -f.z)
 	_pos = vehicle.global_position + Basis(Vector3.UP, _yaw) * Vector3(0, chase_height, chase_distance)
+	_prev_v = vehicle.linear_velocity      # a rolling start must not read as a 130 km/h jolt
+	_acc_s = Vector3.ZERO
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -596,11 +598,16 @@ func _process(delta: float) -> void:
 	var load_var := 0.0
 	for w in vehicle.wheels:
 		load_var += absf(w.compression - w.prev_compression)
-	var shake := Vector3(sin(_shake_t * 37.0), sin(_shake_t * 53.0), 0) * load_var * 60.0 * shake_strength
-	shake += Vector3(sin(_shake_t * 71.0), cos(_shake_t * 67.0), 0) * spd * 0.004
-	# Road buzz at speed (high frequency, small) and crash trauma.
-	shake += Vector3(sin(_shake_t * 113.0), sin(_shake_t * 97.0), 0) * spd * spd * 0.006
-	shake += Feel.shake_offset() * 0.5
+	# Daniel 2026-12-10 "car shakes too much": the weight in the cockpit comes from the sprung head
+	# (feel review D1 / pillar 1), not from jitter. Suspension shake capped at 1.2 cm (was unbounded,
+	# 2-3 cm over kerbs and cobbles), speed wobble and road buzz cut to a third, and the buzz no
+	# longer runs at 97-113 rad/s, which aliased into random frame-to-frame jitter at 60 fps.
+	var susp := Vector3(sin(_shake_t * 37.0), sin(_shake_t * 53.0), 0) * load_var * 60.0 * shake_strength
+	var shake := susp.limit_length(0.012)
+	shake += Vector3(sin(_shake_t * 23.0), cos(_shake_t * 19.0), 0) * spd * 0.0015
+	# Road buzz at speed (small) and crash trauma.
+	shake += Vector3(sin(_shake_t * 41.0), sin(_shake_t * 47.0), 0) * spd * spd * 0.002
+	shake += Feel.shake_offset() * 0.35
 	_head_step(delta, vt)
 	var eye := vt * (cockpit_eye + shake + _head_off)
 	var cb := vt.basis

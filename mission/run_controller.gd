@@ -308,10 +308,28 @@ func release() -> void:
 	_begin()
 
 
+## Rolling start (Daniel 2026-12-10): the cold open picks up where the opening's last shot leaves
+## off (cam=chase at 135 km/h, data/story/roteiro/01_abertura.story), so Chico's car comes in at
+## chase speed with the Major's men already on its tail, not parked on the line.
+const ROLLING_KMH := {"ambush": 130.0}
+
+func _rolling_start() -> void:
+	var kmh := float(ROLLING_KMH.get(def.type, 0.0))
+	if kmh <= 0.0 or state != "live" or zone_job != null:
+		return
+	player.rolling_start(kmh)
+	for e in _alive("chaser"):
+		if not ai[e].hold:
+			e.rolling_start(kmh - 4.0)
+	if cams:
+		cams.snap()
+
+
 ## The start of play: radio call, score, the radio dial, street beds, the mouse.
 func _begin() -> void:
 	var night: bool = _tod() == "night"
 	var dens: int = traffic.target_count if traffic else 0
+	_rolling_start()
 	radio("start")
 	if def.type == "pega" and not Game.quick_mode:
 		# Engines only off the line (ch1 review v2): the pega cue comes in 6 s after the go.

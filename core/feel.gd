@@ -54,7 +54,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var real := delta / maxf(Engine.time_scale, 0.01)
 	_t += real
-	trauma = maxf(0.0, trauma - real * 1.4)
+	trauma = maxf(0.0, trauma - real * 1.8)       # 1.4 -> 1.8 (2026-12-10): shorter shakes
 	if _stop_left > 0.0:
 		_stop_left -= real
 		if _stop_left <= 0.0:
@@ -89,11 +89,11 @@ func add_trauma(amount: float) -> void:
 ## Camera offset (metres) and roll (radians) for the current trauma; cameras add it.
 func shake_offset() -> Vector3:
 	var s := trauma * trauma
-	return Vector3(_noise.get_noise_2d(_t * 40.0, 0.0), _noise.get_noise_2d(0.0, _t * 40.0), 0.0) * s * 0.35
+	return Vector3(_noise.get_noise_2d(_t * 40.0, 0.0), _noise.get_noise_2d(0.0, _t * 40.0), 0.0) * s * 0.22     # 0.35 -> 0.22 m at full trauma (Daniel 2026-12-10: "car shakes too much")
 
 
 func shake_roll() -> float:
-	return _noise.get_noise_2d(_t * 30.0, 50.0) * trauma * trauma * 0.06
+	return _noise.get_noise_2d(_t * 30.0, 50.0) * trauma * trauma * 0.035
 
 
 func rumble(weak: float, strong: float, seconds: float) -> void:
