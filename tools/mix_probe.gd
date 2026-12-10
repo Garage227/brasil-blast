@@ -131,7 +131,7 @@ func _process(delta: float) -> bool:
 			line += " | %s %5.1f/%5.1f" % [b, rms, pk]
 			acc[b] = [0.0, 0, 0.0]
 		print(line)
-		if left_at >= 0.0 and "--list" in OS.get_cmdline_user_args():
+		if (left_at >= 0.0 and "--list" in OS.get_cmdline_user_args()) or "--listall" in OS.get_cmdline_user_args():
 			for n in root.find_children("*", "", true, false):
 				if (n is AudioStreamPlayer or n is AudioStreamPlayer3D) and n.playing:
 					print("  PLAYING t=%.1f %s bus=%s %s vol=%.0f" % [t, str(n.get_path()).right(70), n.bus, n.stream.resource_path.get_file() if n.stream else "?", n.volume_db])
