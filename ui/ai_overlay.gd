@@ -11,6 +11,7 @@ const NPC_RANGE := 260.0
 ## Ped dot colour by civilians.gd state: IDLE ALERT DIVE LIE GETUP DOWN WALK LOOK FLEE COWER GAWK
 const PED_COL := [Color(1, 1, 1, 0.7), Color(1, 0.9, 0.2), Color(1, 0.55, 0.1), Color(1, 0.55, 0.1), Color(0.6, 0.9, 1.0), Color(1, 0.15, 0.1),
 	Color(0.7, 1, 0.7, 0.7), Color(1, 1, 0.5), Color(1, 0.3, 0.8), Color(0.8, 0.4, 1.0), Color(0.3, 0.8, 1.0)]
+const MOOD_COL := {"alert": Color(1, 0.9, 0.3), "panic": Color(1, 0.5, 0.1), "abandon": Color(0.6, 0.6, 1.0), "furious": Color(1, 0.2, 0.2)}
 const TEAM_COL := {1: Color(1, 0.35, 0.3), 2: Color(1, 0.6, 0.2), 3: Color(0.75, 0.5, 1.0), 4: Color(0.7, 0.7, 0.7)}
 
 var run: Node
@@ -92,7 +93,9 @@ func _draw_all() -> void:
 	if tr:
 		for c in tr.cars:
 			if is_instance_valid(c) and c.global_position.distance_to(pp) < 120.0:
-				_tag(cam, c, "%s %d" % [str(c.get_meta("traffic_kind", "civ")), int(absf(c.speed) * 3.6)], TEAM_COL[4], 12)
+				var mood: String = tr.moods.mood_of(c) if tr.get("moods") else ""
+				_tag(cam, c, "%s %d %s" % [str(c.get_meta("traffic_kind", "civ")), int(absf(c.speed) * 3.6), mood.to_upper()],
+					TEAM_COL[4] if mood == "" else MOOD_COL.get(mood, Color.WHITE), 12)
 	var cv2: Node = run.get("civilians")
 	if cv2:
 		var pos: PackedVector3Array = cv2.get("_pos")

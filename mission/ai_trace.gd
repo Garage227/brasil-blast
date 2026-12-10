@@ -12,7 +12,8 @@ extends Node
 ##   n         every NPC car within NPC_RANGE at SAMPLE_HZ: id, role, team, kind, mode, tactic, phase,
 ##             target id, pos, yaw, kmh, chassis %, distance and bearing to the player, in the
 ##             player's gun cone, AI flags (spooked, hold, squeeze, reverse)
-##   tr        civilian traffic within TRAFFIC_RANGE at 1 Hz: id, kind, pos, kmh, wrecked
+##   tr        civilian traffic within TRAFFIC_RANGE at 1 Hz: id, pos, kmh, wrecked, mood
+##   cmood     a traffic car's mood changed (alert, panic, abandon, furious, "" = calm)
 ##   dec       an NPC's behaviour changed (mode, tactic or tactic phase): from -> to
 ##   hit       damage landed: by, on, amount, facing (player and NPCs, civilians included)
 ##   wreck     a car wrecked: id, by
@@ -32,7 +33,7 @@ const NPC_RANGE := 250.0
 const TRAFFIC_RANGE := 160.0
 const GUN_CONE_DEG := 12.0           ## half-angle of the player's guns, for "in the cone"
 const KEEP_FILES := 200              ## oldest traces beyond this are deleted (disk rule)
-const VERSION := 2                  ## 2: civ peds as {state: n}, stim lines
+const VERSION := 3                  ## 2: civ peds as {state: n}, stim lines; 3: traffic moods
 const _STIM := preload("res://mission/stimuli.gd")
 
 var run: Node                        ## RunController
@@ -57,6 +58,7 @@ var _ai_ms_max := 0.0
 var _ai_ms_run := 0.0              ## worst AI frame of the whole run
 var _hooked := {}
 var _civ_hooked := false
+var _moods_seen := {}                  ## traffic car -> last mood written (cmood lines on change)
 
 ## Summary for FeelLog (filled as the run goes).
 var decisions := 0
@@ -353,14 +355,19 @@ func _slow_sample(p: BBVehicle) -> void:
 		var cars := []
 		for c in tr.cars:
 			if is_instance_valid(c) and c.global_position.distance_to(pp) < TRAFFIC_RANGE:
-				cars.append([_id(c), _v3(c.global_position), snappedf(c.speed * 3.6, 1.0), 1 if c.is_wrecked else 0])
+				var mood: String = tr.moods.mood_of(c) if tr.get("moods") else ""
+				cars.append([_id(c), _v3(c.global_position), snappedf(c.speed * 3.6, 1.0), 1 if c.is_wrecked else 0, mood])
+				if mood != str(_moods_seen.get(c, "")):
+					_w({"k": "cmood", "t": _t(), "id": _id(c), "m": mood})
+					_moods_seen[c] = mood
 		if not cars.is_empty():
 			_w({"k": "tr", "t": _t(), "cars": cars})
 	var cv: Node = run.get("civilians")
 	if cv:
 		_w({"k": "civ", "t": _t(), "peds": cv.state_counts(), "dived": cv.get("dived"), "ped_hits": cv.get("ped_n"),
 			"fled": cv.get("fled"), "cowered": cv.get("cowered"), "gawked": cv.get("gawked"), "heard": cv.get("heard"),
-			"crash": cv.get("crash_n"), "shot": cv.get("shot_n")})
+			"crash": cv.get("crash_n"), "shot": cv.get("shot_n"),
+			"traffic": tr.moods.counts() if tr and tr.get("moods") else {}})
 	var n := maxi(_frames, 1)
 	_w({"k": "perf", "t": _t(), "fps": snappedf(n / maxf(_frame_sum, 0.001), 0.1), "ms_max": snappedf(_frame_max * 1000.0, 0.1),
 		"ai_ms_max": snappedf(_ai_ms_max, 0.01), "ai_n": (run.get("ai") as Dictionary).size(),
