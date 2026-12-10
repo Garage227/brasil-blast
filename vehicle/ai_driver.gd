@@ -33,6 +33,10 @@ var tail_gap := 14.0
 var tactic := "ram"
 var min_v := 0.0                 ## escort tactics never drop below this (m/s); the test player keeps its foot down
 var swipe_every := Vector2(4.0, 7.0)   ## flank: seconds between swipes (the test player driver goes faster)
+## Set by the enemy brain (mission/enemy_brain.gd, AI plan phase 3):
+var aim_mult := 1.0                    ## persona: scales the aim error (skill, nerve under fire)
+var goal_override := Vector3.INF       ## zones: drive here instead of at the target (search, cut-off)
+var tac_side := 0.0                    ## pit / box_side / flank: which side of the target (-1 left, +1 right, 0 = pick)
 const RAM_CLOSE := 9.0          ## m/s: the fastest an AI rammer closes on its target at contact (about 32 km/h)
 const RAM_DECEL := 4.0          ## m/s²: how hard it brakes down to that on the way in
 var _tac_t := 0.0
@@ -73,13 +77,37 @@ func _ready() -> void:
 ## the last take_frame_us() call.
 static var _frame_us := 0
 
+static var _route_us := 0             ## zone route planning inside _frame_us (perf, AI plan)
+
+
+static func take_route_us() -> int:
+	var u := _route_us
+	_route_us = 0
+	return u
+
+
 static func take_frame_us() -> int:
 	var u := _frame_us
 	_frame_us = 0
 	return u
 
 
+## Level of detail (AI plan perf): a driver this far from the camera's car steers every
+## lod_every-th physics frame and keeps its inputs in between (set by Traffic for far cars).
+var lod_every := 1
+var _lod_i := 0
+var _lod_dt := 0.0
+
+
 func _physics_process(delta: float) -> void:
+	if lod_every > 1:
+		_lod_dt += delta
+		_lod_i += 1
+		if _lod_i < lod_every:
+			return
+		_lod_i = 0
+		delta = _lod_dt
+		_lod_dt = 0.0
 	var t0 := Time.get_ticks_usec()
 	_drive(delta)
 	_frame_us += Time.get_ticks_usec() - t0
@@ -139,8 +167,10 @@ func _drive(delta: float) -> void:
 				else:
 					want_lat = plan.lat
 					want_v = maxf(plan.v, min_v)
-					use_point = plan.get("ram", false)
-					if use_point:
+					use_point = plan.get("ram", false) or plan.has("aim")
+					if plan.has("aim"):
+						aim = plan.aim
+					elif use_point:
 						aim = _intercept_point()
 			elif protect and is_instance_valid(protect) and not protect.is_wrecked:
 				var ps := district.offset_of(protect.global_position)
@@ -307,7 +337,9 @@ func _nav_tick(delta: float) -> void:
 	var fwd := -vehicle.global_transform.basis.z
 	if vehicle.linear_velocity.length() > 3.0:
 		fwd = vehicle.linear_velocity.normalized()
+	var r0 := Time.get_ticks_usec()
 	var nr := nav.route(pos, fwd, want)
+	_route_us += Time.get_ticks_usec() - r0
 	if r != null:
 		r.queue_free()
 	district = nr
@@ -316,6 +348,8 @@ func _nav_tick(delta: float) -> void:
 
 
 func _nav_goal() -> Vector3:
+	if goal_override != Vector3.INF and mode in ["pursue", "escort"]:
+		return goal_override
 	var tgt_alive := target != null and is_instance_valid(target) and not target.is_wrecked
 	match mode:
 		"pursue":
@@ -391,11 +425,55 @@ func _tactic_plan(delta: float) -> Dictionary:
 	var tv := target.linear_velocity.length()
 	var gap_s := ts - s
 	_tac_t -= delta
-	if vehicle.health_fraction() <= 0.3:
-		# Hurt: break off, run ahead and weave, let the rear devices work.
+	if tactic == "retreat" or vehicle.health_fraction() <= 0.3:
+		# Hurt (or the brain's nerve broke): break off, run ahead and weave, let the rear devices work.
 		_weave_t += delta
 		return {"lat": lane + sin(_weave_t * 0.9) * 2.5, "v": minf(top_kmh / 3.6, tv + 9.0)}
+	var my_lat := district.lateral_of(vehicle.global_position, s)
 	match tactic:
+		"chase":
+			# Close up behind in the target's lane, no contact (a shadow with intent).
+			return {"lat": tl, "v": clampf(tv + (gap_s - 9.0) * 0.6, 8.0, top_kmh / 3.6)}
+		"shadow":
+			# Waiting for an attack turn: sit 30-50 m back in the next lane, in the mirror.
+			var sl := tl + (3.5 if tl < 0.0 else -3.5)
+			return {"lat": sl, "v": clampf(tv + (gap_s - 38.0) * 0.45, 6.0, top_kmh / 3.6)}
+		"evade":
+			# In the target's gun cone: weave out of it, away from its line, and get distance.
+			_weave_t += delta
+			var away := -1.0 if tl > my_lat else 1.0
+			return {"lat": tl + away * (4.5 + sin(_weave_t * 1.7) * 1.5), "v": top_kmh / 3.6}
+		"pit":
+			# Nose level with the target's rear wheel, then steer into the rear quarter, then peel.
+			var side := tac_side if tac_side != 0.0 else (1.0 if my_lat > tl else -1.0)
+			tac_side = side
+			var want_s := ts - 2.8                 # our nose ~2.3 m ahead of our centre: at its rear axle
+			if _tac_phase == "hit":
+				if _tac_t <= 0.0:
+					_tac_phase = "peel"
+					_tac_t = 1.4
+				# Steer hard at a point just inside its rear quarter: the jab that turns it round.
+				var tb := target.global_transform.basis
+				var jab: Vector3 = target.global_position + tb.z * 1.2 - tb.x * side * 1.0
+				return {"lat": tl, "v": tv + 3.0, "aim": jab}
+			if _tac_phase == "peel":
+				if _tac_t <= 0.0:
+					_tac_phase = ""
+				return {"lat": tl + side * 4.0, "v": maxf(tv - 3.0, 8.0)}
+			if absf(s - want_s) < 1.6 and absf(my_lat - (tl + side * 1.95)) < 0.7 and tv > 12.0:
+				_tac_phase = "hit"
+				_tac_t = 0.9
+			return {"lat": tl + side * 1.95, "v": clampf(tv + (want_s - s) * 0.9, 6.0, top_kmh / 3.6)}
+		"box_lead":
+			# Get in front in its lane, then sit at its speed minus 15 km/h.
+			if gap_s > -8.0:
+				return {"lat": tl + (3.6 if tl < 0.0 else -3.6), "v": top_kmh / 3.6}
+			return {"lat": tl, "v": maxf(tv - 15.0 / 3.6, 6.0)}
+		"box_side":
+			# Close the side tight, alongside, so the car ahead can brake it down.
+			var bs := tac_side if tac_side != 0.0 else (1.0 if my_lat > tl else -1.0)
+			tac_side = bs
+			return {"lat": tl + bs * 2.3, "v": clampf(tv + gap_s * 0.7, 8.0, top_kmh / 3.6)}
 		"flank":
 			# Passenger gun is on the right: sit on the target's left, unless it hugs that wall.
 			var side := -1.0 if tl > -3.5 else 1.0
@@ -477,6 +555,6 @@ func _attack(dist: float, delta: float) -> void:
 	# while the target holds a steady line: weaving and braking genuinely throw them off.
 	var t := dist / weapons.primary_speed()
 	var rel := target.linear_velocity - vehicle.linear_velocity
-	_aim_err = _aim_err.lerp(Vector3(_rng.randfn(0, 1), _rng.randfn(0, 0.3), _rng.randfn(0, 1)) * (1.0 + target.angular_velocity.length() * 3.0) * Game.enemy_aim_error() * (0.6 + dist / 45.0), delta * 2.0)
+	_aim_err = _aim_err.lerp(Vector3(_rng.randfn(0, 1), _rng.randfn(0, 0.3), _rng.randfn(0, 1)) * (1.0 + target.angular_velocity.length() * 3.0) * Game.enemy_aim_error() * aim_mult * (0.6 + dist / 45.0), delta * 2.0)
 	weapons.aim_point = target.global_position + rel * t + Vector3.UP * 0.3 + _aim_err
 	weapons.fire_primary = _burst > 0.0

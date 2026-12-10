@@ -19,6 +19,8 @@ const _AI_TRACE := preload("res://mission/ai_trace.gd")
 const _AI_OVERLAY := preload("res://ui/ai_overlay.gd")
 const _CREW := preload("res://mission/crew_wing.gd")
 const _MAYHEM := preload("res://combat/mayhem.gd")
+const _BRAIN := preload("res://mission/enemy_brain.gd")
+const _IMPREVISTO := preload("res://mission/imprevisto.gd")
 const _PROLOGUE_CRASH := preload("res://mission/prologue_crash.gd")
 const TIME_OF_DAY := {"aterro_intercept": "noon", "lapa_getaway": "night", "aterro_pega": "dusk",
 	"lapa_comboio": "night", "aterro_fuga": "dusk", "lapa_pega": "noon"}
@@ -81,6 +83,8 @@ var objective_sub := ""
 var kills := 0
 var civilians: Node                     ## mission/civilians.gd
 var mayhem: Node3D                      ## combat/mayhem.gd
+var brain: Node                         ## mission/enemy_brain.gd: personas, tactics, squad turns
+var imprevisto: Node                    ## mission/imprevisto.gd: rogue moments (O Imprevisto)
 var escort_kills := 0
 var salvage: Array = []
 var scrap_cash := 0
@@ -138,6 +142,12 @@ func _ready() -> void:
 	mayhem = _MAYHEM.new()                # pooled flying parts, thrown drivers (full destruction)
 	mayhem.name = "Mayhem"
 	add_child(mayhem)
+	brain = _BRAIN.new()                  # enemy personas, utility tactics and attack turns (AI plan 3-4)
+	brain.run = self
+	add_child(brain)
+	imprevisto = _IMPREVISTO.new()        # one NPC goes off script every 90-120 s (AI plan 5)
+	imprevisto.run = self
+	add_child(imprevisto)
 	var args := OS.get_cmdline_user_args()
 	autoplay = autoplay or force_autoplay or "--autoplay" in args
 	embedded = embedded or force_embedded
@@ -956,7 +966,8 @@ func hostile_near(radius: float, exclude: Node = null) -> bool:
 	if player == null or not is_instance_valid(player):
 		return false
 	for e in enemies:
-		if is_instance_valid(e) and e != exclude and not e.is_wrecked and e.team != player.team and e.team != 4:
+		if is_instance_valid(e) and e != exclude and not e.is_wrecked and e.team != player.team and e.team != 4 \
+				and not e.has_meta("surrendered") and not e.has_meta("deserted"):
 			if e.global_position.distance_to(player.global_position) < radius:
 				return true
 	return false

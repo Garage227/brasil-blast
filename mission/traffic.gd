@@ -129,6 +129,7 @@ func _physics_process(delta: float) -> void:
 			_passed[car] = true
 			Sfx.at("truck_pass", car.global_position, -2.0, 0.08)
 	moods.tick(0.1)
+	_lod(ps)
 	# Following and lane changes.
 	for car in cars:
 		if car.is_wrecked:
@@ -164,6 +165,19 @@ func _physics_process(delta: float) -> void:
 					continue
 			want = minf(want, lead_kmh + clampf((gap - 14.0) * 1.5, -30.0, 15.0))
 		d.cruise_kmh = maxf(0.0, want)
+
+
+## Far traffic steers at a third of the rate (perf budget, AI plan): out past 140 m nobody can
+## see a car hold its line for 50 ms. Anything in a mood stays at full rate.
+const LOD_FAR := 140.0
+
+
+func _lod(_ps: float) -> void:
+	var pp: Vector3 = run.player.global_position
+	for car in cars:
+		if drivers.has(car):
+			var far: bool = car.global_position.distance_to(pp) > LOD_FAR and moods.mood_of(car) == ""
+			(drivers[car] as AIDriver).lod_every = 3 if far else 1
 
 
 func _info_of(car: BBVehicle, info: Array) -> Array:
