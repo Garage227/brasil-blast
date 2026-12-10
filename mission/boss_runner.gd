@@ -127,8 +127,18 @@ func _alive(v: BBVehicle) -> bool:
 
 ## The open hunt: lights on, after you.
 func _hunt(a: AIDriver) -> void:
-	a.mode = "pursue"
 	a.target = run.player
+	a.aim_mult = 0.85                    # a boss shoots straighter than his men (AI plan phase 6)
+	# One pass in three is a PIT at the rear quarter instead of a ram, once it's moving (the same
+	# tactic the brain gives the Major's men and the Radio Patrulha).
+	if _rng.randf() < 0.33 and a.vehicle and a.vehicle.speed > 12.0 and not a.has_meta("blocking"):
+		a.mode = "escort"
+		a.protect = null
+		a.tactic = "pit"
+		a._tac_phase = ""
+		a.tac_side = 0.0
+		return
+	a.mode = "pursue"
 	a.tactic = "ram"
 
 

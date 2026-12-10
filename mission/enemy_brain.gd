@@ -164,6 +164,7 @@ func _physics_process(delta: float) -> void:
 		if _sight_t <= 0.0:
 			_sight_t = 0.5
 			_perceive()
+	_rivals(delta)
 	if squads:
 		_direct()
 	for v: BBVehicle in brains:
@@ -188,6 +189,61 @@ func _persona(v: BBVehicle, a: AIDriver, b: Dictionary, delta: float) -> void:
 	# Nerve under fire: a shaky hand. Skill sharpens it.
 	a.aim_mult = (1.0 + (1.0 - float(b.nerve)) * 0.6 * float(b.get("under_fire", 0.0))) / maxf(0.9, float(b.skill))
 	b.under_fire = maxf(0.0, float(b.get("under_fire", 0.0)) - delta * 0.5)
+
+
+# ------------------------------------------------------------------ rivals (phase 6)
+# Racers with pride (Story Bible): they keep the racing line, block the inside when you come
+# up behind them, and hold a grudge into the next job. A rival you rammed or shot hard gets the
+# flag rixa_<id>: next time it blocks more often and says so at the start. Speed and grip are
+# untouched (the pega band is tuned, Pillar 3); only the line and the attitude change.
+
+const RIVAL_BLOCK_S := 2.2
+const RIVAL_GAP := 6.0
+var _rival := {}                       ## BBVehicle -> {cd, until, hits, said}
+
+
+func _rivals(delta: float) -> void:
+	var p: BBVehicle = run.player
+	for v in run.ai:
+		if not is_instance_valid(v) or v.is_wrecked or run.roles.get(v, "") != "rival":
+			continue
+		var a: AIDriver = run.ai[v]
+		if a.mode != "race" or a.hold:
+			continue
+		var id := str(v.get_meta("driver_id", ""))
+		if not _rival.has(v):
+			var grudge := id != "" and Story.flag("rixa_" + id)
+			_rival[v] = {"cd": 3.0, "until": 0.0, "lane0": a.lane, "hits": 0.0, "grudge": grudge}
+			v.hit_taken.connect(func(amount, _f, by):
+				if Feel.is_player(by) and _rival.has(v):
+					_rival[v].hits += amount
+					if _rival[v].hits > 25.0 and id != "":
+						Story.set_flag("rixa_" + id))
+			if grudge and run.get("hud") and run.hud.has_method("radio"):
+				run.hud.radio(str(run.def.rival_name), "Lembra de mim? Hoje você não passa.")
+		var r: Dictionary = _rival[v]
+		r.cd = float(r.cd) - delta
+		if float(r.until) > 0.0:
+			r.until = float(r.until) - delta
+			var pl: float = a.district.lateral_of(p.global_position, a.district.offset_of(p.global_position))
+			a.lane = clampf(pl, -District.ROAD_HALF + 1.6, District.ROAD_HALF - 1.6)
+			if float(r.until) <= 0.0:
+				a.lane = float(r.lane0)
+			continue
+		if float(r.cd) > 0.0:
+			continue
+		var gap: float = a.district.offset_of(v.global_position) - a.district.offset_of(p.global_position)
+		var closing: float = p.linear_velocity.length() - v.linear_velocity.length()
+		if gap > 3.0 and gap < 25.0 and closing > 1.0:
+			r.until = RIVAL_BLOCK_S
+			r.cd = RIVAL_GAP * (0.6 if r.grudge else 1.0)
+			_note_rival(v)
+
+
+func _note_rival(v: BBVehicle) -> void:
+	var tr = run.get("ai_trace")
+	if tr and tr.has_method("note"):
+		tr.note({"k": "rival", "what": "block", "id": tr._id(v)})
 
 
 # ------------------------------------------------------------------ perception (zones)
