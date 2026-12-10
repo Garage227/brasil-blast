@@ -275,3 +275,24 @@ Loose parts: 24 in the world max, 14 s each.
   rule (the run holds the car and enemies hold fire), so piles can now add up to ~1 extra cut per
   25 s on top of the 12 s full-cam gap. Bends "<=1 cut/min" further for big moments, per Daniel.
 - Test: `tools/pile_test.tscn` (headless, 13 checks).
+
+## 2026-12-10 — rolling hand-off into the cold open, less shake (Daniel playtest)
+- "After opening cutscene players car should be running continuing the chase, not spawned":
+  the cold open (type ambush) starts at 130 km/h along the nose, wheels turning, in the right gear
+  (`BBVehicle.rolling_start`, `RunController.ROLLING_KMH`). The opening's last shot runs the chase at
+  135 km/h, so the cut lands mid-chase. The three chasers already awake come in at 126 km/h on
+  your tail; the ones parked down the road still wake when you get close. The cockpit head's
+  acceleration memory is reset on snap so the hand-off doesn't throw the head. `held_run_test`
+  prints ROLLING player=130 km/h gear=4 chasers=[126, 126, 126].
+- "Car shakes too much". Canon: cockpit is the default view (feel review D1) and weight comes from
+  the sprung head (Phase 1), so jitter is what goes:
+  | knob | was | now |
+  |---|---|---|
+  | cockpit suspension shake (`shake_strength`) | 0.012, unbounded | 0.006, capped at 1.2 cm |
+  | cockpit speed wobble | spd x 0.004 | spd x 0.0015 |
+  | cockpit road buzz | spd² x 0.006 at 97–113 rad/s (aliased to random jitter at 60 fps) | spd² x 0.002 at 41–47 rad/s |
+  | trauma share in the cockpit | 0.5 | 0.35 |
+  | trauma offset / roll at full trauma (all cameras) | 0.35 m / 0.06 rad | 0.22 m / 0.035 rad |
+  | trauma decay | 1.4 /s | 1.8 /s |
+  | head knock impulse / roll, neck damping | 1.7 / 2.5, ζ 0.45 | 1.25 / 1.8, ζ 0.6 |
+  The Options "Tremor" setting (0 / 0.5 / 1) still scales trauma on top.

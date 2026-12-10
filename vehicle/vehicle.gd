@@ -765,6 +765,27 @@ func teleport(xf: Transform3D) -> void:
 	shift_timer = 0.0
 
 
+## Rolling hand-off (Daniel 2026-12-10: "after opening cutscene players car should be running
+## continuing the chase, not spawned"): the car comes in already at `kmh` along its nose, wheels
+## turning with the road, in the gear that speed wants. Call after teleport().
+func rolling_start(kmh: float) -> void:
+	var v := kmh / 3.6
+	var lin := -global_transform.basis.z * v
+	PhysicsServer3D.body_set_state(get_rid(), PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, lin)
+	linear_velocity = lin
+	_prev_local_vel = lin
+	speed = v
+	for w in wheels:
+		w.omega = v / w.radius
+	var t := tuning
+	if t:
+		gear = 1
+		while gear < t.gear_ratios.size() and v / t.wheel_radius * _ratio() * t.final_drive * 60.0 / TAU > t.upshift_rpm * 0.92:
+			gear += 1
+		engine_rpm = road_rpm()
+	shift_timer = 0.0
+
+
 var _lights: Array[Light3D] = []
 
 
