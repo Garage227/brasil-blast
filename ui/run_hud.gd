@@ -492,8 +492,8 @@ func _draw_hud() -> void:
 		if sp == null:
 			continue
 		var role: String = run.roles.get(e, "")
-		var col: Color = {"target": RED, "escort": Color(0.95, 0.5, 0.2), "hunter": Color(0.95, 0.5, 0.2), "police": Color(0.35, 0.55, 1.0), "rival": Color(1, 0.9, 0.2), "brawler": Color(0.95, 0.5, 0.2), "racer": RED}.get(role, WHITE)
-		col.a = clampf(remap(d, 12.0, 45.0, 0.3, 0.85), 0.3, 0.85)
+		var col: Color = _enemy_col(e)
+		col.a = clampf(remap(d, 12.0, 45.0, 0.6, 0.95), 0.6, 0.95)
 		var s := maxf(2.0, 4.5 * k)
 		var p: Vector2 = sp
 		if not p.is_finite() or p.x < -100 or p.y < -100 or p.x > vs.x + 100 or p.y > vs.y + 100:
@@ -524,10 +524,20 @@ func _draw_hud() -> void:
 			if not is_instance_valid(c) or c.is_wrecked:
 				continue
 			var dc := c.global_position.distance_to(v.global_position)
-			if dc > 70.0:
+			var fury := _furious(c)
+			if dc > (160.0 if fury else 70.0):
 				continue
 			var cp: Variant = _project(cam, c.global_position + Vector3.UP * (c.tuning.size.y + 0.6))
 			if cp == null or not (cp as Vector2).is_finite():
+				continue
+			if fury:
+				# A driver who turned on you: a pulsing red-orange chevron with a "!" over the roof.
+				var fp: Vector2 = (cp as Vector2) + Vector2(0, -8 * k)
+				var fs := maxf(3.0, 6.0 * k)
+				var fc := FURY_COL
+				fc.a = 0.7 + 0.3 * sin(Time.get_ticks_msec() * 0.015)
+				_poly(PackedVector2Array([fp + Vector2(-fs, -fs), fp + Vector2(fs, -fs), fp + Vector2(0, fs * 0.6)]), fc)
+				_text(fp + Vector2(-fs, -fs * 3.4), "!", int(16 * k), fc, HORIZONTAL_ALIGNMENT_CENTER, fs * 2.0)
 				continue
 			var cc := CIVIL
 			cc.a = clampf(remap(dc, 10.0, 40.0, 0.2, 0.55), 0.2, 0.55)
@@ -958,7 +968,7 @@ func _mirror_panel(tex: Texture2D, mc: Camera3D, size: Vector2i, r: Rect2, k: fl
 		if not uv.is_finite() or uv.x < 0.0 or uv.x > 1.0 or uv.y < 0.0 or uv.y > 1.0:
 			continue
 		var q := r.position + Vector2((1.0 - uv.x) * r.size.x, uv.y * r.size.y)
-		var ecol: Color = {"target": RED, "escort": Color(0.95, 0.5, 0.2), "hunter": Color(0.95, 0.5, 0.2), "police": Color(0.35, 0.55, 1.0), "rival": Color(1, 0.9, 0.2), "brawler": Color(0.95, 0.5, 0.2), "racer": RED}.get(run.roles.get(e, ""), WHITE)
+		var ecol: Color = _enemy_col(e)
 		var cs := 4.0 * k
 		_poly(PackedVector2Array([q + Vector2(-cs, -cs * 2.2), q + Vector2(cs, -cs * 2.2), q + Vector2(0, -cs * 0.8)]), ecol)
 
@@ -1041,7 +1051,7 @@ func _draw_map(rect: Rect2, k: float) -> void:
 		canvas.draw_circle(to.call(Vector2(gp.x, gp.z)), 4.5 * k, UIStyle.GOOD)
 	for e in run.enemies:
 		if is_instance_valid(e) and not e.is_wrecked:
-			var col: Color = {"target": RED, "escort": Color(0.95, 0.5, 0.2), "hunter": Color(0.95, 0.5, 0.2), "police": Color(0.35, 0.55, 1.0), "rival": Color(1, 0.9, 0.2), "brawler": Color(0.95, 0.5, 0.2), "racer": RED}.get(run.roles.get(e, ""), WHITE)
+			var col: Color = _enemy_col(e)
 			canvas.draw_circle(to.call(Vector2(e.global_position.x, e.global_position.z)), 3.5 * k, col)
 	var pp := run.player.global_position
 	var pc: Vector2 = to.call(Vector2(pp.x, pp.z))
@@ -1297,9 +1307,25 @@ func _abandon() -> void:
 	run.abandon()
 
 
-const ROLE_COL := {"target": Color(0.95, 0.2, 0.12), "escort": Color(0.95, 0.5, 0.2), "hunter": Color(0.95, 0.5, 0.2),
-	"police": Color(0.35, 0.55, 1.0), "rival": Color(1, 0.9, 0.2), "brawler": Color(0.95, 0.5, 0.2),
-	"racer": Color(0.95, 0.2, 0.12), "chaser": Color(0.95, 0.5, 0.2)}
+## Enemies are always red-coded (Daniel, playtest 2026-12-10): the job's target and racers in
+## the bright red, every other hostile in a deeper red. Only a car that left the fight (surrender,
+## desertion) greys out, and crew on the player's side are green.
+const HOSTILE := Color(0.82, 0.10, 0.08)
+const OUT_COL := Color(0.62, 0.62, 0.6)
+const FURY_COL := Color(1.0, 0.25, 0.08)   ## a civilian driver who turned on the player
+
+
+func _enemy_col(e: Node) -> Color:
+	if e is BBVehicle and run.player and (e as BBVehicle).team == run.player.team:
+		return ALLY_COL
+	if e.has_meta("surrendered") or e.has_meta("deserted"):
+		return OUT_COL
+	return RED if String(run.roles.get(e, "")) in ["target", "racer", "boss"] else HOSTILE
+
+
+
+func _furious(c: BBVehicle) -> bool:
+	return run.traffic != null and run.traffic.get("moods") != null and run.traffic.moods.mood_of(c) == "furious"
 
 
 func _hostile(e: BBVehicle) -> bool:
@@ -1318,8 +1344,16 @@ func _draw_threats(cam: Camera3D, vs: Vector2, k: float) -> void:
 	var cone := 0.52 if cockpit else deg_to_rad(cam.fov * 0.5) * 1.15
 	var c := vs * 0.5
 	var pv := run.player.linear_velocity
-	for e in run.enemies:
-		if not _hostile(e):
+	var list: Array = run.enemies.duplicate()
+	if run.traffic:
+		for tc in run.traffic.cars:
+			if is_instance_valid(tc) and not tc.is_wrecked and _furious(tc):
+				list.append(tc)
+	for o in list:
+		if not is_instance_valid(o):
+			continue
+		var e: BBVehicle = o
+		if e.is_wrecked or not (_hostile(e) or _furious(e)):
 			continue
 		var to := e.global_position - run.player.global_position
 		var d := to.length()
@@ -1333,8 +1367,8 @@ func _draw_threats(cam: Camera3D, vs: Vector2, k: float) -> void:
 		var near := clampf(remap(d, THREAT_M, 6.0, 0.0, 1.0), 0.0, 1.0)
 		var hot := closing > 4.0 or d < 10.0
 		var pulse := 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.02) if hot else 1.0
-		var col: Color = ROLE_COL.get(run.roles.get(e, ""), Color(0.95, 0.5, 0.2))
-		col.a = lerpf(0.3, 0.95, near) * pulse
+		var col: Color = FURY_COL if e.team == 4 else _enemy_col(e)
+		col.a = lerpf(0.45, 0.95, near) * pulse
 		var dir := Vector2(sin(b), -cos(b))
 		var p := c + Vector2(dir.x * vs.x * 0.46, dir.y * vs.y * 0.43)
 		var sz := lerpf(9.0, 20.0, near) * k

@@ -153,6 +153,35 @@ func _on_hit(amount: float, _facing: String, attacker: Node, car: BBVehicle) -> 
 		d.avoid_traffic = true
 		d.top_kmh = float(traffic.base_kmh.get(car, 70.0)) + 45.0
 	_honk(car, true)
+	_announce(car)
+
+
+const FURY_BARKS := [
+	["Juca", "Ih, esse aí ficou puto! Tá vindo atrás de você."],
+	["Juca", "O motorista que você amassou tá na sua cola!"],
+	["Juca", "Olha o retrovisor: civil revoltado vindo pra cima!"],
+]
+var _bark_at := -99.0
+
+## Make a driver turning on the player readable: headlights flash, the HUD marks the car (red
+## chevron with "!"), and Juca calls it on the radio (at most every 20 s).
+func _announce(car: BBVehicle) -> void:
+	car.set_lights(true)
+	var tw := car.create_tween()
+	for i in 2:
+		tw.tween_callback(func(): if is_instance_valid(car): car.set_lights(false)).set_delay(0.16)
+		tw.tween_callback(func(): if is_instance_valid(car): car.set_lights(true)).set_delay(0.16)
+	var run: Node = traffic.get("run")
+	if run == null:
+		return
+	tw.tween_callback(func(): if is_instance_valid(car) and run.has_method("lights_on"): car.set_lights(run.lights_on()))
+	if _now - _bark_at < 20.0:
+		return
+	_bark_at = _now
+	var hud: Node = run.get("hud")
+	if hud and hud.has_method("radio"):
+		var b: Array = FURY_BARKS[_rng.randi() % FURY_BARKS.size()]
+		hud.radio(b[0], b[1])
 
 
 ## Every 0.1 s from the owner: timers, hooks, expiry.
