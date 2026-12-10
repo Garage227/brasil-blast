@@ -257,10 +257,10 @@ func _beacon(node: Node3D, i: int) -> OmniLight3D:
 ## recorded engine (the same loops the game drives, CarAudio maps, Game.CARS engine for the named
 ## cars), tyres squeal on the hard lane changes, wind and road roar on the rigs riding with a car.
 ## Engines, tyres, wind and road play on PlayerCar, the siren on Traffic (both under Carros).
-## Mix review 2026-12-09: these levels were set against the old untrimmed buses; the Cars and SFX
-## buses now carry trims of -7.5 and -9 dB (Sfx.TRIM) and story music plays 4 dB lower, so the chase
-## keeps the balance it was tuned to (engines just under the score, siren under the engines).
+## Audio rebuild 2026-12-10: the "cutscene" mix state lifts Cars +5 dB (Sfx.STATES), measured with
+## tools/mix_probe.gd on abertura_akira: engines level with the score, the siren 6 dB under them.
 const MIX_LIFT := 5.0
+const SIREN_LIFT := 5.0
 
 func _audio() -> void:
 	for i in mini(cars.size(), 6):
@@ -519,7 +519,7 @@ func _sound(delta: float) -> void:
 			if c.beacon != null and is_instance_valid(c.node):
 				best = minf(best, eye.distance_to((c.node as Node3D).global_position))
 		# Kept under the engines: a cue of who is chasing, not a lead instrument.
-		_siren.volume_db = clampf(-12.0 - 20.0 * log(maxf(best, 6.0) / 6.0) / log(10.0), -40.0, -12.0) + MIX_LIFT
+		_siren.volume_db = clampf(-12.0 - 20.0 * log(maxf(best, 6.0) / 6.0) / log(10.0), -40.0, -12.0) + MIX_LIFT + SIREN_LIFT
 
 
 func _drive_player(p: AudioStreamPlayer, eye: Vector3, i: int, top_db: float) -> void:

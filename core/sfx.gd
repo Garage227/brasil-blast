@@ -37,16 +37,17 @@ const SLIDER := {"Music": "music_volume", "Cars": "car_volume", "SFX": "sfx_volu
 	"Voice": "voice_volume", "UI": "ui_volume"}
 
 ## The designed mix with every slider at 100 % (measured with tools/mix_probe.gd, docs/AUDIO_MIX.md).
-const TRIM := {"Master": 0.0, "Music": 3.0, "Cars": -4.0, "SFX": -8.0, "Voice": 0.0, "UI": -2.0,
-	"Score": 0.0, "Radio": 0.0, "PlayerCar": 0.0, "Traffic": -5.0, "Weapons": 0.0, "Impacts": 0.0, "World": 0.0}
+## Measured 2026-12-10 (aterro_intercept, porto_cais, lapa_pega autoplay): run ~-18 LUFS on Master.
+const TRIM := {"Master": 0.0, "Music": 5.0, "Cars": -13.0, "SFX": -12.0, "Voice": 0.0, "UI": -2.0,
+	"Score": 0.0, "Radio": 0.0, "PlayerCar": 0.0, "Traffic": -1.0, "Weapons": 0.0, "Impacts": 2.0, "World": 8.0}
 var trim := TRIM.duplicate()
 
 ## Per-state offsets (dB) on top of the trims, faded in over STATE_FADE seconds.
 const STATES := {
-	"menu": {},
+	"menu": {"Music": 4.0},
 	"hub": {"SFX": -2.0},
 	"run": {"Music": -3.0},
-	"cutscene": {},
+	"cutscene": {"Cars": 5.0, "Music": -3.0, "World": 6.0},   # chase cars level with the score (measured, opening)
 	"debrief": {"Cars": -30.0, "SFX": -30.0},
 }
 const STATE_FADE := 0.4
@@ -108,7 +109,7 @@ func _ready() -> void:
 		m.bus = "Score"
 		add_child(m)
 	apply_volumes()
-	get_tree().scene_changed.connect(func(): end_scope())
+	get_tree().scene_changed.connect(func(): end_scope(0.25, 1.0))
 	_warm_queue = _audio_files(DIR) + _audio_files(DIR + "radio/")
 
 
@@ -495,7 +496,9 @@ func _cancel_fade(p: Node) -> void:
 
 ## Stop every positional one-shot and the street beds, with a short fade. Runs, story scenes and
 ## every scene change call it, so nothing from a job follows the player into the debrief.
-func end_scope(fade := 0.25) -> void:
+## `keep_newer` (s): beds started that recently stay (the new scene's _ready lays its beds before
+## SceneTree.scene_changed fires).
+func end_scope(fade := 0.25, keep_newer := 0.0) -> void:
 	for bus in _pools:
 		for p in _pools[bus]:
 			if p.playing:
@@ -504,7 +507,16 @@ func end_scope(fade := 0.25) -> void:
 				tw.tween_property(p, "volume_db", p.volume_db - 40.0, fade)
 				tw.tween_callback(p.stop)
 				p.set_meta("fade", tw)
-	ambience([])
+	var now := Time.get_ticks_msec() / 1000.0
+	var keep: Array[AudioStreamPlayer] = []
+	for a in _amb:
+		if now - float(a.get_meta("t0", 0.0)) < keep_newer:
+			keep.append(a)
+		else:
+			var tw := create_tween()
+			tw.tween_property(a, "volume_db", -60.0, maxf(fade, 0.05))
+			tw.tween_callback(a.queue_free)
+	_amb = keep
 
 
 # --- Beds and emitters ----------------------------------------------------------------------------
@@ -525,6 +537,7 @@ func ambience(names: Array, volumes_db: Array = []) -> void:
 			a.free()
 			continue
 		a.volume_db = -50.0
+		a.set_meta("t0", Time.get_ticks_msec() / 1000.0)
 		add_child(a)
 		a.play(randf() * maxf(a.stream.get_length() - 1.0, 0.0))
 		var target := (float(volumes_db[i]) if i < volumes_db.size() else -12.0) + AMB_LIFT + float(_Cat.entry(names[i]).gain)

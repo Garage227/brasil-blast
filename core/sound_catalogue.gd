@@ -23,7 +23,7 @@ const BUS_DEFAULTS := {
 	"Impacts": {"voices": 5, "prio": 75, "near": 10.0, "far": 320.0},
 	"World": {"voices": 3, "prio": 30, "near": 8.0, "far": 220.0},
 	"PlayerCar": {"voices": 2, "prio": 90, "near": 30.0, "far": 400.0},
-	"Traffic": {"voices": 3, "prio": 50, "near": 6.0, "far": 160.0},
+	"Traffic": {"voices": 3, "prio": 50, "near": 9.0, "far": 180.0},
 	"UI": {"voices": 3, "prio": 50, "near": 1.0, "far": 1.0},
 	"Voice": {"voices": 1, "prio": 99, "near": 1.0, "far": 1.0},
 	"Score": {"voices": 2, "prio": 100, "near": 1.0, "far": 1.0},
@@ -110,7 +110,7 @@ const SOUNDS := {
 	"music_chefe": {"bus": "Score", "loop": true}, "music_chefe_calm": {"bus": "Score", "loop": true},
 	"music_abertura": {"bus": "Score"},
 	# --- UI and radio cues (flat) ---------------------------------------------------------------
-	"ui_click": {"bus": "UI"}, "beep": {"bus": "UI"}, "beep_go": {"bus": "UI"}, "pickup": {"bus": "UI"},
+	"ui_click": {"bus": "UI"}, "beep": {"bus": "UI", "gain": -6.0}, "beep_go": {"bus": "UI", "gain": -8.0}, "pickup": {"bus": "UI"},
 	"phone_ring": {"bus": "UI", "voices": 1}, "tape_in": {"bus": "UI"}, "tape_eject": {"bus": "UI"},
 	"radio_squelch": {"bus": "Voice", "voices": 2, "prio": 90}, "radio_tune": {"bus": "UI"},
 	"radio_dial": {"bus": "UI"}, "radio_on": {"bus": "UI"}, "radio_power": {"bus": "UI"},

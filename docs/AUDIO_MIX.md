@@ -1,72 +1,93 @@
 # Brasil Blast audio mix
 
-The mix reference, set by the mix review on 2026-12-09, Daniel's ask: "check levels and make adjustments to all volumes, review, revise them". Revision 2, the same evening, answered "sounds of cars even at 150% is too low": engine EQ, louder engines, other cars under yours, an eased master compressor.
+Rebuilt from scratch on 2026-12-10 after Daniel's playtest: "volume levels are just random", "we hear audio that stays playing after a mission is done", "tires sound like rolling boxes", and the Opções sliders "just don't work properly". The plan doc is https://claude.ai/artifact/6pR2tPux1mhCFrRptTB7JL. The canon it follows: pillar 1 "Weight and steel" (cars, guns and crashes carry the mix), D2 (guns and wrecks central), D4 (every car its own sound).
 
-Levels are short-term RMS in dBFS, in windows of 0.5 s, measured where each group enters Master, with every Opções slider at 100 %. `tools/mix_probe.gd` makes the measurement:
+## Architecture
 
-```
-godot --headless -s res://tools/mix_probe.gd -- --only=aterro_intercept --secs=70
-godot --headless -s res://tools/mix_probe.gd -- --scene=res://tools/story_preview.tscn --beat=abertura_akira --secs=72
-godot --headless -s res://tools/mix_probe.gd -- --scene=res://ui/hub.tscn --secs=25
-godot --headless -s res://tools/mix_probe.gd -- --scene=res://mission/run.tscn --job=lapa_getaway --autoplay --secs=45
-   (the real flow: run.tscn through GameRoot's SubViewport, as the .exe plays it; adds a PlayerCar line)
-   [--set=car_volume=0.5;...]  [--trim=Cars=-6;Music=4]   (try a balance without editing code)
-```
+- **One catalogue** (`core/sound_catalogue.gd`): every sound's bus, gain, voice limit, priority, near/far distance and whether it loops. Call sites name a sound and add their per-event offset; levels live in one place. A sound missing from the catalogue warns once and plays on Impacts.
+- **One director** (`core/sfx.gd`, autoload `Sfx`): builds the buses from Master in order, owns the voice pools, the mix states, ducking, beds and the scope cleanup.
+- **Loops never play from the pool.** `Sfx.at()` plays a non-looping copy of a looped sound. Loops live on emitters (`Sfx.emitter()`), owned by the node that needs them, so they stop and free with it.
+- **Scope cleanup.** `Sfx.end_scope()` fades out every pool voice and street bed. The run's `_exit_tree`, the debrief, the main menu and every `scene_changed` call it (beds the new scene laid in its first second stay). The car radio is suspended in the debrief.
+- **Voice stealing by priority.** A free voice, else the sound's own oldest copy when it is at its limit, else the oldest voice of lower or equal priority, else the new sound is dropped. Never "slot 0". Sounds beyond their `far` distance from the camera don't take a voice.
+- **Seamless loops by construction.** Engine and tyre loops are cut and crossfaded on a circle (`tools/make_tyre_audio.py`, `tools/fix_loops.py`); music effects run on three copies of the loop and keep the middle one (`tools/make_music.py`), so no cue carries an echo tail past the bar.
 
 ## Buses
 
 | Bus | Sends to | Slider (setting) | Trim (Sfx.TRIM) | Effects | What plays on it |
 |---|---|---|---|---|---|
-| Master | out | Volume geral (`master_volume`, max 100 %) | 0 | glue compressor −8 dB 2.5:1, then hard limiter −1 dB | everything |
-| Music | Master | Música (`music_volume`, max 150 %) | +4 dB | EQ6, on only in a run (`Sfx.set_run_mix`): 32 Hz −4, 100 −2, 1k −3, 3.2k −2 | Score + Radio |
-| Score | Music | (Música) | 0 | none | the score cues, story music, the title theme |
-| Radio | Music | (Música) | 0 | AM/FM band filters, amp −11.5 FM / −5.5 AM | car radio stations, tapes, Sua coleção |
-| SFX | Master | Efeitos (`sfx_volume`, max 150 %) | −9 dB | street slap reverb (wet 0.09) | guns, hits, crashes, panels, glass, explosions, props, street beds, rain, crowds, cutscene beds |
-| Cars | Master | Carros (`car_volume`, max 150 %) | −7 dB | none | tyres, gravel, wind, sirens, gear clunks, backfires, cabin road noise, plus Engines |
-| Engines | Cars | (Carros) | 0 | EQ10 `Sfx.CARS_EQ`: 31 Hz −6, 62 −2, 500 +5, 1k +8, 2k +8, 4k +5, 8k +2 | every engine loop (CarAudio rec and synth layers), cutscene chase engines, helicopter rotor |
-| UI | Master | (Efeitos) | 0 | none | Sfx.ui(): menus, HUD beeps, pickups, squelch, phone, far thunder |
-| Voice | Master | (Efeitos) | 0 | none | radio calls in runs, cutscene voice, extras clips |
+| Master | out | Volume geral (`master_volume`) | 0 | compressor −22 dB 3:1 +6 (on only with Faixa dinâmica = Noite), hard limiter −1 dB | everything |
+| Music | Master | Música (`music_volume`) | +5 | none | Score + Radio |
+| Score | Music | | 0 | EQ6 on only in a run: 32 Hz −4, 100 −2, 1k −3, 3.2k −2 | score cues, story music, title |
+| Radio | Music | | 0 | AM/FM band filters | car radio, tapes, Sua coleção |
+| Cars | Master | Carros (`car_volume`) | −13 | none | PlayerCar + Traffic |
+| PlayerCar | Cars | | 0 | none | your engine, tyres, road, wind |
+| Traffic | Cars | | −1 | none | every other car, sirens, helicopter, passing trucks and trams |
+| SFX | Master | Efeitos (`sfx_volume`) | −12 | none | Weapons + Impacts + World |
+| Weapons | SFX | | 0 | street slap reverb | every gun, cannon, rocket |
+| Impacts | SFX | | +2 | street slap reverb | hits, crashes, panels, glass, explosions, props |
+| World | SFX | | +8 | none | street beds, sea, rain, crowds, story beds |
+| Voice | Master | Vozes (`voice_volume`) | 0 | none | radio calls, cutscene voice, extras clips |
+| UI | Master | Interface (`ui_volume`) | −2 | none | menus, HUD beeps, pickups |
 
-Why the Engines EQ: the recorded engine loops (v8rec and sixrec) carry almost all their energy under 320 Hz. Their mids (320 Hz to 5 kHz) sit 20 dB or more under the lows. Guns and music cover that rumble, and small speakers and headphones drop it, so the engine "reads" quiet at any RMS. The EQ moves 500 Hz–4 kHz to about −13 dB relative, so the engine snarls through the mix.
+Sliders run 0 to 100 %: 100 % is the designed mix, 0 % mutes the group. Nothing goes above 100 %. Settings rev 4 puts every slider back to 100 % once.
 
-Every slider at 100 % gives the designed mix. A slider only moves its group, by the full amount: no compressor sits ahead of a group fader. On 2026-12-09 one did, and at 100 % it squashed the cars by about 9 dB: "car volume is way lower even on 100%". The source audit in `tools/options_audio_test` fails when an audio player has no slider bus.
+**Voice ducking:** while the Voice bus is above −45 dBFS, Music ducks −8 dB and World −4 dB. A close explosion ducks Music −4 dB for 1.2 s.
 
-## Targets and measured levels (revision 2, 2026-12-09, real flow through run.tscn)
+## Mix states (Sfx.set_state)
 
-| Group | Target | aterro_intercept (day, fight) | lapa_getaway (night, cops) | Opening cutscene |
-|---|---|---|---|---|
-| Your engine (cockpit, PlayerCar line) | −16, the loudest bed | −16.7 (p90 −15.4) | −15.8 | n/a |
-| Cars bus total (your car, traffic, cops, tyres, sirens) | −15 | −15.5 | −14.4 (p90 −8.9 with cops alongside) | −20.7 (chase engines, p90 −16) |
-| SFX, gunfight | −17, peaks −1 | −17.3 (p90 −15.9) | n/a | n/a |
-| SFX, street beds only | −30 to −36 | n/a | −31.4 | −35.4 |
-| Music, run score cue (−11 dB, run EQ on) | −24 | −24.2 | −24.3 | n/a |
-| Music, story cue (−11 dB, "once" cues +3) | −21 | n/a | n/a | −21.5 |
-| Music, hub/menu | −21 | n/a | n/a | hub −21.5 |
-| Radio (FM station) | about −22 | n/a | n/a | n/a |
-| UI cues | −28 RMS, peaks −4 to −10 | about −29 | about −28 | n/a |
-| Voice | −18 (no VO takes yet) | n/a | n/a | n/a |
-| Master | −15 to −17; limiter hits under 5 % of windows | −15.8 (4 %) | −15.7 (3 %) | −19.4 |
+| State | Offsets (dB, faded over 0.4 s) | Set by |
+|---|---|---|
+| menu | Music +4 | main menu |
+| hub | SFX −2 | hub, end of a run |
+| run | Music −3, Score EQ on | run start |
+| cutscene | Cars +5, Music −3, World +6 | cutscene player (restores the previous state) |
+| debrief | Cars −30, SFX −30 | debrief |
 
-Revision 1, earlier the same day, measured your engine at −19 to −20 with no EQ. Revision 2 is +3 to +4 dB RMS, and the mids are about 9 dB stronger.
+## Your car (vehicle/car_audio.gd)
 
-## Per-sound levels kept in code
+Every layer is a loop driven by the physics each frame. Your car plays on PlayerCar with almost no distance roll-off; other cars on Traffic with doppler; distant "lite" traffic keeps one engine, roll and skid only.
 
-- Ambience: `Sfx.ambience()` adds `AMB_LIFT` (+12 dB) to the caller's levels. Before the lift, beds sat 35 dB or more under the engines, and a night run had no street sound at all. The callers' relative levels stay as they were: city −14 day / −20 night, traffic −20, sea −21 Aterro / −24 Porto, botequim −29, rain −13, storm −10 / −15.
-- Cutscene chase (`ui/cine_rig.gd`): `MIX_LIFT` is +5 dB on engines, tyres, wind, road and siren, so the levels tuned in PR 5 keep their balance against the new trims. Story stage beds get +7 dB (`ui/story_stage.gd`).
-- CarAudio: other cars' engines sit `_own_db` −6 dB under the player's. Inside the 10 m unit size (max_db +3), a cop's V8 alongside was as loud as your own engine. Siren loop −10 (was −6).
-- Music cue levels:
-  - run score: −11
-  - story: `Story.play_music` default −11, "once" cues +3
-  - title: −12
-  - hub and debrief: −8
-- Radio: Sua coleção plays at −5 dB, because commercial masters run about 5 dB hotter than our stations.
-- Source files: the importer level-matches the SFX cuts to `tools/sfx_ref_levels.json`, so a `volume_db` in code keeps its meaning when a recording is swapped.
+| Layer | Source | Driven by |
+|---|---|---|
+| Engine on/off | recorded loops per engine family (D4) | rpm and throttle load |
+| Roll | road_roll (Firebird interior / Sound Sower pass-by) | speed and the share of wheels on the ground; pitch 0.7–1.3, darker on heavy cars |
+| Cobble | road_cobble | wheels on cobbles |
+| Wet | road_wet (Soundholder wet asphalt) | road wetness |
+| Gravel | skid_gravel | wheels on dirt, sand, grass |
+| Scrub | tyre_scrub (BMW onboard skid, soft part) | slip 0.35 → 0.9 |
+| Skid | tyre_skid (BMW onboard skid) | slip 0.85 → 1.5, paved only |
+| Chirp | tyre_chirp ×4 (BMW exterior launches) | launch wheelspin or brake lock, 1.2 s cooldown |
+| Kerb | kerb_thump (Honda speed bumps) | suspension closing faster than 1.4 m/s, or a landing |
+| Wind | wind (Ivo Vicic Wind 63) | speed, your car only |
 
-## Settings migration
+`tools/tyre_audio_probe.gd` prints every layer against speed and slip in a real run.
 
-`settings_rev` 3 sets `music_volume`, `sfx_volume` and `car_volume` back to 1.0 once, because the old positions were set to fight the old, unbalanced mix. `master_volume` stays as the player set it.
+## Measured (2026-12-10, all sliders 100 %, autoplay through run.tscn)
 
-## Open
+BS.1770 loudness from `tools/mix_probe.gd --dump` + `tools/loudness.py`, mono, so a stereo meter reads about 3 dB higher. Targets: a run near −18 LUFS stereo (−21 here), your engine above the rival and the music, guns on top of the engine, beds audible under everything.
 
-- No voice takes exist yet. When VO lands, measure it against the −18 target.
-- Gunfight levels come from the AI loop driver, which fires almost all the time. A human player's fights are sparser, so expect the SFX median to sit a few dB lower in real play.
+| Scene | Master | Music | Your car | Other cars | Guns | Impacts | World | Voice |
+|---|---|---|---|---|---|---|---|---|
+| aterro_intercept (combat) | −20.7 | −27.3 | −25.7 | −41.7 | −22.5 | −26.4 | −32.9 | −19.3 |
+| porto_cais (zone, wingman) | −20.5 | −27.3 | −24.5 | −35.3 | −23.2 | −25.2 | −33 (est., before the +8 bed trim: −41) | −20.3 |
+| lapa_pega (race) | −22.7 | −26.5 | −25.6 | −30.0 | – | – | −33 (est., before the +8 bed trim: −41) | −23.0 |
+| opening cutscene | −20.6 | −24.8 | −26.6 | siren −32 | – | – | −35 | – |
+| main menu | −22 | −22 | – | – | – | – | – | – |
+| hub | −22.1 | −22.1 | – | – | – | – | – | – |
+
+Leak check: in every job above, nothing from the run was still sounding 1.5 s into the debrief.
+
+```
+godot --headless -s res://tools/mix_probe.gd -- --scene=res://mission/run.tscn --job=aterro_intercept --autoplay --secs=150 --dump=/tmp/mix/a
+python3 tools/loudness.py /tmp/mix/a
+godot --headless -s res://tools/mix_probe.gd -- --scene=res://tools/cine_hitch.tscn --beat=abertura_akira --secs=60 --dump=/tmp/mix/c
+   [--set=car_volume=0.5;...]  [--trim=Cars=-10;Music=4]   (try a balance without editing code)
+godot --headless --path . res://tools/options_audio_test.tscn    (buses, sliders, lifecycle, bus audit)
+python3 tools/fix_loops.py           (seam audit of every looped sound; --fix crossfades)
+```
+
+## Rules
+
+- New sound: add it to `core/sound_catalogue.gd` first (bus, gain, loop), then call it. Loops go through `Sfx.emitter()`, never `Sfx.at()`.
+- Change balance with TRIM or a catalogue gain, then measure; don't stack lifts at call sites.
+- New source: add it to docs/COMPLIANCE.md.
