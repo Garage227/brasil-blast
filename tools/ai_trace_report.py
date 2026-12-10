@@ -60,14 +60,15 @@ def analyse(rows):
     dur = p[-1]["t"] if p else 0.0
 
     # Nearest hostile and hostiles in attack range, per player sample time.
-    by_t = collections.defaultdict(list)
-    for lst in npc.values():
+    # Keyed by NPC id per time, so samples repeated at one time (the countdown holds t at 0) count once.
+    by_t = collections.defaultdict(dict)
+    for nid, lst in npc.items():
         for r in lst:
             if r.get("tm") in (1, 2, 3) and not r.get("wr"):
-                by_t[r["t"]].append(r["d"])
+                by_t[r["t"]][nid] = r["d"]
     near_t, nearest, attackers = [], [], []
     for t in sorted(by_t):
-        ds = by_t[t]
+        ds = list(by_t[t].values())
         near_t.append(t)
         nearest.append(min(ds))
         attackers.append(sum(1 for d in ds if d < ATTACK_M))
