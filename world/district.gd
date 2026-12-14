@@ -283,15 +283,33 @@ func lateral_of(world_pos: Vector3, s: float) -> float:
 var sea_lat := 0.0
 const OOB_LATERAL := ROAD_HALF + WALK + 60.0   ## past the facades on a street with no sea
 const OOB_DROP := 12.0                         ## metres under the road: fell off a ledge or the bridge
+const SEA_DROP := 3.0                          ## metres under the road before a car beside it is in the bay
+
+
+## On the drivable road or its sidewalk (plus a metre of kerb) and not fallen below it: the one
+## place no out-of-bounds rule may fire. Spawns all land here (tools/spawn_sea_test.tscn).
+func on_road(world_pos: Vector3, s := NAN, lat := NAN) -> bool:
+	if is_nan(s):
+		s = offset_of(world_pos)
+	if is_nan(lat):
+		lat = lateral_of(world_pos, s)
+	return absf(lat) <= ROAD_HALF + WALK + 1.0 and world_pos.y > point_at(s).y - SEA_DROP
 
 func out_of_bounds(world_pos: Vector3) -> String:
 	var s := offset_of(world_pos)
 	var road := point_at(s)
 	var lat := lateral_of(world_pos, s)
-	if sea_lat != 0.0 and lat * signf(sea_lat) > absf(sea_lat) + 6.0:
-		return "sea" if world_pos.y < 3.0 else ""      # still falling off a ledge: wait for the splash
-	if district_id == "ponte" and world_pos.y < 0.5:
-		return "sea"
+	# On the road or its sidewalk, at or above the surface: never the sea, whatever the absolute
+	# height (2026-12-14: the Ponte's toll plaza and Niterói landing sit at y = 0, so every car
+	# resting there, the player's included, read as "Caiu no mar!" the moment it spawned).
+	if not on_road(world_pos, s, lat):
+		if sea_lat != 0.0 and lat * signf(sea_lat) > absf(sea_lat) + 6.0:
+			return "sea" if world_pos.y < 3.0 else ""      # still falling off a ledge: wait for the splash
+		# The bridge: the bay is everywhere below the deck. In the water means under the surface
+		# (y < 0.5, the bay sits at -1) AND well below the road, so the plaza ends at sea level
+		# only count once the car has dropped past the water.
+		if district_id == "ponte" and world_pos.y < minf(0.5, road.y - SEA_DROP):
+			return "sea"
 	if world_pos.y < road.y - OOB_DROP and district_id != "ponte":   # off the bridge: fall to the water
 		return "out"
 	var seaward := sea_lat != 0.0 and lat * signf(sea_lat) > 0.0

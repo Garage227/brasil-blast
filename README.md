@@ -501,6 +501,16 @@ godot --headless --fixed-fps 120 res://tools/loop_test.tscn
 godot --headless --fixed-fps 120 res://tools/loop_test.tscn -- --only=lapa_getaway --tries=3
 ```
 
+Spawn-on-ocean audit (2026-12-14): every lane of every district and every zone street is swept, then
+every mission and a joy ride per district is played for a few seconds and every car that spawns
+(player, enemies, rivals, crew, traffic) must not read as "sea" (District/Zone.out_of_bounds) when it
+lands or settles. Run it after touching routes, spawns or the sea rules (~6 min):
+
+```
+godot --headless --fixed-fps 120 res://tools/spawn_sea_test.tscn
+godot --headless --fixed-fps 120 res://tools/spawn_sea_test.tscn -- --only=ponte_gaviao,passeio_ponte --skip-sweep
+```
+
 Results print as a PASS/FAIL table and save to `user://telemetry/autotest_<state>.json`.
 `TUNING_LOG.md` records every change and its result.
 
