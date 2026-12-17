@@ -4,6 +4,9 @@ extends RefCounted
 ## Invented lookalikes only: shapes are generic to their class and era, badges and lettering
 ## are invented. Hero "Ventania SS" fastback, a beetle, a sedan, and a police wagon.
 
+## Look-dev 2026-12-17: the Blender bodies cut door gaps and carry chrome strips as geometry, so
+## the painted door lines and chrome rows (stair-stepped texels at 3440x1440) are skipped.
+static var geo_trim := false
 const GLASS_C := Color(0.17, 0.23, 0.28)
 const CHROME_C := Color(0.86, 0.86, 0.82)
 const SEAL_C := Color(0.045, 0.045, 0.045)     ## window rubber
@@ -167,6 +170,8 @@ static func glass_sdf(spec: Dictionary, w: int, h: int, top: bool) -> ImageTextu
 
 
 static func door_line(spec: Dictionary, pp: PixelPaint, z: float, y0: float, y1: float, col := Color(0.0, 0.0, 0.0)) -> void:
+	if geo_trim:
+		return
 	var x := zx(spec, pp, z)
 	for row in range(yy(spec, pp, y1), yy(spec, pp, y0) + 1):
 		var c := pp.img.get_pixel(x, row)
@@ -183,6 +188,8 @@ static func handle(spec: Dictionary, pp: PixelPaint, z: float, y: float) -> void
 
 ## Chrome strip along the body between z0 and z1 at height y.
 static func trim(spec: Dictionary, pp: PixelPaint, z0: float, z1: float, y: float, thick := 1) -> void:
+	if geo_trim:
+		return
 	var r := yy(spec, pp, y)
 	for x in range(zx(spec, pp, z0), zx(spec, pp, z1) + 1):
 		var z := z_of(spec, pp, x)
@@ -407,7 +414,8 @@ static func beetle_extras(root: Node3D, spec: Dictionary) -> void:
 			LoftCar.part(root, LoftCar.cylinder_x(0.085, 0.06, 12), chrome, Vector3(sx * 0.67, 0.68, -1.50), Vector3(0, PI * 0.5, 0))
 			LoftCar.part(root, LoftCar.cylinder_x(0.07, 0.065, 12), lampm, Vector3(sx * 0.67, 0.68, -1.505), Vector3(0, PI * 0.5, 0))
 		var tail := LoftCar.solid(Color(0.75, 0.06, 0.04), PixelPaint.LAMP)
-		LoftCar.box(root, Vector3(sx * 0.67, 0.68, 1.72), Vector3(0.07, 0.16, 0.05), tail, 0.02)
+		# Tail lamp on the rear wing's skin (it hung 3.7 cm out from the tapering wing, 2026-12-17).
+		LoftCar.box(root, Vector3(sx * (LoftCar.prof(spec.hw, 1.72) * 0.97 + 0.01), 0.68, 1.72), Vector3(0.07, 0.16, 0.05), tail, 0.02)
 	LoftCar.part(root, LoftCar.bar(1.50, 0.07, 0.06, 0.025, 0.06), chrome, Vector3(0, 0.40, -2.02))
 	LoftCar.part(root, LoftCar.bar(1.50, 0.07, 0.06, 0.025, -0.06), chrome, Vector3(0, 0.40, 2.12))
 

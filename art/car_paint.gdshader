@@ -28,6 +28,7 @@ uniform float glass_cut = 0.0;   // 1 = glass is cut out here and drawn by the t
 uniform float burnt = 0.0;       // 1 = burnt-out wreck: soot black, glass gone, lamps dead
 // LOOK-DEV (car final look, 2026-12-06): all 0 = the production look.
 uniform float look_flat = 0.0;   // 1 = faceted: one normal per triangle
+uniform float vpage = 0.0;       // 1 = the mesh names each face's page in COLOR.r (Blender bodies, 2026-12-17): 0 side, 0.5 top, 1 end
 uniform float clearcoat = 0.0;   // fresnel sky reflection on paint
 uniform float ao_low = 0.0;      // darken the sills, arches and underside
 uniform float painted = 0.0;
@@ -136,10 +137,14 @@ float glass_cracks(vec3 p, vec3 an, float amount) {
 
 varying vec3 opos;
 varying vec3 onrm;
+varying float opage;
+varying vec3 ocam;
 
 void vertex() {
 	opos = VERTEX;
 	onrm = NORMAL;
+	opage = COLOR.r;
+	ocam = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 	vec2 grid = max(bb_res * 0.5 / max(bb_snap, 1.0), vec2(1.0));
 	vec4 snapped = clip;
@@ -149,7 +154,22 @@ void vertex() {
 
 void fragment() {
 	vec3 on = FRONT_FACING ? onrm : -onrm;
-	vec3 an = abs(on);
+	// Pick the page by the triangle's own facing, not the interpolated normal: on smooth bodies
+	// (Blender look-dev 2026-12-17) the vertex normals blend across the tumblehome and the page
+	// flipped top/side triangle by triangle, a sawtooth over the glass.
+	// Blender bodies say which page each face reads (vpage): on smooth, dense shells the normal
+	// test flipped top/side triangle by triangle round the roof edge, a sawtooth of glass holes.
+	vec3 pn = on;
+	vec3 an = abs(pn);
+	if (vpage > 0.5) {
+		if (opage < 0.1) {
+			an = vec3(1.0, 0.0, 0.0);
+		} else if (opage < 0.9) {
+			an = vec3(0.0, 1.0, 0.0);
+		} else {
+			an = vec3(0.0, 0.0, 1.0);
+		}
+	}
 	float u_z = (opos.z - z_range.x) / (z_range.y - z_range.x);
 	float v_y = 1.0 - (opos.y - y_range.x) / (y_range.y - y_range.x);
 	vec4 t;
@@ -160,9 +180,9 @@ void fragment() {
 		if (use_sdf.x > 0.5) { t = window_edge(t, top_sdf, vec2(u_z, 0.5 + opos.x / (2.0 * half_w)), 0.024, vec3(0.04), 1.0); }
 	} else if (an.z > an.x * 1.3) {
 		float u_x = 0.5 + opos.x / (2.0 * half_w);
-		t = on.z < 0.0 ? paint_tex(front_tex, vec2(1.0 - u_x, v_y)) : paint_tex(back_tex, vec2(u_x, v_y));
+		t = pn.z < 0.0 ? paint_tex(front_tex, vec2(1.0 - u_x, v_y)) : paint_tex(back_tex, vec2(u_x, v_y));
 	} else {
-		t = on.x > 0.0 ? paint_tex(side_r_tex, vec2(u_z, v_y)) : paint_tex(side_tex, vec2(u_z, v_y));
+		t = pn.x > 0.0 ? paint_tex(side_r_tex, vec2(u_z, v_y)) : paint_tex(side_tex, vec2(u_z, v_y));
 		if (use_sdf.y > 0.5) { t = window_edge(t, side_sdf, vec2(u_z, v_y), 0.016, vec3(0.80, 0.80, 0.77), 0.75); }
 	}
 	float id = t.a;
@@ -361,12 +381,15 @@ void fragment() {
 	if (glass_cut > 0.5) {
 		// Seen from inside the shell (through the glass): the cabin lining, dark vinyl and headliner.
 		vec3 rad = vec3(opos.x / half_w, (opos.y - mix(y_range.x, y_range.y, 0.45)) / (y_range.y - y_range.x), (opos.z - mix(z_range.x, z_range.y, 0.5)) / (z_range.y - z_range.x));
-		if (dot(on, rad) < 0.0) {
+		bool inside = vpage > 0.5 ? dot(on, ocam - opos) < 0.0 : dot(on, rad) < 0.0;
+		if (inside) {
 			float roofy = smoothstep(0.55, 0.8, hy);
 			vec3 lin = mix(vec3(0.075, 0.062, 0.052), vec3(0.20, 0.18, 0.15), roofy);   // seats/doors .. headliner
 			float amb = clamp(dot(bb_horizon, vec3(0.3, 0.59, 0.11)) * 1.6, 0.12, 1.0);
-			ALBEDO = lin * 0.6;
-			EMISSION = lin * 0.35 * amb;
+			// Mostly self-lit (2026-12-17): lit by the sun, the dense smooth roof's inside showed shadow
+			// acne through the windscreen as a sawtooth.
+			ALBEDO = lin * 0.12;
+			EMISSION = lin * 0.75 * amb;
 			ROUGHNESS = 0.9;
 			SPECULAR = 0.1;
 			METALLIC = 0.0;

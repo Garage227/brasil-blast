@@ -6,6 +6,7 @@ extends RefCounted
 ## and lamps as bezel + lens meshes. Faceted on purpose: few sides, hard edges, Bloco look.
 
 static var detail := true   ## look-dev switch: CarArt uses these parts when on
+static var round_sides := 10   ## sides on round lamps; the smooth look-dev (2026-12-17) uses 24
 
 
 # ---------------------------------------------------------------- mesh builder
@@ -207,6 +208,7 @@ static func _box(mb: MB, m: Material, c: Vector3, s: Vector3, _sd := 1.0) -> voi
 ## A round lamp facing -z (nose) or +z (tail): chrome bezel ring with depth, a recessed
 ## reflector cup and a faceted domed lens. `c` is the lens centre on the body face.
 static func lamp(mb: MB, c: Vector3, r: float, lens_col: Color, facing := -1.0, sides := 10) -> void:
+	sides = maxi(sides, round_sides)
 	var chrome := LoftCar.solid(Color(0.82, 0.82, 0.80), PixelPaint.CHROME)
 	var cup := LoftCar.solid(Color(0.55, 0.55, 0.52), PixelPaint.CHROME)
 	var lens := LoftCar.solid(lens_col, PixelPaint.LAMP)
@@ -358,12 +360,14 @@ static func ends(root: Node3D, spec: Dictionary) -> void:
 			box(mb, chrome, Vector3(cx, (y0 + y1) * 0.5, zf + 0.008), Vector3(wx, 0.022, 0.03))
 		"emblem":
 			for i in 3:
-				box(mb, slat, Vector3(0, y0 + 0.02 + float(i) * 0.04, zn - 0.02), Vector3(1.0, 0.018, 0.02))
-			lamp(mb, Vector3(0, y1, zn - 0.01), 0.07, Color(0.75, 0.75, 0.72), -1.0, 10)
+				box(mb, slat, Vector3(0, y0 + 0.02 + float(i) * 0.04, zn - 0.006), Vector3(1.0, 0.018, 0.02))
+			lamp(mb, Vector3(0, y1, zn + 0.004), 0.07, Color(0.75, 0.75, 0.72), -1.0, 10)
 	var hy := float(spec.get("head_y", 0.63))
 	var hr := float(spec.get("head_r", 3.0)) / 64.0 * 2.0 * float(spec.get("tex_hw", 0.95)) * 0.95
 	for hx in spec.get("head_x", [8.5, 16.5, 47.5, 55.5]):
-		lamp(mb, Vector3(_px(spec, float(hx)), hy, zf + 0.012), hr, Color(1.0, 0.95, 0.78), -1.0, 10)
+		# Lens set into the nose face, bezel standing proud of it (2026-12-17: at zf + 0.012 the whole
+		# lamp hung 3.3 cm in front of the body on the sedan family).
+		lamp(mb, Vector3(_px(spec, float(hx)), hy, zn + 0.004), hr, Color(1.0, 0.95, 0.78), -1.0, 10)
 	if spec.has("badge") and g != "none":
 		box(mb, LoftCar.solid(spec.badge, PixelPaint.CHROME), Vector3(0, hy + 0.005, zf - 0.004), Vector3(0.08, 0.055, 0.02))
 	var iy := float(spec.get("ind_y", 0.33))
@@ -388,7 +392,7 @@ static func ends(root: Node3D, spec: Dictionary) -> void:
 				box(mb, red, Vector3(_px(spec, float(tx)), tm, zt + 0.016), Vector3(0.30, (ty.y - ty.x) * 0.7, 0.012))
 		"round":
 			for tx in spec.get("tail_x", [8.5, 55.5]):
-				lamp(mb, Vector3(_px(spec, float(tx)), tm, zt), 0.10, Color(0.78, 0.06, 0.04), 1.0, 10)
+				lamp(mb, Vector3(_px(spec, float(tx)), tm, zb - 0.004), 0.10, Color(0.78, 0.06, 0.04), 1.0, 10)
 		"tall":
 			for tx in spec.get("tail_x", [3, 60]):
 				var x := _px(spec, float(tx))
@@ -404,8 +408,8 @@ static func ends(root: Node3D, spec: Dictionary) -> void:
 		var ph := 9.5 / float(spec.get("tex_rows", 64)) * float(spec.tex_h) * float(spec.get("tex_rows", 64)) / 64.0
 		ph = clampf(ph, 0.11, 0.17)
 		if skin_m:
-			box(mb, skin_m, Vector3(0, py, zn - 0.022), Vector3(pw, ph, 0.03))
-			box(mb, skin_m, Vector3(0, py, zb + 0.022), Vector3(pw, ph, 0.03))
+			box(mb, skin_m, Vector3(0, py, zn - 0.013), Vector3(pw, ph, 0.03))
+			box(mb, skin_m, Vector3(0, py, zb + 0.013), Vector3(pw, ph, 0.03))
 		box(mb, chrome, Vector3(0, py + ph * 0.5 + 0.02, zb + 0.03), Vector3(pw * 0.5, 0.03, 0.05))
 	# ---- rear engine hatch (bus, van): framed louvre panel with handles
 	if spec.has("rear_hatch"):
@@ -419,9 +423,9 @@ static func ends(root: Node3D, spec: Dictionary) -> void:
 		var nl := int((rh.z - rh.y - 0.12) / 0.045)
 		for i in nl:
 			var y := rh.z - 0.08 - float(i) * 0.045
-			box(mb, dark, Vector3(0, y, zh + 0.015), Vector3(rh.x * 1.3, 0.022, 0.03))
+			box(mb, dark, Vector3(0, y, zh + 0.004), Vector3(rh.x * 1.3, 0.022, 0.03))
 		for sx: float in [-1.0, 1.0]:
-			box(mb, chrome, Vector3(sx * rh.x * 0.75, rh.y + 0.06, zh + 0.02), Vector3(0.10, 0.025, 0.035))
+			box(mb, chrome, Vector3(sx * rh.x * 0.75, rh.y + 0.06, zh + 0.006), Vector3(0.10, 0.025, 0.035))
 	var mi := MeshInstance3D.new()
 	mi.name = "Ends"
 	mi.mesh = mb.commit()
@@ -563,6 +567,11 @@ static func bed_parts(root: Node3D, spec: Dictionary) -> void:
 		var x := s * tw
 		LoftCar.box(root, Vector3(x, 2.0 * r + 0.08, ax), Vector3(float(spec.wheel_w) + 0.12, 0.04, 2.0 * r + 0.2), mud, 0.01)
 		LoftCar.box(root, Vector3(x, r + 0.42, ax + r + 0.12), Vector3(float(spec.wheel_w) + 0.12, 0.62, 0.02), mud, 0.0)
+		# Brackets up to the chassis rail: the guards hung 14 cm under the deck on nothing (2026-12-17).
+		for bz: float in [ax - r * 0.6, ax + r * 0.6]:
+			var bx := lerpf(x, s * 0.45, 0.5)
+			LoftCar.box(root, Vector3(bx, (2.0 * r + 0.08 + rail_y) * 0.5, bz), Vector3(absf(x - s * 0.45) + 0.06, 0.04, 0.04), dark, 0.0)
+			LoftCar.box(root, Vector3(x, (2.0 * r + 0.08 + rail_y) * 0.5, bz), Vector3(0.04, rail_y - 2.0 * r - 0.06, 0.04), dark, 0.0)
 	LoftCar.part(root, LoftCar.cylinder_x(0.22, 0.75, 12), LoftCar.solid(Color(0.55, 0.55, 0.52), PixelPaint.CHROME), Vector3(-0.72, f - 0.42, z0 + 0.9), Vector3(0, PI * 0.5, 0))
 	LoftCar.box(root, Vector3(0.70, f - 0.38, z0 + 1.0), Vector3(0.40, 0.36, 0.7), LoftCar.solid(Color(0.20, 0.22, 0.20)), 0.02)
 	LoftCar.part(root, LoftCar.cylinder_x(r * 0.95, float(spec.wheel_w), 14), dark, Vector3(0, f - 0.26, z1 - 0.9), Vector3(0, 0, PI * 0.5))
