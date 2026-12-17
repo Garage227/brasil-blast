@@ -874,7 +874,8 @@ func _ld_shell(g: float) -> void:
 ## Three dials in the binnacle on named markers (-Z toward the driver's eye, origin = needle
 ## pivot): gauge_speed, gauge_tach, gauge_fuel_temp. The live speed and rpm needles ride on them.
 func _ld_gauges(_g: float) -> void:
-	var dials := [["gauge_speed", -0.475, 0.043, "speedo"], ["gauge_tach", -0.37, 0.043, "tacho"], ["gauge_fuel_temp", -0.272, 0.034, ""]]
+	# Family A (HUD thread, 2026-12-17): tach | speed | fuel-temp, the speedo centred on the eye and larger.
+	var dials := [["gauge_tach", -0.475, 0.040, "tacho"], ["gauge_speed", -0.37, 0.048, "speedo"], ["gauge_fuel_temp", -0.272, 0.034, ""]]
 	for d in dials:
 		var c := Vector3(d[1], _ld_cy, -0.612)
 		var mk := Marker3D.new()
