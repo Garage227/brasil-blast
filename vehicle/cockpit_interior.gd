@@ -108,8 +108,13 @@ func _ready() -> void:
 		_box(Vector3(x + 0.008, g + 0.869, -0.603), Vector3(0.022, 0.004, 0.002), Color(0.75, 0.08, 0.05), Basis(Vector3.BACK, 0.5))
 	# Steering column with its shroud.
 	_use("flat")
-	_beam(Vector3(-0.38, g + 0.70, -0.66), Vector3(-0.38, g + 0.86, -0.38), 0.06, BLACK)
-	_beam(Vector3(-0.38, g + 0.72, -0.64), Vector3(-0.38, g + 0.79, -0.52), 0.10, VINYL.darkened(0.3))
+	if lookdev == 0:
+		_beam(Vector3(-0.38, g + 0.70, -0.66), Vector3(-0.38, g + 0.86, -0.38), 0.06, BLACK)
+		_beam(Vector3(-0.38, g + 0.72, -0.64), Vector3(-0.38, g + 0.79, -0.52), 0.10, VINYL.darkened(0.3))
+	else:
+		# Column up to the raised wheel (look-dev: wheel centre g+0.95, facing the eye).
+		_beam(Vector3(-0.38, g + 0.74, -0.66), Vector3(-0.38, g + 0.93, -0.37), 0.055, BLACK)
+		_beam(Vector3(-0.38, g + 0.76, -0.64), Vector3(-0.38, g + 0.85, -0.49), 0.10, VINYL.darkened(0.3))
 	# Footwell: firewall, carpeted floor and tunnel, pedals.
 	_use("carpet")
 	_box(Vector3(0, g + 0.44, -0.96), Vector3(1.62, 0.30, 0.04), CARPET)
@@ -212,6 +217,11 @@ func _ready() -> void:
 	var tilt := Node3D.new()
 	tilt.position = Vector3(-0.38, g + 0.87, -0.36)
 	tilt.basis = Basis(Vector3.RIGHT, deg_to_rad(-27))
+	if lookdev > 0:
+		# Higher, and square to the driver's eye, so it reads round (Daniel 2026-12-17: "low,
+		# perspective makes it look oval"). The dials show through its upper half.
+		tilt.position = Vector3(-0.38, g + 0.95, -0.34)
+		tilt.basis = Basis.looking_at((tilt.position - EYE).normalized(), Vector3.UP)   # +Z (the wheel face) to the eye
 	add_child(tilt)
 	wheel_spin = Node3D.new()
 	tilt.add_child(wheel_spin)
@@ -951,7 +961,7 @@ func _ld_wheel() -> Node3D:
 		hrows.append(row)
 	_grid(pick.call(Color(0.07, 0.065, 0.06), 9), hrows)
 	_obox(pick.call(Color(0.9, 0.72, 0.2), 10), Transform3D(Basis(), Vector3(0, 0, 0.042)), Vector3(0.03, 0.018, 0.003), Color(0.9, 0.72, 0.2))
-	_obox(pick.call(Color(0.85, 0.70, 0.15), 11), Transform3D(Basis(), Vector3(0, R, 0.0)), Vector3(0.018, 0.034, 0.038), Color(0.85, 0.70, 0.15))
+	_obox(pick.call(Color(0.85, 0.70, 0.15), 11), Transform3D(Basis(), Vector3(0, R, 0.0)), Vector3(0.016, 0.03, 0.036), Color(0.85, 0.70, 0.15))
 	for id in sts:
 		var st := sts[id][0] as SurfaceTool
 		st.generate_normals()

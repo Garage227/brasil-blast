@@ -140,6 +140,7 @@ varying vec3 opos;
 varying vec3 onrm;
 varying float opage;
 varying float opillar;
+varying float oshut;
 varying vec3 ocam;
 
 void vertex() {
@@ -147,6 +148,7 @@ void vertex() {
 	onrm = NORMAL;
 	opage = COLOR.r;
 	opillar = COLOR.g;
+	oshut = COLOR.b;
 	ocam = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 	vec2 grid = max(bb_res * 0.5 / max(bb_snap, 1.0), vec2(1.0));
@@ -189,6 +191,7 @@ void fragment() {
 		if (use_sdf.y > 0.5) { t = window_edge(t, side_sdf, vec2(u_z, v_y), 0.016, vec3(0.80, 0.80, 0.77), 0.75); }
 	}
 	if (vpage > 0.5 && opillar > 0.5) { t = vec4(pillar_col, 1.0); }
+	if (vpage > 0.5 && oshut > 0.5) { t.rgb *= 0.10; }   // shut-line groove faces
 	float id = t.a;
 	float hy0 = clamp((opos.y - y_range.x) / (y_range.y - y_range.x), 0.0, 1.0);
 	vec3 burn_glow = vec3(0.0);

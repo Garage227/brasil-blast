@@ -270,25 +270,32 @@ static func hero_front(root: Node3D, spec: Dictionary) -> void:
 	var y1 := 0.72
 	var x1 := 0.80
 	var zf := zn - 0.05                          # grille box front plane
+	# Look-dev (Blender body, geo_trim): the grille and lamps sit IN an opening in the nose
+	# (I'76 sets them into the body), inside the nose's own width.
+	var ld := CarSpecs.geo_trim
+	var k := 0.8 if ld else 1.0
+	if ld:
+		x1 = 0.70
+		zf = zn + 0.005
 	# Black grille box set into the nose, its floor and walls visible through the bars.
-	box(mb, black, Vector3(0, (y0 + y1) * 0.5, zn - 0.02), Vector3(x1 * 2.0, y1 - y0, 0.04))
+	box(mb, black, Vector3(0, (y0 + y1) * 0.5, zf + 0.03), Vector3(x1 * 2.0, y1 - y0, 0.04))
 	# Chrome surround: top, bottom and end frames standing proud of the box.
 	box(mb, chrome, Vector3(0, y1 + 0.012, zf + 0.005), Vector3(x1 * 2.0 + 0.04, 0.024, 0.05))
 	box(mb, chrome, Vector3(0, y0 - 0.010, zf + 0.005), Vector3(x1 * 2.0 + 0.04, 0.02, 0.05))
 	for sx in [-1.0, 1.0]:
 		box(mb, chrome, Vector3(sx * (x1 + 0.01), (y0 + y1) * 0.5, zf + 0.005), Vector3(0.024, y1 - y0 + 0.04, 0.05))
 		# Divider between the lamps and the centre grille.
-		box(mb, chrome, Vector3(sx * 0.335, (y0 + y1) * 0.5, zf + 0.012), Vector3(0.018, y1 - y0, 0.035))
+		box(mb, chrome, Vector3(sx * 0.335 * (0.866 if ld else 1.0), (y0 + y1) * 0.5, zf + 0.012), Vector3(0.018, y1 - y0, 0.035))
 	# Centre grille: four horizontal bars and a few vertical slats behind them.
 	for y in [0.685, 0.640, 0.595, 0.550]:
-		box(mb, chrome, Vector3(0, y, zf + 0.018), Vector3(0.65, 0.014, 0.02))
+		box(mb, chrome, Vector3(0, y, zf + 0.018), Vector3(0.65 * k, 0.014, 0.02))
 	for x in [-0.24, -0.12, 0.0, 0.12, 0.24]:
-		box(mb, LoftCar.solid(Color(0.10, 0.10, 0.10)), Vector3(x, (y0 + y1) * 0.5, zf + 0.03), Vector3(0.012, y1 - y0 - 0.02, 0.03))
+		box(mb, LoftCar.solid(Color(0.10, 0.10, 0.10)), Vector3(x * k, (y0 + y1) * 0.5, zf + 0.03), Vector3(0.012, y1 - y0 - 0.02, 0.03))
 	# Badge.
 	box(mb, gold, Vector3(0, 0.62, zf - 0.002), Vector3(0.09, 0.06, 0.02))
 	box(mb, LoftCar.solid(Color(0.8, 0.1, 0.05)), Vector3(0, 0.62, zf - 0.013), Vector3(0.04, 0.022, 0.004))
 	# Quad lamps.
-	for x in [-0.70, -0.47, 0.47, 0.70]:
+	for x in ([-0.60, -0.40, 0.40, 0.60] if ld else [-0.70, -0.47, 0.47, 0.70]):
 		lamp(mb, Vector3(x, 0.612, zf + 0.012), 0.072, Color(1.0, 0.95, 0.78), -1.0, 10)
 	# Parking lamps under the bumper.
 	for sx in [-1.0, 1.0]:
@@ -466,9 +473,14 @@ static func hero_back(root: Node3D, spec: Dictionary) -> void:
 	var black := LoftCar.solid(Color(0.02, 0.02, 0.02))
 	var red := LoftCar.solid(Color(0.78, 0.06, 0.04), PixelPaint.LAMP)
 	var zt: float = float(spec.z.y) + 0.012
-	box(mb, black, Vector3(0, 0.64, zt), Vector3(1.72, 0.20, 0.02))
-	for tx in [9, 21, 42, 54]:
-		var x := _px(spec, float(tx))
+	var ld := CarSpecs.geo_trim                  # look-dev: lamp panel set into the tail opening
+	if ld:
+		zt = float(spec.z.y) - 0.04
+	box(mb, black, Vector3(0, 0.64, zt), Vector3(1.46 if ld else 1.72, 0.20, 0.02))
+	for i in 4:
+		var x := _px(spec, float([9, 21, 42, 54][i]))
+		if ld:
+			x = [-0.56, -0.23, 0.23, 0.56][i]
 		box(mb, chrome, Vector3(x, 0.64, zt + 0.012), Vector3(0.33, 0.15, 0.03))
 		box(mb, red, Vector3(x, 0.64, zt + 0.03), Vector3(0.29, 0.11, 0.012))
 		box(mb, LoftCar.solid(Color(0.5, 0.03, 0.02), PixelPaint.LAMP), Vector3(x, 0.64, zt + 0.037), Vector3(0.29, 0.012, 0.004))

@@ -282,10 +282,10 @@ static func hero_paint(spec: Dictionary) -> Dictionary:
 	top.vline(zx(spec, top, -0.96), xf(spec, top, -0.55), xf(spec, top, 0.55), BLACK.lightened(0.08))   # cowl vent, solid
 	# Front: black grille with chrome bars, quad lamps, centre badge, plate.
 	var front := PixelPaint.new(64, 80, paint, PixelPaint.PAINT, 76)
-	front.rect(4, yy(spec, front, 0.76), 59, yy(spec, front, 0.50), BLACK)
+	front.rect(8 if geo_trim else 4, yy(spec, front, 0.76), 56 if geo_trim else 59, yy(spec, front, 0.50), BLACK)
 	for y in [0.70, 0.64, 0.58, 0.53]:
 		front.hline(16, 47, yy(spec, front, y), Color(0.55, 0.55, 0.52), PixelPaint.CHROME)
-	for cx in [8.5, 16.5, 47.5, 55.5]:
+	for cx in ([11.8, 18.5, 45.5, 52.2] if geo_trim else [8.5, 16.5, 47.5, 55.5]):
 		lamp(front, cx, yy(spec, front, 0.63), 3.0, Color(1.0, 0.95, 0.75))
 	front.rect(29, yy(spec, front, 0.67), 34, yy(spec, front, 0.60), Color(0.9, 0.72, 0.2), PixelPaint.CHROME)
 	front.px(31, yy(spec, front, 0.64), Color(0.8, 0.1, 0.05))
@@ -295,8 +295,8 @@ static func hero_paint(spec: Dictionary) -> Dictionary:
 	front.plate(32, yy(spec, front, 0.30), "VT-1974")
 	# Back: tail panel, four lamps in chrome bezels, plate, fuel filler.
 	var back := PixelPaint.new(64, 80, paint, PixelPaint.PAINT, 77)
-	back.rect(4, yy(spec, back, 0.74), 59, yy(spec, back, 0.54), BLACK)
-	for cx in [9, 21, 42, 54]:
+	back.rect(7 if geo_trim else 4, yy(spec, back, 0.74), 57 if geo_trim else 59, yy(spec, back, 0.54), BLACK)
+	for cx in ([14, 24, 40, 50] if geo_trim else [9, 21, 42, 54]):
 		back.rect(cx - 5, yy(spec, back, 0.71), cx + 5, yy(spec, back, 0.57), CHROME_C, PixelPaint.CHROME)
 		back.rect(cx - 4, yy(spec, back, 0.70), cx + 4, yy(spec, back, 0.58), Color(0.78, 0.06, 0.04), PixelPaint.LAMP)
 		back.hline(cx - 4, cx + 4, yy(spec, back, 0.64), Color(0.5, 0.03, 0.02), PixelPaint.LAMP)

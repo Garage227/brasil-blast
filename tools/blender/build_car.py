@@ -69,8 +69,12 @@ class Car:
         self.door_y = extra.get("door_y", [0.32, 0.90])
         self.bonnet = extra.get("bonnet")      # [z0, z1]
         self.boot = extra.get("boot")
-        self.gap = 0.004 if style == "smooth" else 0.006
-        self.gap_w = 0.004 if style == "smooth" else 0.006
+        # Shut lines: a V groove gap_w wide and gap deep. v3 (Daniel 2026-12-17: panels "tucked in
+        # a recess"): 8 mm wide, 12 mm deep, so every lid and door reads as set into the body.
+        self.gap = extra.get("gap", 0.012)
+        self.gap_w = extra.get("gap_w", 0.008)
+        self.nose_open = extra.get("nose_open")    # [half width, y0, y1, depth]: grille + lamps set in
+        self.tail_open = extra.get("tail_open")
         self.hips = extra.get("hips", 0.012)
         self.panels = extra.get("panels", True)      # bonnet, boot, doors as their own objects
         self.pillar = extra.get("pillar", True)
@@ -279,10 +283,26 @@ def build(car):
             return "PanelDoor" + side
         return "Body"
 
-    def page(bm, f, pg, pillar=0.0):
+    def page(bm, f, pg, pillar=0.0, shut=0.0):
         lay = bm.loops.layers.float_color["Page"]
         for l in f.loops:
-            l[lay] = (pg, pillar, 0.0, 1.0)
+            l[lay] = (pg, pillar, shut, 1.0)
+
+    def is_shut(up, lo, zm, ys, ax):
+        """Faces inside a shut-line groove (COLOR.b): the car shader draws them near black, so
+        the gap round every door and lid reads like I'76's drawn panel lines, with real depth."""
+        if up or not panels:
+            return False
+        hw2 = car.gap_w * 0.5 + 1e-4
+        for d in car.doors:
+            if abs(zm - d) < hw2 and min(ys) >= car.door_y[0] - 0.002 and max(ys) <= car.door_y[1] + 0.05 and min(ax) > 0.6:
+                return True
+        for e in ([car.bonnet[1]] if car.bonnet else []) + ([car.boot[0]] if car.boot else []):
+            if abs(zm - e) < hw2 and lo >= i_groove:
+                return True
+        if (car.in_range(car.bonnet, zm) or car.in_range(car.boot, zm)) and i_groove - 1 <= lo <= i_groove:
+            return True
+        return False
 
     def vert(bm, key, co):
         k = (id(bm), key)
@@ -319,11 +339,16 @@ def build(car):
                     pillar = 1.0
             else:
                 pg = 0.5 if (lo >= i_shoulder or lo == 0) else 0.0
-            page(bm, f, pg, pillar)
-    # Caps: nose and tail, fanned from the centre.
+            page(bm, f, pg, pillar, 1.0 if is_shut(up, lo, zm, ys, ax) else 0.0)
+    # Caps: nose and tail, fanned from the centre, or with an opening (grille, lamp panel) that
+    # steps back into a dark cavity, as I'76 sets its grilles and lamps into the body.
     bm = objs["Body"][1]
-    for ri, flip in ((0, True), (len(rings) - 1, False)):
+    for ri, flip, opening in ((0, True, car.nose_open), (len(rings) - 1, False, car.tail_open)):
         ring = rings[ri]
+        if opening:
+            _cap_with_opening(car, bm, obj("BlackCavity"), ring, [vert(bm, (ri, k), ring[k]) for k in range(m)],
+                              opening, flip, lambda f: page(bm, f, 1.0))
+            continue
         cen = tuple(sum(p[j] for p in ring) / m for j in range(3))
         c = bm.verts.new(g2b(cen))
         for k in range(m):
@@ -352,6 +377,70 @@ def build(car):
         ob.data.color_attributes.active_color_name = "Page"
         ob.data.color_attributes.render_color_index = ob.data.color_attributes.active_color_index
     return {n: o for n, (o, _) in objs.items()}
+
+
+def _cap_with_opening(car, bm, cav, ring, ring_v, opening, flip, pager):
+    """End cap whose middle is a rectangular opening: quads from the outline in to the opening
+    (sampled at the same angles round the opening centre, corners snapped), then the opening's
+    walls and floor going `depth` into the body, dark."""
+    hx, y0, y1, depth = opening
+    z = ring[0][2]
+    sgn = 1.0 if flip else -1.0                 # into the body
+    cy = (y0 + y1) * 0.5
+    hy = (y1 - y0) * 0.5
+    m = len(ring)
+    rect = []
+    for (x, y, _z) in ring:
+        dx, dy = x, y - cy
+        t = min(hx / abs(dx) if abs(dx) > 1e-6 else 1e9, hy / abs(dy) if abs(dy) > 1e-6 else 1e9)
+        rect.append([dx * t, cy + dy * t])
+    for cx_, cy_ in ((hx, y1), (-hx, y1), (-hx, y0), (hx, y0)):
+        best = min(range(m), key=lambda i: (rect[i][0] - cx_) ** 2 + (rect[i][1] - cy_) ** 2)
+        rect[best] = [cx_, cy_]
+    rv = [bm.verts.new(g2b((x, y, z))) for (x, y) in rect]
+    for k in range(m):
+        k2 = (k + 1) % m
+        q = (ring_v[k], ring_v[k2], rv[k2], rv[k])
+        try:
+            f = bm.faces.new(q if not flip else tuple(reversed(q)))
+            pager(f)
+        except ValueError:
+            pass
+    # Walls and floor (own vertices, in the dark cavity object).
+    a = [cav.verts.new(g2b((x, y, z))) for (x, y) in rect]
+    b = [cav.verts.new(g2b((x, y, z + sgn * depth))) for (x, y) in rect]
+    for k in range(m):
+        k2 = (k + 1) % m
+        try:
+            cav.faces.new((a[k], a[k2], b[k2], b[k]))
+        except ValueError:
+            pass
+    c = cav.verts.new(g2b((0.0, cy, z + sgn * depth)))
+    for k in range(m):
+        try:
+            cav.faces.new((c, b[k], b[(k + 1) % m]))
+        except ValueError:
+            pass
+
+
+def recess_backings(objs):
+    """Under every movable panel, a dark inner skin 3 cm in: a lost door or bonnet shows a
+    recess and structure, not a hole through the car."""
+    out = []
+    for name in [n for n in objs if n.startswith("Panel")]:
+        src = objs[name]
+        me = src.data.copy()
+        ob = bpy.data.objects.new("BlackRecess" + name[5:], me)
+        bpy.context.scene.collection.objects.link(ob)
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.normal_update()
+        for v in bm.verts:
+            v.co -= v.normal * 0.03
+        bm.to_mesh(me)
+        bm.free()
+        out.append(ob)
+    return out
 
 
 def arch_lips(car, bm):
@@ -633,6 +722,8 @@ def main():
         for ob in bumpers(car, extra):
             objs[ob.name] = ob
     for ob in exhausts(car, extra):
+        objs[ob.name] = ob
+    for ob in recess_backings(objs):
         objs[ob.name] = ob
     finish(objs, a.style)
     tris = 0
