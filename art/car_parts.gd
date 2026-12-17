@@ -33,6 +33,27 @@ class MB:
 		for v in [a, b, c]:
 			s.add_vertex(v)
 
+	## A triangle with its own corner normals (smooth tubes, look-dev 2026-12-17).
+	func tri_n(m: Material, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3) -> void:
+		var n := (c - a).cross(b - a)
+		if n.dot(na + nb + nc) < 0.0:
+			var t := b
+			b = c
+			c = t
+			var tn := nb
+			nb = nc
+			nc = tn
+		if n.length_squared() < 1e-14:
+			return
+		if not surf.has(m):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			surf[m] = st
+		var s: SurfaceTool = surf[m]
+		for vn in [[a, na], [b, nb], [c, nc]]:
+			s.set_normal((vn[1] as Vector3).normalized())
+			s.add_vertex(vn[0])
+
 	func quad(m: Material, a: Vector3, b: Vector3, c: Vector3, d: Vector3, out: Vector3) -> void:
 		tri(m, a, b, c, out)
 		tri(m, a, c, d, out)

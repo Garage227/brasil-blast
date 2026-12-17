@@ -40,8 +40,10 @@ func _ready() -> void:
 	_studio()
 	if body_glb != "":
 		CarSpecs.geo_trim = true
+		GunArt.chamfer = 0.006
 		if flat == 0:
 			CarParts.round_sides = 24
+			GunArt.fine = true
 	if glb_dir != "":
 		await _export_glbs()
 	else:
