@@ -117,6 +117,7 @@ float glass_cracks(vec3 p, vec3 an, float amount) {
 
 varying vec3 opos;
 varying float opage;
+varying float opillar;
 varying vec3 ocam;
 varying vec3 onrm;
 
@@ -124,6 +125,7 @@ void vertex() {
 	opos = VERTEX;
 	onrm = NORMAL;
 	opage = COLOR.r;
+	opillar = COLOR.g;
 	ocam = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 	vec2 grid = max(bb_res * 0.5 / max(bb_snap, 1.0), vec2(1.0));
@@ -159,7 +161,7 @@ void fragment() {
 		t = on.x > 0.0 ? paint_tex(side_r_tex, vec2(u_z, v_y)) : paint_tex(side_tex, vec2(u_z, v_y));
 		if (use_sdf.y > 0.5) { t = window_edge(t, side_sdf, vec2(u_z, v_y), 0.016, vec3(0.80, 0.80, 0.77), 0.75); }
 	}
-	if (t.a <= 0.37 || t.a > 0.62 || burnt > 0.5) {
+	if (t.a <= 0.37 || t.a > 0.62 || burnt > 0.5 || (vpage > 0.5 && opillar > 0.5)) {
 		discard;
 	}
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);

@@ -29,6 +29,7 @@ uniform float burnt = 0.0;       // 1 = burnt-out wreck: soot black, glass gone,
 // LOOK-DEV (car final look, 2026-12-06): all 0 = the production look.
 uniform float look_flat = 0.0;   // 1 = faceted: one normal per triangle
 uniform float vpage = 0.0;       // 1 = the mesh names each face's page in COLOR.r (Blender bodies, 2026-12-17): 0 side, 0.5 top, 1 end
+uniform vec3 pillar_col : source_color = vec3(0.5);   // vpage bodies: faces flagged in COLOR.g (the A-pillar strip) are always this paint
 uniform float clearcoat = 0.0;   // fresnel sky reflection on paint
 uniform float ao_low = 0.0;      // darken the sills, arches and underside
 uniform float painted = 0.0;
@@ -138,12 +139,14 @@ float glass_cracks(vec3 p, vec3 an, float amount) {
 varying vec3 opos;
 varying vec3 onrm;
 varying float opage;
+varying float opillar;
 varying vec3 ocam;
 
 void vertex() {
 	opos = VERTEX;
 	onrm = NORMAL;
 	opage = COLOR.r;
+	opillar = COLOR.g;
 	ocam = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 	vec2 grid = max(bb_res * 0.5 / max(bb_snap, 1.0), vec2(1.0));
@@ -185,6 +188,7 @@ void fragment() {
 		t = pn.x > 0.0 ? paint_tex(side_r_tex, vec2(u_z, v_y)) : paint_tex(side_tex, vec2(u_z, v_y));
 		if (use_sdf.y > 0.5) { t = window_edge(t, side_sdf, vec2(u_z, v_y), 0.016, vec3(0.80, 0.80, 0.77), 0.75); }
 	}
+	if (vpage > 0.5 && opillar > 0.5) { t = vec4(pillar_col, 1.0); }
 	float id = t.a;
 	float hy0 = clamp((opos.y - y_range.x) / (y_range.y - y_range.x), 0.0, 1.0);
 	vec3 burn_glow = vec3(0.0);

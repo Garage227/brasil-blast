@@ -41,7 +41,10 @@ func _ready() -> void:
 	if body_glb != "":
 		CarSpecs.geo_trim = true
 		GunArt.chamfer = 0.006
+		CockpitInterior.lookdev = 2
+		PixelPaint.plate_px = 14
 		if flat == 0:
+			CockpitInterior.lookdev = 1
 			CarParts.round_sides = 24
 			GunArt.fine = true
 	if glb_dir != "":
@@ -92,6 +95,9 @@ func _frames(n: int) -> void:
 
 
 func _shot(n: String) -> void:
+	var only := OS.get_environment("LAB_VIEWS")          # debug: comma list of shots to keep
+	if only != "" and not (n in only.split(",", false)):
+		return
 	await _frames(3)
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out_dir.path_join(n + ".png"))
@@ -117,6 +123,12 @@ func _views() -> void:
 	v.freeze = true
 	v.set_physics_process(false)
 	v.global_position = Vector3(0, v.tuning.com_height, 0)
+	# Physics is off here, so set each wheel to its static sag (as on the road at rest); left at
+	# zero compression the visuals hang at full droop and the tyres sink into the floor.
+	for w in v.wheels:
+		var len_rest: float = w.hardpoint.y - (v.tuning.wheel_radius - v.tuning.com_height)
+		w.compression = v.tuning.rest_length - len_rest
+		w.visual_len = len_rest
 	var ws := WeaponSystem.new()
 	v.add_child(ws)
 	ws.setup(v, guns)
@@ -126,6 +138,7 @@ func _views() -> void:
 	if body_glb != "":
 		CarSpecs.geo_trim = true
 		_swap_body(v.get_node("Model") as MeshInstance3D, body_glb)
+		((v.get_node("Model") as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("pillar_col", v.body_color)
 	if flat >= 0:
 		var mm := (v.get_node("Model") as MeshInstance3D).material_override as ShaderMaterial
 		mm.set_shader_parameter("look_flat", float(flat))
@@ -170,11 +183,35 @@ func _views() -> void:
 	cam.cull_mask = 0xFFFFF & ~(2 | 8)
 	_look(eye, eye + Vector3(0, -0.08, -1.0), 74.0)
 	await _shot("v09_cockpit")
+	_look(eye + Vector3(0, -0.05, 0), eye + Vector3(0, -0.13, -1.0), 74.0)
+	await _shot("v09b_cockpit_eye_5cm_lower")
+	_look(eye + Vector3(0.05, -0.08, 0.0), v.global_transform * Vector3(-0.30, -v.tuning.com_height + 0.90, -0.62), 50.0)
+	await _shot("v11_dash")
 	cam.cull_mask = 0xFFFFF & ~4
 	for n in v.find_children("Greenhouse*", "MeshInstance3D", true, false):
 		(n as MeshInstance3D).layers = 1
 	_look(Vector3(-3.2, 0.28, -3.4), Vector3(0, 0.3, -1.2), 34.0)
 	await _shot("v10_low_well")
+	var panels := get_tree().get_nodes_in_group("lab_panel")
+	if not panels.is_empty():
+		for p in panels:
+			var n := String(p.name)
+			var off := Vector3.ZERO
+			if n.ends_with("DoorL"): off = Vector3(-0.75, 0.10, -0.15)
+			elif n.ends_with("DoorR"): off = Vector3(0.75, 0.10, -0.15)
+			elif n == "PanelBonnet": off = Vector3(0, 0.40, -0.25)
+			elif n == "PanelBoot": off = Vector3(0, 0.40, 0.25)
+			(p as Node3D).position += off
+		_look(Vector3(-7.2, 3.4, -2.2), c)
+		await _shot("v12_panels")
+		for p in panels:
+			(p as Node3D).position = Vector3.ZERO
+	var rear := v.global_transform * Vector3(0.3, -v.tuning.com_height + 0.38, 2.6)
+	_look(rear + Vector3(1.3, 0.25, 1.6), rear, 30.0)
+	await _shot("v13_tail")
+	var pil := v.global_transform * Vector3(-0.75, -v.tuning.com_height + 1.10, -0.75)
+	_look(pil + Vector3(-1.6, 0.55, -1.2), pil, 34.0)
+	await _shot("v14_pillar")
 	var tris := {}
 	var total := 0
 	for n in v.find_children("*", "MeshInstance3D", true, false):
@@ -293,6 +330,22 @@ static func _swap_body(model: MeshInstance3D, path: String) -> void:
 		c.mesh = meshes.Chrome
 		c.material_override = LoftCar.solid(CarSpecs.CHROME_C, PixelPaint.CHROME)
 		model.add_child(c)
+	# Movable panels (bonnet, boot, doors, door glass) and extra trim from the Blender body.
+	for k: String in meshes:
+		var mi := MeshInstance3D.new()
+		mi.name = k
+		mi.mesh = meshes[k]
+		if k.begins_with("Panel") or k.begins_with("GreenhouseDoor"):
+			mi.material_override = model.material_override
+			mi.add_to_group("lab_panel")
+		elif k.begins_with("Chrome") and k != "Chrome":
+			mi.material_override = LoftCar.solid(CarSpecs.CHROME_C, PixelPaint.CHROME)
+		elif k.begins_with("Black"):
+			mi.material_override = LoftCar.solid(Color(0.025, 0.025, 0.025))
+		else:
+			mi.free()
+			continue
+		model.add_child(mi)
 	print("car_lab body swap: ", meshes.keys())
 	for k in meshes:
 		var arr: Array = (meshes[k] as Mesh).surface_get_arrays(0)

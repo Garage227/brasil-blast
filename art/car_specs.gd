@@ -246,19 +246,27 @@ static func hero_paint(spec: Dictionary) -> Dictionary:
 	handle(spec, side, 0.15, 0.82)
 	trim(spec, side, -1.62, 1.08, 0.34, 2)               # rocker chrome between the arches
 	trim(spec, side, -2.10, 2.40, 0.885)                 # beltline spear
-	# Hockey-stick stripe: along the flank, kicking up ahead of the rear wheel.
+	# Hockey-stick stripe: along the flank, kicking up ahead of the rear wheel. Look-dev
+	# (geo_trim): a shorter kick that clears the rear arch, then on to the tail (Daniel 2026-12-17).
+	var kick := 5 if geo_trim else 10
+	if geo_trim:
+		var xk := zx(spec, side, 0.95) + kick - 1
+		for x in range(xk, zx(spec, side, 2.50)):
+			for k in 3:
+				side.px(x, yy(spec, side, 0.70) + k - kick + 1, BLACK if k != 1 else Color(0.95, 0.78, 0.2))
 	for x in range(zx(spec, side, -1.95), zx(spec, side, 0.95)):
 		for k in 3:
 			side.px(x, yy(spec, side, 0.70) + k, BLACK if k != 1 else Color(0.95, 0.78, 0.2))
 	for k in 3:
 		var x0 := zx(spec, side, 0.95)
-		for i in 10:
+		for i in kick:
 			side.px(x0 + i, yy(spec, side, 0.70) + k - i, BLACK if k != 1 else Color(0.95, 0.78, 0.2))
 	# Fender side marker lamps.
 	side.rect(zx(spec, side, -2.02), yy(spec, side, 0.66), zx(spec, side, -1.96), yy(spec, side, 0.62), Color(1.0, 0.55, 0.1), PixelPaint.LAMP)
 	side.rect(zx(spec, side, 2.36), yy(spec, side, 0.66), zx(spec, side, 2.42), yy(spec, side, 0.62), Color(0.85, 0.08, 0.05), PixelPaint.LAMP)
 	side.grime(yy(spec, side, 0.62), yy(spec, side, 0.2), 0.35)
-	var fl := flanks(side, [[zx(spec, side, -1.70), yy(spec, side, 0.58), "SS", Color(0.95, 0.78, 0.2), 1]])
+	# SS badge on the front wing. Look-dev: moved ahead, clear of the wheel-arch lip.
+	var fl := flanks(side, [[zx(spec, side, -1.98 if geo_trim else -1.70), yy(spec, side, 0.58), "SS", Color(0.95, 0.78, 0.2), 1]])
 	# Top: twin stripes nose to tail, hood scoop opening, vinyl roof, glass.
 	var top := PixelPaint.new(256, 64, paint, PixelPaint.PAINT, 75)
 	top_base(spec, top, paint)
@@ -302,12 +310,14 @@ static func hero_extras(root: Node3D, spec: Dictionary) -> void:
 	var black := LoftCar.solid(BLACK)
 	var gun := LoftCar.solid(Color(0.16, 0.16, 0.17), PixelPaint.CHROME)
 	var paint := LoftCar.solid(spec.paint)
-	# Bumpers wrap round the corners; overriders; front valance.
-	LoftCar.part(root, LoftCar.bar(1.86, 0.11, 0.12, 0.04, 0.16), chrome, Vector3(0, 0.42, -2.27))
-	LoftCar.part(root, LoftCar.bar(1.86, 0.11, 0.12, 0.04, -0.16), chrome, Vector3(0, 0.42, 2.61))
-	for x in [-0.34, 0.34]:
-		LoftCar.box(root, Vector3(x, 0.46, -2.33), Vector3(0.07, 0.20, 0.07), chrome)
-		LoftCar.box(root, Vector3(x, 0.46, 2.67), Vector3(0.07, 0.20, 0.07), chrome)
+	# Bumpers wrap round the corners; overriders; front valance. (Look-dev: the Blender body
+	# brings blade bumpers and the exhaust valance, so these stay out.)
+	if not geo_trim:
+		LoftCar.part(root, LoftCar.bar(1.86, 0.11, 0.12, 0.04, 0.16), chrome, Vector3(0, 0.42, -2.27))
+		LoftCar.part(root, LoftCar.bar(1.86, 0.11, 0.12, 0.04, -0.16), chrome, Vector3(0, 0.42, 2.61))
+		for x in [-0.34, 0.34]:
+			LoftCar.box(root, Vector3(x, 0.46, -2.33), Vector3(0.07, 0.20, 0.07), chrome)
+			LoftCar.box(root, Vector3(x, 0.46, 2.67), Vector3(0.07, 0.20, 0.07), chrome)
 	if CarParts.detail:
 		CarParts.hero_front(root, spec)
 		CarParts.hero_back(root, spec)
@@ -320,6 +330,9 @@ static func hero_extras(root: Node3D, spec: Dictionary) -> void:
 	LoftCar.box(root, Vector3(-0.99, 1.00, -0.80), Vector3(0.05, 0.08, 0.11), chrome, 0.02).name = "GreenhouseMirrorHead"
 	LoftCar.part(root, LoftCar.cylinder_x(0.006, 0.9, 4), chrome, Vector3(0.84, 1.30, 1.95), Vector3(0, 0, PI * 0.5 - 0.10))
 	for x in [0.40, 0.55]:
+		if geo_trim:
+			CarParts.exhaust_tip(root, Vector3(x, 0.31, 2.60))
+			continue
 		LoftCar.part(root, LoftCar.cylinder_x(0.035, 0.22, 8), gun, Vector3(x, 0.27, 2.55), Vector3(0, PI * 0.5, 0))
 		CarParts.exhaust_tip(root, Vector3(x, 0.27, 2.66))
 	# Twin hood guns on a cowl mount (look-dev only: in the game the weapon system mounts guns).

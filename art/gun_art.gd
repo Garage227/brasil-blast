@@ -515,8 +515,11 @@ static func _rocket_pod_tubes(level := 1) -> ArrayMesh:
 		tube(mb, _steel(), Vector3(x, y, -0.40), Vector3(x, y, -0.385), 0.062, 0.062, 10, false)      # muzzle ring
 		tube(mb, bore, Vector3(x, y, -0.36), Vector3(x, y, -0.40), 0.05, 0.05, 10, false)            # bore wall
 		tube(mb, bore, Vector3(x, y, -0.36), Vector3(x, y, -0.361), 0.05, 0.05, 10)                   # bore floor
-		if level >= 3:
-			tube(mb, _m(PRIMER.lightened(0.2)), Vector3(x, y, -0.33), Vector3(x, y, -0.37), 0.03, 0.006, 8)
+		# Loaded: a warhead nose sits in every bore (Daniel 2026-12-17: "needs rocket holes").
+		tube(mb, _m(PRIMER.lightened(0.2) if level >= 3 else Color(0.62, 0.60, 0.52)), Vector3(x, y, -0.36), Vector3(x, y, -0.385), 0.036, 0.008, 10)
+		tube(mb, _m(HAZARD), Vector3(x, y, -0.358), Vector3(x, y, -0.362), 0.040, 0.040, 10)
+		# Tube joint band halfway down.
+		tube(mb, _m(OLIVE.darkened(0.22)), Vector3(x, y, 0.10), Vector3(x, y, 0.13), 0.060, 0.060, 10, false)
 		tube(mb, _m(Color(0.10, 0.08, 0.06)), Vector3(x, y, 0.385), Vector3(x, y, 0.40), 0.05, 0.045, 10)  # sooty breech
 	# Three clamp frames round the bundle, the fore one wider with the hazard band on top.
 	for z: float in [-0.30, 0.0, 0.30]:
@@ -528,6 +531,18 @@ static func _rocket_pod_tubes(level := 1) -> ArrayMesh:
 	box(mb, _m(HAZARD), Vector3(0, hh * 0.5 + 0.002, -0.30), Vector3(0.40, 0.006, 0.05))
 	for k in 4:
 		box(mb, _m(PARK), Vector3(-0.15 + k * 0.1, hh * 0.5 + 0.0055, -0.30), Vector3(0.04, 0.004, 0.05))
+	# Firing junction box on the right with a conduit to the breech, a stencil plate on the
+	# left, and two lifting handles on top.
+	box(mb, frame, Vector3(0.232, 0.0, 0.16), Vector3(0.03, 0.09, 0.12))
+	box(mb, _m(PARK), Vector3(0.249, 0.02, 0.16), Vector3(0.006, 0.02, 0.05))
+	tube(mb, _m(PARK), Vector3(0.235, -0.03, 0.22), Vector3(0.235, -0.03, 0.40), 0.009, 0.009, 6)
+	box(mb, _m(Color(0.80, 0.72, 0.42)), Vector3(-0.222, 0.0, -0.14), Vector3(0.004, 0.07, 0.16))
+	box(mb, _m(PARK), Vector3(-0.2245, 0.012, -0.14), Vector3(0.002, 0.008, 0.12))
+	box(mb, _m(PARK), Vector3(-0.2245, -0.012, -0.16), Vector3(0.002, 0.008, 0.08))
+	for z: float in [-0.15, 0.15]:
+		for sx: float in [-1.0, 1.0]:
+			box(mb, _steel(), Vector3(sx * 0.06, hh * 0.5 + 0.025, z), Vector3(0.012, 0.05, 0.012))
+		box(mb, _steel(), Vector3(0, hh * 0.5 + 0.05, z), Vector3(0.132, 0.012, 0.012))
 	# Feet on the rack rails and a cable to the cabin.
 	for z: float in [-0.28, 0.28]:
 		box(mb, frame, Vector3(0, -hh * 0.5 - 0.01, z), Vector3(0.30, 0.02, 0.06))

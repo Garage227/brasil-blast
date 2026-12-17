@@ -425,7 +425,8 @@ static func ends(root: Node3D, spec: Dictionary) -> void:
 	if spec.has("plate") and root is MeshInstance3D:
 		var skin_m: Material = (root as MeshInstance3D).material_override
 		var py := float(spec.get("plate_y", 0.31))
-		var pw := (float(PixelPaint.text_width(str(spec.plate))) + 6.0) / 64.0 * 2.0 * float(spec.get("tex_hw", 0.95))
+		var tpx := PixelPaint.text_width(str(spec.plate)) if PixelPaint.plate_px <= 0 else PixelPaint.plate_px - 4
+		var pw := (float(tpx) + 6.0) / 64.0 * 2.0 * float(spec.get("tex_hw", 0.95))
 		var ph := 9.5 / float(spec.get("tex_rows", 64)) * float(spec.tex_h) * float(spec.get("tex_rows", 64)) / 64.0
 		ph = clampf(ph, 0.11, 0.17)
 		if skin_m:

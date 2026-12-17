@@ -72,6 +72,13 @@ class Car:
         self.gap = 0.004 if style == "smooth" else 0.006
         self.gap_w = 0.004 if style == "smooth" else 0.006
         self.hips = extra.get("hips", 0.012)
+        self.panels = extra.get("panels", True)      # bonnet, boot, doors as their own objects
+        self.pillar = extra.get("pillar", True)
+        self.section(self.zf)                        # sets i_groove
+
+    def door_spans(self):
+        d = self.doors
+        return [(d[i], d[i + 1]) for i in range(0, len(d) - 1, 2)]
 
     def bottom(self, z):
         y = self.clear
@@ -124,6 +131,7 @@ class Car:
         g = 1.0 if (self.in_range(self.bonnet, z) or self.in_range(self.boot, z)) else 0.0
         xg = hw * 0.955
         yg = belt + 0.016
+        self.i_groove = len(pts) + 1
         pts.append((xg + self.gap_w * 0.5, yg))
         pts.append((xg, yg - self.gap * g))
         pts.append((xg - self.gap_w * 0.5, yg))
@@ -226,20 +234,55 @@ def build(car):
     foot = n_half - n_cab - 1
     i_shoulder = foot - (5 if smooth else 4)
     i_cwhi = foot + (3 if smooth else 2)
+    i_groove = car.i_groove
     objs = {}
-    for name in ("Body", "Greenhouse"):
-        me = bpy.data.meshes.new(name)
-        ob = bpy.data.objects.new(name, me)
-        bpy.context.scene.collection.objects.link(ob)
-        bmn = bmesh.new()
-        bmn.loops.layers.float_color.new("Page")
-        objs[name] = (ob, bmn)
-    vcache = {}
 
-    def page(bm, f, pg):
+    def obj(name):
+        if name not in objs:
+            me = bpy.data.meshes.new(name)
+            ob = bpy.data.objects.new(name, me)
+            bpy.context.scene.collection.objects.link(ob)
+            bmn = bmesh.new()
+            bmn.loops.layers.float_color.new("Page")
+            objs[name] = (ob, bmn)
+        return objs[name][1]
+    obj("Body")
+    obj("Greenhouse")
+    vcache = {}
+    # Windscreen foot and header, from the roof profile: the A-pillar strip runs between them.
+    roof_y = max(p[1] for p in car.s["top"])
+    zb = car.zf
+    while zb < 0.0 and prof(car.s["top"], zb) < prof(car.s["belt"], zb) + 0.04:
+        zb += 0.005
+    zt = zb
+    while zt < 0.5 and prof(car.s["top"], zt) < roof_y - 0.045:
+        zt += 0.005
+    panels = car.panels
+
+    def region(up, lo, zm, xs, ys, ax=(1.0,)):
+        """Which object a face goes in: movable panels are their own objects (they come off)."""
+        side = "R" if xs > 0 else "L"
+        door = next((d for d in car.door_spans() if d[0] < zm < d[1]), None) if panels else None
+        if up:
+            if door and lo < i_cwhi - 1:
+                return "GreenhouseDoor" + side
+            return "Greenhouse"
+        if not panels:
+            return "Body"
+        if lo >= i_groove:
+            if car.in_range(car.bonnet, zm):
+                return "PanelBonnet"
+            if car.in_range(car.boot, zm):
+                return "PanelBoot"
+            return "Body"
+        if door and min(ys) >= car.door_y[0] - 0.002 and max(ys) <= car.door_y[1] + 0.05 and min(ax) > 0.6:
+            return "PanelDoor" + side
+        return "Body"
+
+    def page(bm, f, pg, pillar=0.0):
         lay = bm.loops.layers.float_color["Page"]
         for l in f.loops:
-            l[lay] = (pg, 0.0, 0.0, 1.0)
+            l[lay] = (pg, pillar, 0.0, 1.0)
 
     def vert(bm, key, co):
         k = (id(bm), key)
@@ -253,7 +296,10 @@ def build(car):
             kr = k if k < nh else m - k
             kr2 = k2 if k2 < nh else m - k2
             up = (cabin[i] or cabin[i + 1]) and min(kr, kr2) >= foot and max(kr, kr2) <= n_half - 1
-            bm = objs["Greenhouse" if up else "Body"][1]
+            zm = (rings[i][k][2] + rings[i + 1][k][2]) * 0.5
+            ys = (rings[i][k][1], rings[i][k2][1], rings[i + 1][k][1], rings[i + 1][k2][1])
+            ax = (abs(rings[i][k][0]), abs(rings[i][k2][0]), abs(rings[i + 1][k][0]), abs(rings[i + 1][k2][0]))
+            bm = obj(region(up, min(kr, kr2), zm, rings[i][k][0] + rings[i][k2][0], ys, ax))
             a = vert(bm, (i, k), rings[i][k])
             b = vert(bm, (i, k2), rings[i][k2])
             c = vert(bm, (i + 1, k2), rings[i + 1][k2])
@@ -264,11 +310,16 @@ def build(car):
                 continue
             lo = min(kr, kr2)
             # The page this face reads (car_paint vpage): 0 side, 0.5 top, 1 nose/tail.
+            pillar = 0.0
             if up:
                 pg = 0.5 if lo >= i_cwhi else 0.0
+                # A-pillar: the strip round the roof edge from the windscreen foot to the header
+                # is always paint (one clean, straight pillar instead of where the pages meet).
+                if car.pillar and zb - 0.01 <= zm <= zt + 0.02 and i_cwhi - 1 <= lo <= i_cwhi:
+                    pillar = 1.0
             else:
                 pg = 0.5 if (lo >= i_shoulder or lo == 0) else 0.0
-            page(bm, f, pg)
+            page(bm, f, pg, pillar)
     # Caps: nose and tail, fanned from the centre.
     bm = objs["Body"][1]
     for ri, flip in ((0, True), (len(rings) - 1, False)):
@@ -284,10 +335,18 @@ def build(car):
             except ValueError:
                 pass
     arch_lips(car, objs["Body"][1])
-    for name, (ob, bm) in objs.items():
+    for name, (ob, bm) in list(objs.items()):
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0002)
         bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.0001)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        if name in ("Body", "Greenhouse"):
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        else:
+            # Open panels: recalc can turn a lone skin inside out. Face out from the car's axis.
+            bm.normal_update()
+            for f in bm.faces:
+                c = f.calc_center_median()
+                if f.normal.dot(Vector((c.x, 0.0, c.z - 0.55))) < 0.0:
+                    f.normal_flip()
         bm.to_mesh(ob.data)
         bm.free()
         ob.data.color_attributes.active_color_name = "Page"
@@ -386,6 +445,152 @@ def _strip(bm, run, side, h, nseg):
             pass
 
 
+def _new(name):
+    me = bpy.data.meshes.new(name)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob, bmesh.new()
+
+
+def _done(ob, bm):
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0002)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(ob.data)
+    bm.free()
+    return ob
+
+
+def _sweep(bm, path, prof, closed_ends=True):
+    """Sweep a 2D section (n = outward in plan, y up) along a plan path [(x, y, z, nx, nz)]."""
+    rings = []
+    for (x, y, z, nx, nz) in path:
+        rings.append([bm.verts.new(g2b((x + nx * a, y + b, z + nz * a))) for (a, b) in prof])
+    for r0, r1 in zip(rings, rings[1:]):
+        for k in range(len(prof) - 1):
+            try:
+                bm.faces.new((r0[k], r0[k + 1], r1[k + 1], r1[k]))
+            except ValueError:
+                pass
+    if closed_ends:
+        for r in (rings[0], rings[-1]):
+            try:
+                bm.faces.new(r)
+            except ValueError:
+                pass
+
+
+def bumper_path(car, end, y, wrap=0.24, rc=0.10, vee=0.022):
+    """Plan path of a wrap-round blade bumper: across the end with a slight vee, round the
+    corners, and back along the flank to `wrap` metres from the end. Normals point outward."""
+    smooth = car.style == "smooth"
+    sgn = -1.0 if end == "front" else 1.0
+    z_end = car.zf if end == "front" else car.zr
+    zs = z_end + sgn * 0.02                             # inner line, 2 cm off the end panel
+    zside = z_end - sgn * 0.12
+    side_x = prof(car.s["hw"], zside) + 0.022
+    a = side_x - rc
+    pts = []
+    n_mid = 14 if smooth else 5
+    for i in range(n_mid + 1):
+        x = -a + 2 * a * i / n_mid
+        pts.append((x, y, zs + sgn * vee * (1.0 - abs(x) / a), 0.0, sgn))
+    n_arc = 10 if smooth else 3
+    for side in (1.0, -1.0):
+        arc = []
+        for j in range(1, n_arc + 1):
+            t = (math.pi * 0.5) * j / n_arc
+            nx, nz = side * math.sin(t), sgn * math.cos(t)
+            arc.append((side * a + rc * nx, y, zs - sgn * rc + rc * nz, nx, nz))
+        n_side = 5 if smooth else 2
+        z0 = zs - sgn * rc
+        z1 = z_end - sgn * wrap
+        for j in range(1, n_side + 1):
+            z = z0 + (z1 - z0) * j / n_side
+            x = prof(car.s["hw"], z) + 0.022
+            arc.append((side * x, y, z, side, 0.0))
+        if side > 0:
+            pts = pts + arc
+        else:
+            pts = list(reversed(arc)) + pts
+    return pts
+
+
+def bumpers(car, extra):
+    """70s blade bumpers (Daniel 2026-12-17: "more like a Mustang 70s bumper", not a round tube):
+    a thin chrome blade with rolled top and bottom lips, wrapping round the corners, with a black
+    rubber rub strip along the face."""
+    smooth = car.style == "smooth"
+    blade = [(-0.012, 0.050), (0.010, 0.057), (0.026, 0.052), (0.036, 0.038), (0.042, 0.018), (0.044, 0.0),
+             (0.042, -0.018), (0.036, -0.036), (0.024, -0.050), (0.008, -0.056), (-0.012, -0.050)]
+    if not smooth:
+        blade = [blade[0], blade[1], blade[3], blade[5], blade[7], blade[9], blade[10]]
+    rub = [(0.040, 0.010), (0.050, 0.008), (0.052, 0.0), (0.050, -0.008), (0.040, -0.010)]
+    obc, bmc = _new("ChromeBumpers")
+    obr, bmr = _new("BlackBumpers")
+    for end, y in (("front", extra.get("bumper_y", [0.42, 0.42])[0]), ("back", extra.get("bumper_y", [0.42, 0.42])[1])):
+        path = bumper_path(car, end, y)
+        _sweep(bmc, path, blade)
+        _sweep(bmr, path[2:-2], rub)
+    return [_done(obc, bmc), _done(obr, bmr)]
+
+
+def exhausts(car, extra):
+    """Tailpipes through the rear valance: a chrome-rimmed stadium cut-out, dark inside, with
+    round chrome tips (rolled lip, dark bore) standing 2 cm proud of it."""
+    smooth = car.style == "smooth"
+    tips = extra.get("exhausts", [])
+    if not tips:
+        return []
+    obc, bmc = _new("ChromeExhaust")
+    obk, bmk = _new("BlackExhaust")
+    z = car.zr
+    xs = [t[0] for t in tips]
+    y = sum(t[1] for t in tips) / len(tips)
+    r = extra.get("exhaust_r", 0.034)
+    cx = (min(xs) + max(xs)) * 0.5
+    hx = (max(xs) - min(xs)) * 0.5 + r + 0.018
+    hy = r + 0.016
+    seg = 10 if smooth else 3
+    def stadium(hx, hy):
+        out = []
+        for c, a0 in ((cx + hx - hy, -90.0), (cx - hx + hy, 90.0)):
+            for j in range(seg + 1):
+                a = math.radians(a0 + 180.0 * j / seg)
+                out.append((c + hy * math.cos(a), y + hy * math.sin(a)))
+        return out
+    inner = stadium(hx, hy)
+    outer = stadium(hx + 0.012, hy + 0.012)
+    def ring(bm, pts, dz):
+        return [bm.verts.new(g2b((x, yy, z + dz))) for (x, yy) in pts]
+    # Bezel: flat chrome ring 6 mm proud, rolled into the recess.
+    r_out = ring(bmc, outer, 0.004)
+    r_in = ring(bmc, inner, 0.008)
+    r_back = ring(bmc, inner, -0.002)
+    n = len(inner)
+    for k in range(n):
+        k2 = (k + 1) % n
+        bmc.faces.new((r_out[k], r_out[k2], r_in[k2], r_in[k]))
+        bmc.faces.new((r_in[k], r_in[k2], r_back[k2], r_back[k]))
+    # Recess: a dark face just behind the bezel lip (reads as the hole in the valance).
+    rb = ring(bmk, inner, -0.001)
+    c = bmk.verts.new(g2b((cx, y, z - 0.001)))
+    for k in range(n):
+        bmk.faces.new((c, rb[k], rb[(k + 1) % n]))
+    # Tips: chrome tube with a rolled lip; the bore is dark.
+    ts = 20 if smooth else 8
+    for (tx, ty) in tips:
+        prof2 = [(r, -0.002), (r, 0.020), (r + 0.003, 0.024), (r, 0.027), (r - 0.004, 0.024)]
+        rings = []
+        for (rr, dz) in prof2:
+            rings.append([bmc.verts.new(g2b((tx + rr * math.cos(2 * math.pi * j / ts), ty + rr * math.sin(2 * math.pi * j / ts), z + dz))) for j in range(ts)])
+        for r0, r1 in zip(rings, rings[1:]):
+            for j in range(ts):
+                bmc.faces.new((r0[j], r0[(j + 1) % ts], r1[(j + 1) % ts], r1[j]))
+        bore = [bmk.verts.new(g2b((tx + (r - 0.004) * math.cos(2 * math.pi * j / ts), ty + (r - 0.004) * math.sin(2 * math.pi * j / ts), z + 0.012))) for j in range(ts)]
+        bmk.faces.new(bore)
+    return [_done(obc, bmc), _done(obk, bmk)]
+
+
 def finish(objs, style):
     for ob in objs.values():
         bpy.context.view_layer.objects.active = ob
@@ -424,6 +629,11 @@ def main():
     objs = build(car)
     if extra.get("chrome"):
         objs["Chrome"] = chrome_strips(car, extra["chrome"])
+    if extra.get("bumpers", True):
+        for ob in bumpers(car, extra):
+            objs[ob.name] = ob
+    for ob in exhausts(car, extra):
+        objs[ob.name] = ob
     finish(objs, a.style)
     tris = 0
     dg = bpy.context.evaluated_depsgraph_get()
