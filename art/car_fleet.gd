@@ -309,7 +309,8 @@ static func extras(root: Node3D, spec: Dictionary) -> void:
 				var ry := LoftCar.prof(spec.top, -0.1) + 0.03
 				LoftCar.box(root, Vector3(0, ry, -0.10), Vector3(0.40, 0.05, 0.28), black, 0.02)
 				LoftCar.part(root, LoftCar.cylinder_x(0.10, 0.15, 12, 0.12), LoftCar.solid(Color(0.95, 0.12, 0.08), PixelPaint.LAMP), Vector3(0, ry + 0.10, -0.10), Vector3(0, 0, PI * 0.5))
-				LoftCar.part(root, LoftCar.cylinder_x(0.045, 0.14, 8, 0.08), chrome, Vector3(0.22, ry + 0.06, -0.35), Vector3(0, PI * 0.5, 0))
+				# Spot lamp sits on the roof skin where it is (the beetle's roof falls away here).
+				LoftCar.part(root, LoftCar.cylinder_x(0.045, 0.14, 8, 0.08), chrome, Vector3(0.22, LoftCar.prof(spec.top, -0.35) - 0.03 * float(spec.get("crown", 0.025)) / 0.025 + 0.04, -0.35), Vector3(0, PI * 0.5, 0))
 			"push_bar":
 				LoftCar.box(root, Vector3(0, by + 0.20, float(spec.z.x) - 0.16), Vector3(1.10, 0.06, 0.06), black, 0.02)
 				for x in [-0.42, 0.42]:
@@ -321,7 +322,10 @@ static func extras(root: Node3D, spec: Dictionary) -> void:
 			"aerial":
 				LoftCar.part(root, LoftCar.cylinder_x(0.006, 0.9, 4), chrome, Vector3(0.80, 1.25, float(spec.z.y) - 0.6), Vector3(0, 0, PI * 0.5 - 0.10))
 			"exhausts":
-				for x in [0.40, 0.55]:
+				# Under the tail, inside its plan taper (the beetles' pipe hung 5 cm out in the air).
+				var tail_hw := LoftCar.prof(spec.hw, float(spec.z.y) - 0.12)
+				for x0 in [0.40, 0.55]:
+					var x := minf(x0, tail_hw * 0.72 + (x0 - 0.40))
 					LoftCar.part(root, LoftCar.cylinder_x(0.035, 0.22, 8), LoftCar.solid(Color(0.16, 0.16, 0.17), PixelPaint.CHROME), Vector3(x, 0.27, float(spec.z.y) - 0.01), Vector3(0, PI * 0.5, 0))
 					CarParts.exhaust_tip(root, Vector3(x, 0.27, float(spec.z.y) + 0.10))
 			"roof_rack":
@@ -380,8 +384,9 @@ static func extras(root: Node3D, spec: Dictionary) -> void:
 					LoftCar.part(root, LoftCar.cylinder_x(0.04, 0.02, 8), black, Vector3(x, hy2 + 0.305, -1.50), Vector3(0, 0, PI * 0.5))
 			"side_pipes":
 				for sx in [-1.0, 1.0]:
-					LoftCar.part(root, LoftCar.cylinder_x(0.05, 1.5, 8), chrome, Vector3(sx * 0.95, 0.26, -0.15), Vector3(0, PI * 0.5, 0))
-					CarParts.exhaust_tip(root, Vector3(sx * 0.95, 0.26, 0.60))
+					var px := LoftCar.prof(spec.hw, -0.15) + 0.008     # pipe against the tucked sill, not 7 mm off it
+					LoftCar.part(root, LoftCar.cylinder_x(0.05, 1.5, 8), chrome, Vector3(sx * px, 0.26, -0.15), Vector3(0, PI * 0.5, 0))
+					CarParts.exhaust_tip(root, Vector3(sx * px, 0.26, 0.60))
 			"armour":                                    # Viúva Negra: bolted steel over doors and flanks
 				var steel := LoftCar.solid(Color(0.13, 0.13, 0.14), PixelPaint.CHROME)
 				var bolt := LoftCar.solid(Color(0.45, 0.45, 0.44), PixelPaint.CHROME)

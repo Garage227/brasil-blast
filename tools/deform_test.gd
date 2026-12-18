@@ -162,6 +162,20 @@ func _carry() -> void:
 	_check("weak flank starts ajar", int(df.state.get("door_l", 0)) == 1, str(df.state))
 	_check("no debris spawned for old damage", CarDeform._loose.filter(func(b): return is_instance_valid(b) and b.get_parent() == run).size() == 0)
 	_check("old dents show", _max_shift(run.player) > 0.03, "%.3f" % _max_shift(run.player))
+	# The hero is the Blender Opala (2026-12-18): named panels, and a dent stays cheap.
+	var pm := run.player.get_node("Model") as MeshInstance3D
+	_check("hero is the Opala with split panels", pm.has_meta("panels") and pm.get_node_or_null("PanelBoot") != null)
+	var t0 := Time.get_ticks_usec()
+	df._dent(run.player.global_transform * Vector3(0.9, 0.0, 0.4), -run.player.global_transform.basis.x, 60.0)
+	var dent_ms := (Time.get_ticks_usec() - t0) / 1000.0
+	t0 = Time.get_ticks_usec()
+	df._rebuild()
+	var reb_ms := (Time.get_ticks_usec() - t0) / 1000.0
+	_check("Opala dent + rebuild under 12 ms", dent_ms + reb_ms < 12.0, "dent %.1f ms, rebuild %.1f ms" % [dent_ms, reb_ms])
+	t0 = Time.get_ticks_usec()
+	df._detach("boot", false)
+	var cut_ms := (Time.get_ticks_usec() - t0) / 1000.0
+	_check("Opala boot lid comes off whole", int(df.state.boot) == 2 and pm.get_node_or_null("Reveal_boot") == null, "%.1f ms" % cut_ms)
 	await _end_run()
 	Game.reset_new_game()
 

@@ -14,6 +14,8 @@ uniform float roughness = 0.8;
 // The tint is a material uniform, not a vertex colour, so every GPU and driver shows the same
 // colours (vertex colour in the fragment stage came through white on some desktop GL drivers).
 uniform vec3 tint : source_color = vec3(1.0);
+// 1 = use the mesh's own (smoothed) normals instead of per-triangle ones (cockpit look-dev A).
+uniform float vnorm = 0.0;
 
 varying vec3 opos;
 varying vec3 onrm;
@@ -30,6 +32,7 @@ void vertex() {
 
 void fragment() {
 	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	if (vnorm > 0.5) { n = normalize(NORMAL); }
 	if (dot(n, -VERTEX) < 0.0) { n = -n; }
 	NORMAL = n;
 	vec3 an = abs(onrm);

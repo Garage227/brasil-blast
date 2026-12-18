@@ -28,6 +28,8 @@ uniform float glass_cut = 0.0;   // 1 = glass is cut out here and drawn by the t
 uniform float burnt = 0.0;       // 1 = burnt-out wreck: soot black, glass gone, lamps dead
 // LOOK-DEV (car final look, 2026-12-06): all 0 = the production look.
 uniform float look_flat = 0.0;   // 1 = faceted: one normal per triangle
+uniform float vpage = 0.0;       // 1 = the mesh names each face's page in COLOR.r (Blender bodies, 2026-12-17): 0 side, 0.5 top, 1 end
+uniform vec3 pillar_col : source_color = vec3(0.5);   // vpage bodies: faces flagged in COLOR.g (the A-pillar strip) are always this paint
 uniform float clearcoat = 0.0;   // fresnel sky reflection on paint
 uniform float ao_low = 0.0;      // darken the sills, arches and underside
 uniform float painted = 0.0;
@@ -35,6 +37,8 @@ uniform float matte = 0.0;       // 1 = no gloss at all (flat 1997 paint)
 uniform float sharp_env = 0.0;
 uniform vec3 sun_dir = vec3(0.0);  // per-material override; production uses the bb_sun_dir global
 global uniform vec3 bb_sun_dir;     // world direction toward the sun, set by Atmosphere.apply (zero at night)
+uniform float vcol = 0.0;         // 1 = Blender-built car (hero Opala, 2026-12-18): COLOR.rgb is the colour (linear), COLOR.a the material id; 0.1 = matte trim (interior, bay, tyres)
+uniform float metal_flake = 0.0; // metallic paint (2026-12-18 look-dev, copper Opala): flop, paint-tinted sheen, fine flake
 uniform float glint = 0.0;       // hybrid: a sun highlight plus only the thin horizon line in the paint   // 1 = showroom reflection: hard horizon line and a bright band     // 90s painted light: top lighter, belt highlight streak, part self-lit
 
 // Colour may be filtered, but the alpha is a material id and must come from one texel.
@@ -136,10 +140,20 @@ float glass_cracks(vec3 p, vec3 an, float amount) {
 
 varying vec3 opos;
 varying vec3 onrm;
+varying float opage;
+varying float opillar;
+varying float oshut;
+varying vec3 ocam;
+varying vec4 ocol;
 
 void vertex() {
 	opos = VERTEX;
 	onrm = NORMAL;
+	opage = COLOR.r;
+	opillar = COLOR.g;
+	oshut = COLOR.b;
+	ocol = COLOR;
+	ocam = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 	vec2 grid = max(bb_res * 0.5 / max(bb_snap, 1.0), vec2(1.0));
 	vec4 snapped = clip;
@@ -149,7 +163,22 @@ void vertex() {
 
 void fragment() {
 	vec3 on = FRONT_FACING ? onrm : -onrm;
-	vec3 an = abs(on);
+	// Pick the page by the triangle's own facing, not the interpolated normal: on smooth bodies
+	// (Blender look-dev 2026-12-17) the vertex normals blend across the tumblehome and the page
+	// flipped top/side triangle by triangle, a sawtooth over the glass.
+	// Blender bodies say which page each face reads (vpage): on smooth, dense shells the normal
+	// test flipped top/side triangle by triangle round the roof edge, a sawtooth of glass holes.
+	vec3 pn = on;
+	vec3 an = abs(pn);
+	if (vpage > 0.5) {
+		if (opage < 0.1) {
+			an = vec3(1.0, 0.0, 0.0);
+		} else if (opage < 0.9) {
+			an = vec3(0.0, 1.0, 0.0);
+		} else {
+			an = vec3(0.0, 0.0, 1.0);
+		}
+	}
 	float u_z = (opos.z - z_range.x) / (z_range.y - z_range.x);
 	float v_y = 1.0 - (opos.y - y_range.x) / (y_range.y - y_range.x);
 	vec4 t;
@@ -160,11 +189,14 @@ void fragment() {
 		if (use_sdf.x > 0.5) { t = window_edge(t, top_sdf, vec2(u_z, 0.5 + opos.x / (2.0 * half_w)), 0.024, vec3(0.04), 1.0); }
 	} else if (an.z > an.x * 1.3) {
 		float u_x = 0.5 + opos.x / (2.0 * half_w);
-		t = on.z < 0.0 ? paint_tex(front_tex, vec2(1.0 - u_x, v_y)) : paint_tex(back_tex, vec2(u_x, v_y));
+		t = pn.z < 0.0 ? paint_tex(front_tex, vec2(1.0 - u_x, v_y)) : paint_tex(back_tex, vec2(u_x, v_y));
 	} else {
-		t = on.x > 0.0 ? paint_tex(side_r_tex, vec2(u_z, v_y)) : paint_tex(side_tex, vec2(u_z, v_y));
+		t = pn.x > 0.0 ? paint_tex(side_r_tex, vec2(u_z, v_y)) : paint_tex(side_tex, vec2(u_z, v_y));
 		if (use_sdf.y > 0.5) { t = window_edge(t, side_sdf, vec2(u_z, v_y), 0.016, vec3(0.80, 0.80, 0.77), 0.75); }
 	}
+	if (vpage > 0.5 && opillar > 0.5) { t = vec4(pillar_col, 1.0); }
+	if (vpage > 0.5 && oshut > 0.5) { t.rgb *= 0.10; }   // shut-line groove faces
+	if (vcol > 0.5) { t = ocol; }
 	float id = t.a;
 	float hy0 = clamp((opos.y - y_range.x) / (y_range.y - y_range.x), 0.0, 1.0);
 	vec3 burn_glow = vec3(0.0);
@@ -325,9 +357,33 @@ void fragment() {
 					float g = smoothstep(0.82, 0.98, max(dot(sr, normalize(sdir)), 0.0));
 					SPECULAR = mix(SPECULAR, 1.0, g * glint);
 					ROUGHNESS = mix(ROUGHNESS, 0.4, g * glint);
-					METALLIC = 0.9 * g * glint;
+					METALLIC = max(METALLIC, 0.9 * g * glint);
 				}
 				ALBEDO *= 1.0 - 0.15 * glint * smoothstep(0.6, 0.0, hy) * step(0.3, abs(on.x));
+			}
+		}
+		if (metal_flake > 0.0 && burnt < 0.5) {
+			// Metallic paint (2026-12-18 look-dev, copper Opala), on top of whichever paint look is
+			// active: brighter face-on and darker at grazing angles (flop), a paint-tinted sky
+			// sheen, a wide warm sun highlight, and flake grain that fades out before it can shimmer.
+			float amb_m = clamp(dot(bb_horizon, vec3(0.3, 0.59, 0.11)) * 1.6, 0.12, 1.0);
+			float facing = clamp(dot(sn, VIEW), 0.0, 1.0);
+			float flop = mix(1.0, mix(0.35, 1.55, pow(facing, 2.0)), metal_flake);
+			vec2 fq = opos.xz * 140.0 + opos.y * 97.0;
+			float faa = 1.0 - smoothstep(0.35, 1.0, length(fwidth(fq)));
+			flop *= 1.0 + (vnoise(vec3(fq, opos.y * 140.0)) - 0.5) * 0.30 * faa * metal_flake;
+			ALBEDO *= flop;
+			EMISSION *= flop;
+			float lumE = dot(env, vec3(0.3, 0.59, 0.11));
+			EMISSION += t.rgb * flop * lumE * 0.35 * metal_flake * amb_m;
+			METALLIC = max(METALLIC, 0.55 * metal_flake);
+			ROUGHNESS = min(ROUGHNESS, 0.3);
+			vec3 sdm = dot(sun_dir, sun_dir) > 0.0 ? sun_dir : bb_sun_dir;
+			if (dot(sdm, sdm) > 0.0) {
+				vec3 mr = reflect(-wv, normalize((INV_VIEW_MATRIX * vec4(sn, 0.0)).xyz));
+				float gm = smoothstep(0.40, 0.97, max(dot(mr, normalize(sdm)), 0.0));
+				vec3 hl = mix(t.rgb, vec3(1.0, 0.86, 0.62) * dot(t.rgb, vec3(0.3, 0.59, 0.11)) * 2.2, 0.4);
+				EMISSION += hl * gm * gm * 1.1 * metal_flake * amb_m;
 			}
 		}
 		if (dust > 0.0) {
@@ -355,18 +411,26 @@ void fragment() {
 		EMISSION = env * 0.22 * (0.5 + 0.5 * t.r);
 		ROUGHNESS = 0.15;
 		SPECULAR = 0.8;
+	} else if (vcol > 0.5 && id < 0.15) {  // matte trim: vinyl, carpet, rubber, bare bay steel
+		ALBEDO = t.rgb;
+		EMISSION = vec3(0.0);
+		ROUGHNESS = 0.85;
+		SPECULAR = 0.2;
 	} else if (id <= 0.37) {               // lamp lens
 		EMISSION = t.rgb * (0.25 + bb_lamp_glow);
 	}
 	if (glass_cut > 0.5) {
 		// Seen from inside the shell (through the glass): the cabin lining, dark vinyl and headliner.
 		vec3 rad = vec3(opos.x / half_w, (opos.y - mix(y_range.x, y_range.y, 0.45)) / (y_range.y - y_range.x), (opos.z - mix(z_range.x, z_range.y, 0.5)) / (z_range.y - z_range.x));
-		if (dot(on, rad) < 0.0) {
+		bool inside = vpage > 0.5 ? dot(on, ocam - opos) < 0.0 : dot(on, rad) < 0.0;
+		if (inside) {
 			float roofy = smoothstep(0.55, 0.8, hy);
 			vec3 lin = mix(vec3(0.075, 0.062, 0.052), vec3(0.20, 0.18, 0.15), roofy);   // seats/doors .. headliner
 			float amb = clamp(dot(bb_horizon, vec3(0.3, 0.59, 0.11)) * 1.6, 0.12, 1.0);
-			ALBEDO = lin * 0.6;
-			EMISSION = lin * 0.35 * amb;
+			// Mostly self-lit (2026-12-17): lit by the sun, the dense smooth roof's inside showed shadow
+			// acne through the windscreen as a sawtooth.
+			ALBEDO = lin * 0.12;
+			EMISSION = lin * 0.75 * amb;
 			ROUGHNESS = 0.9;
 			SPECULAR = 0.1;
 			METALLIC = 0.0;

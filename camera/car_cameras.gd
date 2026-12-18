@@ -20,6 +20,7 @@ var mode := Mode.CHASE
 ## Chase distances, close to far: [distance, height, look height, extra distance at speed].
 ## 2026-12-07: +0.5 m higher and a lower look point, so the bonnet gun shows over the roof
 ## (it was hidden behind the greenhouse at speed). Was [[4.6, 2.0, 1.1, 0.9], [5.8, 2.4, ...], [7.2, 2.9, ...]].
+const _OPALA := preload("res://art/opala_art.gd")   ## hero Opala cockpit eye (2026-12-18)
 ## 2026-12-18 launch review Phase 0 (approved): every preset 0.6 m higher and 1.5 m further back,
 ## and the camera aims a few metres ahead of the car, so the road ahead fills the frame, not the
 ## car. Was [[4.6, 2.5, 1.0, 0.9], [5.8, 2.9, 1.0, 1.2], [7.2, 3.3, 1.0, 1.6]].
@@ -222,6 +223,8 @@ func _ready() -> void:
 		side_vps[side] = side_cams[side].get_parent()
 	if vehicle:
 		_side_y = -vehicle.tuning.com_height + 0.97
+		if vehicle.has_meta("opala"):
+			cockpit_eye.y -= _OPALA.EYE_DROP      # the Opala's roof and cowl sit lower (look-dev 2026-12-18)
 		var interior := CockpitInterior.new()
 		interior.vehicle = vehicle
 		interior.mirror_textures = {"centre": mirror_vp.get_texture(), "left": side_vps.left.get_texture(),

@@ -19,7 +19,8 @@ signal taken_down(by: Node, kind: String)
 const G := 9.81
 const SUBSTEPS := 8
 const CarFX := preload("res://art/car_fx.gd")
-const _MAYHEM := preload("res://combat/mayhem.gd")   ## flying factory parts and thrown drivers (2026-12-09)
+const _MAYHEM := preload("res://combat/mayhem.gd")
+const _OPALA := preload("res://art/opala_art.gd")       ## hero Opala from Blender (2026-12-18), meta "opala" = paint set   ## flying factory parts and thrown drivers (2026-12-09)
 const COUNTER_MARGIN_DEG := 6.0   ## counter-steer may reach body slip + this, beyond the speed lock
 const FACINGS := ["front", "rear", "left", "right", "top"]
 const WHEEL_IDS := ["fl", "fr", "rl", "rr"]
@@ -271,7 +272,16 @@ func _build_body() -> void:
 	var model := CarArt.build(model_kind, body_color, ground, t.size, Vector2(-ahead, t.wheelbase - ahead))
 	model.name = "Model"
 	add_child(model)
-	if CarParts.detail:
+	if has_meta("opala"):
+		# The Blender Opala brings its own wells, engine bay, boot tub and cabin.
+		if CarParts.detail:
+			Occupants.fill(self, model)
+			var cab := get_node_or_null("Cabin")
+			if cab:
+				remove_child(cab)
+				cab.queue_free()
+		_OPALA.dress(self, model, str(get_meta("opala")))
+	elif CarParts.detail:
 		Occupants.fill(self, model)
 		CarUnder.fill(self, model)      # closed wheel wells, suspension, floor, engine bay (2026-12-07)
 	# Contact shadow on the road under the body and each tyre; tyre smoke, dust, spray (2026-12-09).

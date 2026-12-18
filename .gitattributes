@@ -25,3 +25,5 @@ art/splash/*.jpg -filter -diff -merge binary
 # Generated FX pages and tree leaf cards (tools/make_fx_textures.py, tools/make_tree_textures.py): plain git, small, cloud-made
 art/fx/*.png -filter -diff -merge binary
 art/kit/trees/*.png -filter -diff -merge binary
+# Blender car models built by tools/blender (2026-12-18): plain git, like the splash renders
+art/cars/**/*.glb -filter -diff -merge binary

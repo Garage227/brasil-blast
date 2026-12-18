@@ -6,13 +6,17 @@ extends RefCounted
 ## item is open in every career (the Extras rule); each car keeps its own choices in Game.vanity.
 ## Period: 1969-1990 private plates are yellow with black letters, two letters and four digits.
 
-const KINDS := ["plate", "charm", "mascot", "decal", "aero_front", "aero_rear", "aero_hood", "aero_window"]
-const KIND_NAMES := {"plate": "Placa", "charm": "Retrovisor", "mascot": "Mascote de capô", "decal": "Decalque",
+const KINDS := ["paint", "plate", "charm", "mascot", "decal", "aero_front", "aero_rear", "aero_hood", "aero_window"]
+const KIND_NAMES := {"paint": "Pintura", "plate": "Placa", "charm": "Retrovisor", "mascot": "Mascote de capô", "decal": "Decalque",
 	"aero_front": "Aero · frente", "aero_rear": "Aero · traseira", "aero_hood": "Aero · capô", "aero_window": "Aero · vidro traseiro"}
 
 ## id -> {kind, name, unlock, plate?}. unlock: {} always; {"stat": [key, n]}; {"job": id};
 ## {"tier": n}; {"career_done": true}; {"owned": n} weapons owned.
 const ITEMS := {
+	# Paint (the hero Opala only, 2026-12-18): the SS in blue with black stripes, the Standard in copper.
+	"paint_azul": {"kind": "paint", "name": "Azul SS, faixas pretas", "unlock": {}},
+	"paint_cobre": {"kind": "paint", "name": "Cobre (Standard)", "unlock": {}},
+	"paint_cobre_metal": {"kind": "paint", "name": "Cobre metálico", "unlock": {}},
 	# Plates
 	"plate_stock": {"kind": "plate", "name": "De fábrica", "plate": "", "unlock": {}},
 	"plate_ju": {"kind": "plate", "name": "JU-0001", "plate": "JU-0001", "unlock": {"stat": ["jobs", 1]}},
@@ -62,7 +66,10 @@ const ITEMS := {
 	"window_persiana": {"kind": "aero_window", "name": "Persiana", "unlock": {"stat": ["jobs", 8]}},
 }
 
-const DEFAULTS := {"plate": "plate_stock", "charm": "charm_figa", "mascot": "mascot_none", "decal": "decal_none",
+## Kinds only the hero car offers.
+const HERO_ONLY := ["paint"]
+
+const DEFAULTS := {"paint": "paint_azul", "plate": "plate_stock", "charm": "charm_figa", "mascot": "mascot_none", "decal": "decal_none",
 	"aero_front": "front_none", "aero_rear": "rear_none", "aero_hood": "hood_none", "aero_window": "window_none"}
 
 const STAT_LINES := {"jobs": "Termine %d trampos", "pegas": "Ganhe %d pega(s)", "side_jobs": "Termine %d bicos (Pancadaria)",

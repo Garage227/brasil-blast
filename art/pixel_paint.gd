@@ -282,8 +282,12 @@ static func text_width(s: String, scale := 1) -> int:
 ## Period private plate: yellow, black characters, two letters and four digits.
 ## `hire` = the red plate with white characters of hired vehicles (taxis, buses, lorries) in the
 ## same 1969-90 system (Rio reference doc enrichment 15).
+## Look-dev (car_lab): plate width in page pixels; 0 = sized by the text (the game today).
+static var plate_px := 0
+
+
 func plate(cx: int, cy: int, reg := "GB-7412", hire := false) -> void:
-	var tw := text_width(reg)
+	var tw := text_width(reg) if plate_px <= 0 else plate_px - 4
 	rect(cx - tw / 2 - 2, cy - 4, cx + tw / 2 + 2, cy + 4, Color(0.15, 0.15, 0.13))
 	rect(cx - tw / 2 - 1, cy - 3, cx + tw / 2 + 1, cy + 3, Color(0.78, 0.12, 0.10) if hire else Color(0.96, 0.80, 0.18))
 	text_hi(float(cx), cy - 2.4, 4.8, reg, Color(0.96, 0.95, 0.92) if hire else Color(0.08, 0.08, 0.08), PAINT, tw + 2.0)
