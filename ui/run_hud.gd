@@ -740,7 +740,6 @@ func _draw_hud() -> void:
 		var n := ceili(run.countdown - 0.5)
 		var ct := str(n) if n > 0 else "VAI!"
 		# Phase 0 (PR 24): off the road, low in the cockpit, high in chase.
-		var cockpit := run.cams != null and run.cams.mode == CarCameras.Mode.COCKPIT
 		var cy := _TOAST_QUEUE.callout_y(vs, cockpit)
 		if n > 0:
 			var dc := Vector2(vs.x * 0.5, cy - 34 * k)
