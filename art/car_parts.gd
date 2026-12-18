@@ -373,38 +373,48 @@ static func _nose_v4(root: Node3D, spec: Dictionary) -> void:
 	var zn: float = float(spec.z.x)
 	var zf := zn + 0.005
 	if nose_style == "opala":
-		# From the photos, centre out: grille (chrome frame, a stack of thin bright bars on black,
-		# a few fine verticals, small centre badge), a chrome divider, the round lamp in its own
-		# square black recess, another divider, then the tall amber turn pod split in two at the
-		# corner. Chrome rails along the top and bottom of the whole opening tie it together.
+		# Measured off Daniel's straight-on Opala SS photo (body 1.76 m wide, scaled to ours) with
+		# the 1976 standard coupe (his favourite) for the grille: centre out, a 1.0 m chrome-framed
+		# grille of bright bars on black with a heavier middle bar, two small round driving lamps
+		# and a centre badge; a chrome divider; the round lamp (r 9 cm) in a square chrome bezel
+		# with a black recess; a 7 cm amber pod split in two right at the corner. Chrome rails tie
+		# the whole fascia together.
 		var y0 := 0.475
 		var y1 := 0.728
 		var yc := (y0 + y1) * 0.5
 		var hh := y1 - y0
-		var xo := 0.752
+		var xo := 0.808
 		box(mb, black, Vector3(0, yc, zf + 0.045), Vector3(xo * 2.0, hh, 0.05))
 		box(mb, chrome, Vector3(0, y1 + 0.007, zf + 0.004), Vector3(xo * 2.0 + 0.012, 0.014, 0.04))
 		box(mb, chrome, Vector3(0, y0 - 0.006, zf + 0.004), Vector3(xo * 2.0 + 0.012, 0.012, 0.04))
-		var gx := 0.425
-		var bar := LoftCar.solid(Color(0.46, 0.46, 0.44), PixelPaint.CHROME)
+		var gx := 0.50
+		var bar := LoftCar.solid(Color(0.52, 0.52, 0.50), PixelPaint.CHROME)
 		# 7 bars, 13 mm: at 9-14 m in game (3440x1440) 11 hair-thin bars shimmered into moire.
 		var n := 7
 		for i in n:
 			var y := y0 + 0.024 + (hh - 0.048) * float(i) / float(n - 1)
-			box(mb, bar, Vector3(0, y, zf + 0.018), Vector3(gx * 2.0 - 0.01, 0.013, 0.012))
-		for x in [-0.30, -0.15, 0.15, 0.30]:
-			box(mb, black, Vector3(x, yc, zf + 0.012), Vector3(0.006, hh - 0.02, 0.012))
+			box(mb, bar if i != 3 else chrome, Vector3(0, y, zf + 0.018), Vector3(gx * 2.0 - 0.01, 0.013 if i != 3 else 0.02, 0.012))
+		for x in [-0.36, -0.12, 0.12, 0.36]:
+			box(mb, LoftCar.solid(Color(0.10, 0.10, 0.10)), Vector3(x, yc, zf + 0.026), Vector3(0.008, hh - 0.02, 0.012))
+		for sx in [-1.0, 1.0]:
+			lamp(mb, Vector3(sx * 0.25, yc, zf + 0.036), 0.05, Color(0.92, 0.92, 0.86), -1.0, 12)
 		box(mb, chrome, Vector3(0, yc, zf + 0.006), Vector3(0.10, 0.036, 0.016))
 		box(mb, LoftCar.solid(Color(0.75, 0.08, 0.05)), Vector3(0, yc, zf - 0.003), Vector3(0.08, 0.022, 0.004))
 		for sx in [-1.0, 1.0]:
-			box(mb, chrome, Vector3(sx * gx, yc, zf + 0.004), Vector3(0.016, hh + 0.012, 0.04))
-			box(mb, chrome, Vector3(sx * 0.645, yc, zf + 0.004), Vector3(0.014, hh + 0.012, 0.04))
-			lamp(mb, Vector3(sx * 0.535, yc + 0.004, zf + 0.045), 0.080, Color(1.0, 0.95, 0.80), -1.0, 14)
+			box(mb, chrome, Vector3(sx * gx, yc, zf + 0.004), Vector3(0.018, hh + 0.012, 0.04))
+			# Lamp bezel: a chrome square frame around a black recess, lamp set 3 cm in.
+			var lx: float = sx * 0.612
+			for e in [[0.0, 0.098, 0.205, 0.014], [0.0, -0.098, 0.205, 0.014]]:
+				box(mb, chrome, Vector3(lx, yc + float(e[1]), zf + 0.006), Vector3(float(e[2]), float(e[3]), 0.03))
+			box(mb, chrome, Vector3(sx * 0.716, yc, zf + 0.004), Vector3(0.014, hh + 0.012, 0.04))
+			lamp(mb, Vector3(lx, yc, zf + 0.05), 0.088, Color(1.0, 0.95, 0.80), -1.0, 16)
 			# Amber pod: two lenses stacked, chrome edged, flush with the face.
-			var px: float = sx * 0.700
-			box(mb, chrome, Vector3(px, yc, zf + 0.004), Vector3(0.096, hh - 0.01, 0.03))
-			box(mb, amber, Vector3(px, y1 - 0.065, zf - 0.013), Vector3(0.078, 0.105, 0.008))
-			box(mb, amber, Vector3(px, y0 + 0.058, zf - 0.013), Vector3(0.078, 0.090, 0.008))
+			var px: float = sx * 0.763
+			box(mb, chrome, Vector3(px, yc, zf + 0.004), Vector3(0.082, hh - 0.01, 0.03))
+			box(mb, amber, Vector3(px, y1 - 0.062, zf - 0.013), Vector3(0.066, 0.10, 0.008))
+			box(mb, amber, Vector3(px, y0 + 0.056, zf - 0.013), Vector3(0.066, 0.088, 0.008))
+			# Black rubber overriders on the blade bumper (1976 standard coupe).
+			box(mb, black, Vector3(sx * 0.36, 0.385, zn - 0.075), Vector3(0.055, 0.17, 0.05))
 	elif nose_style == "charger":
 		# One full-width grille mouth with a thin chrome loop; the lamps hide behind the bars
 		# (dark discs set 5 cm deeper), a fine horizontal bar stack and a small centre badge.

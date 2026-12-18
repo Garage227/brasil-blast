@@ -2,10 +2,12 @@ extends Control
 ## Look-dev only (Daniel 2026-12-18: "it must look good in game"): drops the Blender hero body
 ## (--body=X.glb, same swap as car_lab) into a real ch1 run with the game's own grade, and
 ## shoots it at gameplay distance: chase cam, cockpit, and from another car ahead and alongside.
-## xvfb-run godot --rendering-driver vulkan --resolution 3440x1440 res://tools/hero_ingame.tscn -- --body=X.glb --out=DIR [--job=prologo_entrega] [--at=0.3]
+## xvfb-run godot --rendering-driver vulkan --resolution 3440x1440 res://tools/hero_ingame.tscn -- --body=X.glb | --opala=X.glb [--paint=blue|copper] --out=DIR [--job=prologo_entrega] [--at=0.3]
 
 var out_dir := "/tmp/hero_ingame"
 var body_glb := ""
+var opala_glb := ""
+var paint := "blue"
 var job := "prologo_entrega"
 var at := 0.30
 
@@ -17,6 +19,10 @@ func _ready() -> void:
 			out_dir = a.substr(6)
 		elif a.begins_with("--body="):
 			body_glb = a.substr(7)
+		elif a.begins_with("--opala="):
+			opala_glb = a.substr(8)
+		elif a.begins_with("--paint="):
+			paint = a.substr(8)
 		elif a.begins_with("--job="):
 			job = a.substr(6)
 		elif a.begins_with("--at="):
@@ -42,6 +48,11 @@ func _ready() -> void:
 	if body_glb != "":
 		load("res://tools/car_lab.gd")._swap_body(model, body_glb)
 		(model.material_override as ShaderMaterial).set_shader_parameter("pillar_col", v.body_color)
+	if opala_glb != "":
+		# The from-scratch Opala (tools/blender/opala): its own shell, cabin and wheels.
+		var lab = load("res://tools/car_lab.gd")
+		lab.swap_opala(v, opala_glb, paint)
+		rp.cams.cockpit_eye.y -= lab.OPALA_EYE_DROP
 	var sp: float = rp.district.length * at
 	rp.player.teleport(rp.district.frame_at(sp, -1.75, 0.9))
 	rp.player.linear_velocity = rp.district.forward_at(sp) * 16.0

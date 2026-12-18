@@ -17,6 +17,8 @@ var guns: Array = ["mg", "rockets"]
 var glb_dir := ""
 var kinds: Array = KINDS
 var body_glb := ""          ## --body=PATH.glb: swap in a Blender body (Body + Greenhouse meshes) for look-dev
+var opala_glb := ""         ## --opala=PATH.glb: the from-scratch hero (tools/blender/opala), look-dev only
+var paint := "blue"         ## --paint=blue|copper: its paint and trim set
 var flat := -1              ## --flat=0|1: the paint shader's look_flat (1 = one normal per triangle)
 var cam: Camera3D
 
@@ -35,11 +37,20 @@ func _ready() -> void:
 			body_glb = a.substr(7)
 		elif a.begins_with("--nose="):
 			CarParts.nose_style = a.substr(7)
+		elif a.begins_with("--opala="):
+			opala_glb = a.substr(8)
+		elif a.begins_with("--paint="):
+			paint = a.substr(8)
 		elif a.begins_with("--flat="):
 			flat = int(a.substr(7))
 		elif a.begins_with("--kinds="):
 			kinds = Array(a.substr(8).split(",", false))
 	_studio()
+	if opala_glb != "":
+		CockpitInterior.lookdev = 1         # markers, dials and the two-spoke wheel; shell hidden
+		GunArt.chamfer = 0.006
+		GunArt.fine = true
+		CarParts.round_sides = 24
 	if body_glb != "":
 		CarSpecs.geo_trim = true
 		GunArt.chamfer = 0.006
@@ -141,7 +152,9 @@ func _views() -> void:
 		CarSpecs.geo_trim = true
 		_swap_body(v.get_node("Model") as MeshInstance3D, body_glb)
 		((v.get_node("Model") as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("pillar_col", v.body_color)
-	if flat >= 0:
+	if opala_glb != "":
+		swap_opala(v, opala_glb, paint)
+	if flat >= 0 and opala_glb == "":
 		var mm := (v.get_node("Model") as MeshInstance3D).material_override as ShaderMaterial
 		mm.set_shader_parameter("look_flat", float(flat))
 	if OS.get_environment("LAB_NOPASS") == "1":
@@ -150,6 +163,12 @@ func _views() -> void:
 		var gm := (v.get_node("Model") as MeshInstance3D).material_override as ShaderMaterial
 		gm.next_pass = null
 		gm.set_shader_parameter("glass_cut", 0.0)
+	if OS.get_environment("LAB_LIST") == "1":                       # debug: every visible mesh
+		for n in v.find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if mi.is_visible_in_tree() and mi.mesh:
+				var bb := mi.global_transform * mi.get_aabb()
+				print("mesh ", v.get_path_to(mi), " centre ", bb.get_center(), " size ", bb.size, " layers ", mi.layers)
 	for hn in OS.get_environment("LAB_HIDE").split(",", false):     # debug: hide nodes by name
 		for n in v.find_children(hn, "Node3D", true, false):
 			(n as Node3D).visible = false
@@ -181,6 +200,8 @@ func _views() -> void:
 	var cc := CarCameras.new()
 	var eye_l: Vector3 = cc.cockpit_eye
 	cc.free()
+	if opala_glb != "":
+		eye_l.y -= OPALA_EYE_DROP
 	var eye := v.global_transform * eye_l
 	cam.cull_mask = 0xFFFFF & ~(2 | 8)
 	_look(eye, eye + Vector3(0, -0.08, -1.0), 74.0)
@@ -305,6 +326,163 @@ static func _json(v: Variant) -> Variant:
 
 ## Look-dev only: put a Blender body (tools/blender/build_car.py) in place of the code loft. The
 ## GLB is in the same spec space as the loft, so pages, glass fields and trims land as before.
+## Paint and trim sets for the from-scratch hero (Daniel 2026-12-18: blue with black stripes,
+## and a copper like the viabella coupe for variation).
+const OPALA_SETS := {
+	# SS: black grille, black leather buckets, no overriders (lartbr photos).
+	"blue": {"paint": Color(0.10, 0.46, 0.66), "stripe": Color(0.02, 0.02, 0.02), "band": Color(0.025, 0.025, 0.025), "stripes": true,
+		"grille": Color(0.03, 0.03, 0.03), "overriders": false, "fogs": true,
+		"seat": Color(0.045, 0.043, 0.042), "seat_side": Color(0.03, 0.03, 0.03), "door": Color(0.05, 0.05, 0.05),
+		"dash": Color(0.04, 0.04, 0.04), "carpet": Color(0.03, 0.03, 0.03), "headliner": Color(0.52, 0.50, 0.47)},
+	# Standard coupe (viabella): chrome bar grille, bumper overriders, brown cabin.
+	"copper": {"paint": Color(0.46, 0.24, 0.12), "stripe": Color(0.02, 0.02, 0.02), "band": Color(0.46, 0.24, 0.12), "stripes": false,
+		"grille": Color(0.70, 0.70, 0.68), "overriders": true, "fogs": false,
+		"seat": Color(0.36, 0.20, 0.10), "seat_side": Color(0.24, 0.13, 0.07), "door": Color(0.30, 0.17, 0.09),
+		"dash": Color(0.10, 0.06, 0.035), "carpet": Color(0.16, 0.09, 0.05), "headliner": Color(0.70, 0.62, 0.50)},
+}
+
+
+static func opala_material(name: String, set: Dictionary) -> Material:
+	match name:
+		"paint":
+			return LoftCar.solid(set.paint, PixelPaint.PAINT)
+		"black":
+			return LoftCar.solid(set.band, PixelPaint.PAINT)
+		"stripe":
+			return LoftCar.solid(set.stripe, PixelPaint.PAINT)
+		"pin":
+			return LoftCar.solid(Color(0.90, 0.89, 0.84), PixelPaint.PAINT)
+		"chrome", "rim":
+			return LoftCar.solid(Color(0.82, 0.82, 0.80), PixelPaint.CHROME)
+		"lamp":
+			return LoftCar.solid(Color(1.0, 0.96, 0.84), PixelPaint.LAMP)
+		"amber":
+			return LoftCar.solid(Color(1.0, 0.55, 0.08), PixelPaint.LAMP)
+		"red":
+			return LoftCar.solid(Color(0.80, 0.05, 0.04), PixelPaint.LAMP)
+		"plate":
+			return LoftCar.solid(Color(0.93, 0.78, 0.18), PixelPaint.PAINT)
+		"trim":
+			return LoftCar.solid(Color(0.09, 0.08, 0.075), PixelPaint.PAINT)
+		"grille":
+			return LoftCar.solid(set.grille, PixelPaint.CHROME if set.grille.v > 0.4 else PixelPaint.PAINT)
+		"seat", "seat_side", "door", "dash", "carpet", "headliner":
+			return LoftCar.solid(set[name], PixelPaint.PAINT)
+		"gauge_bg":
+			return LoftCar.solid(Color(0.01, 0.01, 0.01), PixelPaint.PAINT)
+		"glass":
+			var g := StandardMaterial3D.new()
+			g.albedo_color = Color(0.18, 0.22, 0.25, 0.42)
+			g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			g.roughness = 0.05
+			g.metallic_specular = 0.9
+			g.cull_mode = BaseMaterial3D.CULL_DISABLED
+			return g
+	return LoftCar.solid(Color(0.03, 0.03, 0.03), PixelPaint.PAINT)      # well, cut, rubber, tyre, grille
+
+
+## Look-dev: hide the procedural body and its parts, hang the from-scratch GLB under Model (same
+## spec space), and put its wheel on the car's own wheel nodes. Occupants stay.
+## Driver's eye drop for the from-scratch Opala (its roof and cowl are the photo's, 5-8 cm lower
+## than the old loft): eye 1.14 m, wheel centre 0.86, dials 0.865, read through the wheel.
+const OPALA_EYE_DROP := 0.08
+
+
+static func opala_cockpit(v: Node3D, model: Node3D) -> void:
+	var cc := CarCameras.new()
+	var eye_l: Vector3 = cc.cockpit_eye - Vector3(0, OPALA_EYE_DROP, 0)
+	cc.free()
+	var to_g := model.global_transform
+	var eye_g := (v as Node3D).global_transform * eye_l
+	for ci in v.get_children():
+		if not ci is CockpitInterior:
+			continue
+		var spin: Node3D = ci.wheel_spin
+		if spin:
+			var tilt := spin.get_parent() as Node3D
+			var wc := to_g * Vector3(-0.38, 0.86, -0.33)
+			tilt.global_transform = Transform3D(Basis.looking_at((wc - eye_g).normalized(), Vector3.UP), wc)
+		for mk in ci.get_children():
+			if mk is Marker3D and String(mk.name).begins_with("gauge_"):
+				var p: Vector3 = to_g.affine_inverse() * (mk as Node3D).global_position
+				p.y = 0.865
+				p.z = -0.62
+				var pg := to_g * p
+				(mk as Node3D).global_transform = Transform3D(Basis.looking_at((eye_g - pg).normalized(), Vector3.UP), pg)
+
+
+static func swap_opala(v: Node3D, path: String, paint_set := "blue") -> void:
+	var set: Dictionary = OPALA_SETS.get(paint_set, OPALA_SETS.blue)
+	var model := v.get_node("Model") as MeshInstance3D
+	model.mesh = null
+	for c in model.get_children():
+		if c is Node3D and not String(c.name).to_lower().contains("occup") and not String(c.name).to_lower().contains("driver"):
+			(c as Node3D).visible = false
+	print("opala: model pos ", model.position, " scale ", model.scale)
+	for mk in v.find_children("gauge_*", "Marker3D", true, false) + v.find_children("switchbox", "Marker3D", true, false):
+		print("opala: marker ", mk.name, " model-space ", model.global_transform.affine_inverse() * (mk as Node3D).global_position)
+	# The old loft's wells, bay and radiator (CarUnder) don't fit this shell; it gets its own.
+	for nm in ["Under", "Underbody", "GreenhouseCowl", "Cabin"]:      # incl. the old radiator and greenhouse
+		for n in v.find_children(nm, "Node3D", true, false):
+			(n as Node3D).visible = false
+	# The code cockpit keeps its live parts (dials on the markers, wheel, mirror, figa, armament
+	# panel); its shell and dash meshes give way to the modelled interior.
+	for ci in v.get_children():
+		if not ci is CockpitInterior:
+			continue
+		for c in ci.get_children():
+			if c is MeshInstance3D:
+				(c as MeshInstance3D).visible = false
+	var doc := GLTFDocument.new()
+	var st := GLTFState.new()
+	if doc.append_from_file(path, st) != OK:
+		push_error("car_lab: can't read " + path)
+		return
+	var scene := doc.generate_scene(st)
+	var root := Node3D.new()
+	root.name = "Opala"
+	model.add_child(root)
+	var wheel_mesh: Mesh = null
+	for n in scene.find_children("*", "", true, false):
+		var mesh: Mesh = null
+		if n is ImporterMeshInstance3D:
+			mesh = (n as ImporterMeshInstance3D).mesh.get_mesh()
+		elif n is MeshInstance3D:
+			mesh = (n as MeshInstance3D).mesh
+		if mesh == null:
+			continue
+		if String(n.name) == "Wheel":
+			wheel_mesh = mesh
+			continue
+		if String(n.name) == "Stripes" and not set.stripes:
+			continue
+		if String(n.name) == "Overriders" and not set.overriders:
+			continue
+		if String(n.name) == "FogLamps" and not set.fogs:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.name = n.name
+		mi.mesh = mesh
+		for i in mesh.get_surface_count():
+			var m := mesh.surface_get_material(i)
+			mi.set_surface_override_material(i, opala_material(m.resource_name if m else "", set))
+		root.add_child(mi)
+	scene.free()
+	if wheel_mesh:
+		for w in v.wheels:
+			var vis := w.visual as MeshInstance3D
+			vis.mesh = null
+			var wm := MeshInstance3D.new()
+			wm.mesh = wheel_mesh
+			for i in wheel_mesh.get_surface_count():
+				var m := wheel_mesh.surface_get_material(i)
+				wm.set_surface_override_material(i, opala_material(m.resource_name if m else "", set))
+			wm.scale = Vector3(-1 if w.left else 1, 1, 1)
+			vis.add_child(wm)
+	opala_cockpit(v, model)
+	print("opala: model scale ", model.transform.basis.get_scale(), " children ", model.get_child_count())
+
+
 static func _swap_body(model: MeshInstance3D, path: String) -> void:
 	var doc := GLTFDocument.new()
 	var st := GLTFState.new()
