@@ -899,7 +899,7 @@ func _draw_cluster(r: Rect2, k: float, v: BBVehicle) -> void:
 	Letreiro.dial(cv, tc, trr, _spec_tach(v), v.engine_rpm / float(_spec_tach(v).max), false)
 	Letreiro.drum(cv, Rect2(tc + Vector2(-11 * k, trr * 0.22), Vector2(22 * k, 20 * k)), _gear_drum(v), k, Letreiro.CREME)
 	Letreiro.dial_needle(cv, tc, trr, v.engine_rpm / float(_spec_tach(v).max))
-	Letreiro.drum(cv, Rect2(sc + Vector2(-25 * k, -sr * 0.44), Vector2(50 * k, 12 * k)), "%06d" % int(_odo_km(v)), k, Color(0.12, 0.12, 0.12), Letreiro.CREME)
+	Letreiro.drum(cv, Rect2(sc + Vector2(-21 * k, -sr * 0.36), Vector2(42 * k, 11 * k)), "%06d" % int(_odo_km(v)), k, Color(0.12, 0.12, 0.12), Letreiro.CREME)
 
 
 var _spec_speed := Letreiro.spec_speed(200.0)
