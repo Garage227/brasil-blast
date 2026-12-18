@@ -27,6 +27,7 @@ extends Node3D
 
 const _IDLE := preload("res://art/people/idle_motion.gd")
 const _CarFX := preload("res://art/car_fx.gd")
+const _OPALA := preload("res://art/opala_art.gd")          ## hero Opala (2026-12-18)
 const _CarAudio := preload("res://vehicle/car_audio.gd")
 const LANE := 3.5
 const RIGS := ["heli", "bumper", "track", "chase", "hood", "cockpit", "passenger", "passby", "across", "ground"]
@@ -89,7 +90,7 @@ func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionar
 		if i == 0 and rig in ["cockpit", "passenger"] and stage.has_method("_cockpit_car"):
 			node = stage._cockpit_car(model, colour, district.frame_at(at, 3.6, 0.0))   # kept by the stage
 		else:
-			node = CarArt.display(model, colour)
+			node = _OPALA.display(_OPALA.chosen_paint()) if id == "hero_coupe" else CarArt.display(model, colour)
 			add_child(node)
 		var c := {"node": node, "s0": at - gap * i - (2.0 if i > 0 else 0.0), "lat0": lanes[i % lanes.size()],
 			"v": v * (1.0 + 0.025 * minf(i, 2)), "phase": float(i) * 1.7, "weave": 1.0 if i == 0 else 0.55,

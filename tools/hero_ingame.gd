@@ -28,14 +28,17 @@ func _ready() -> void:
 		elif a.begins_with("--at="):
 			at = float(a.substr(5))
 	DirAccess.make_dir_recursive_absolute(out_dir)
-	CarSpecs.geo_trim = true
-	GunArt.chamfer = 0.006
-	GunArt.fine = true
-	CockpitInterior.lookdev = 1
-	PixelPaint.plate_px = 14
-	CarParts.round_sides = 24
+	if body_glb != "" or opala_glb != "":
+		CarSpecs.geo_trim = true
+		GunArt.chamfer = 0.006
+		GunArt.fine = true
+		CockpitInterior.lookdev = 1
+		PixelPaint.plate_px = 14
+		CarParts.round_sides = 24
 	Game.save_path = "user://save_shots.json"
 	Game.reset_new_game()
+	# The game's own hero (2026-12-18): the Opala in the paint picked in the garage.
+	Game.vanity["hero_coupe"] = {"paint": {"blue": "paint_azul", "copper": "paint_cobre", "copper_metal": "paint_cobre_metal"}.get(paint, "paint_azul")}
 	Game.current_job = job
 	RunController.force_autoplay = true
 	RunController.force_embedded = true
@@ -94,6 +97,30 @@ func _ready() -> void:
 		other.make_current()
 		await _frames(8)
 		await _shot(s[0])
+	if OS.get_environment("HI_DAMAGE") == "1":
+		# Crash look: worn paint, a dent, the bonnet hanging, the driver's door and boot lid gone.
+		var dmg := rp.player.get_node_or_null("CarDeform")
+		if dmg == null:
+			for n in rp.player.get_children():
+				if n is CarDeform:
+					dmg = n
+		CarArt.set_wear(rp.player.get_node("Model"), 0.6)
+		if dmg:
+			dmg._dent(c + side * 0.9 + Vector3.UP * 0.1 + f * 0.6, -side, 60.0)
+			dmg._loosen("bonnet", true)
+			dmg._detach("door_l", true)
+			dmg._detach("boot", true)
+			dmg._rebuild()
+		for s in [["g6_damage_corner", 8.0, 5.0], ["g7_damage_side", 0.0, 6.5]]:
+			other.global_position = c + f * float(s[1]) + side * float(s[2]) + Vector3.UP * 1.4
+			other.look_at(c + Vector3.UP * 0.6, Vector3.UP)
+			await _frames(8)
+			await _shot(s[0])
+		for s in [["g8_damage_left", 2.0, -6.0], ["g9_damage_rear", -9.0, -3.0]]:
+			other.global_position = c + f * float(s[1]) + side * float(s[2]) + Vector3.UP * 1.6
+			other.look_at(c + Vector3.UP * 0.6, Vector3.UP)
+			await _frames(8)
+			await _shot(s[0])
 	get_tree().quit()
 
 

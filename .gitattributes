@@ -21,3 +21,5 @@
 
 # Loading-screen splash renders: plain git (the cloud sessions cannot reach the LFS verify host)
 art/splash/*.jpg -filter -diff -merge binary
+# Blender car models built by tools/blender (2026-12-18): plain git, like the splash renders
+art/cars/**/*.glb -filter -diff -merge binary

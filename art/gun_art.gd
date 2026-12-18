@@ -193,7 +193,7 @@ static var _tm_cache := {}
 ## `model` stands in for the vehicle's "Model" child (a CarArt.display() car's underbody, 2026-12-09).
 static func body_tm(v: BBVehicle, model: MeshInstance3D = null) -> Dictionary:
 	var t := v.tuning
-	var key := "%s|%s|%.3f|%.3f|%.3f" % [v.model_kind, t.size, t.wheelbase, t.com_behind_front_axle(), t.com_height]
+	var key := "%s|%s|%.3f|%.3f|%.3f|%s" % [v.model_kind, t.size, t.wheelbase, t.com_behind_front_axle(), t.com_height, v.get_meta("opala", "")]
 	if _tm_cache.has(key):
 		return _tm_cache[key]
 	if model == null:
@@ -205,6 +205,12 @@ static func body_tm(v: BBVehicle, model: MeshInstance3D = null) -> Dictionary:
 	var gh := model.get_node_or_null("Greenhouse") as MeshInstance3D
 	if gh and gh.mesh:
 		parts.append([gh.mesh, model.transform * gh.transform])
+	if model.has_meta("panels"):
+		# The Opala's skin is split: bonnet, boot, doors and the glass are their own meshes.
+		for c in model.get_children():
+			var cn := String(c.name)
+			if c is MeshInstance3D and (c as MeshInstance3D).mesh and (cn.begins_with("Panel") or cn.begins_with("Glass")):
+				parts.append([(c as MeshInstance3D).mesh, model.transform * (c as MeshInstance3D).transform])
 	for p in parts:
 		var f: PackedVector3Array = (p[0] as Mesh).get_faces()
 		var xf: Transform3D = p[1]
@@ -228,7 +234,7 @@ static var _mount_cache := {}
 ## at the tail), side (x = outer sill, positive side), sill_y, belt_y, nose_z, tail_z, hw.
 static func mounts(v: BBVehicle, model: MeshInstance3D = null) -> Dictionary:
 	var t := v.tuning
-	var key := "%s|%s|%.3f|%.3f|%.3f" % [v.model_kind, t.size, t.wheelbase, t.com_behind_front_axle(), t.com_height]
+	var key := "%s|%s|%.3f|%.3f|%.3f|%s" % [v.model_kind, t.size, t.wheelbase, t.com_behind_front_axle(), t.com_height, v.get_meta("opala", "")]
 	if _mount_cache.has(key):
 		return _mount_cache[key]
 	var g := -t.com_height

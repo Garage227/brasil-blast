@@ -50,6 +50,8 @@ PAL = {
     "seat": (0.05, 0.05, 0.05, 1), "seat_side": (0.035, 0.035, 0.035, 1), "carpet": (0.03, 0.03, 0.03, 1),
     "dash": (0.045, 0.045, 0.045, 1), "door": (0.06, 0.06, 0.06, 1), "headliner": (0.55, 0.53, 0.50, 1),
     "gauge_bg": (0.01, 0.01, 0.01, 1),
+    # Engine bay and boot tub (seen when the bonnet or boot lid comes off in a crash).
+    "bay": (0.09, 0.085, 0.08, 1), "engine": (0.16, 0.20, 0.26, 1),
 }
 
 
@@ -119,6 +121,19 @@ def loft(name, stations, sections, mats, face_mat, creases, cap=(True, True), ca
     bm.to_mesh(ob.data)
     bm.free()
     return ob
+
+
+# Game build (2026-12-18): the shell is decimated so dents (CarDeform walks every vertex in
+# GDScript) stay cheap; flat panels lose triangles, curves and feature lines keep theirs.
+GAME_RATIO = 1.0
+
+
+def decimate(ob, ratio):
+    m = ob.modifiers.new("dec", "DECIMATE")
+    m.decimate_type = "COLLAPSE"
+    m.ratio = ratio
+    m.use_collapse_triangulate = True
+    apply(ob)
 
 
 def subdivide(ob, levels=2):
@@ -697,6 +712,8 @@ def exterior():
         boolean(body, c); bpy.data.objects.remove(c)
     valances(body)
     inner_skin(body)
+    if GAME_RATIO < 1.0:
+        decimate(body, GAME_RATIO)
     finish(body)
     tree = bvh(body)
     parts = [glass]
@@ -894,6 +911,85 @@ def bucket(sx, x, parts):
     parts.append(obox("knob", (x + sx * 0.265, 0.47, 0.60), (0.02, 0.04, 0.04), "chrome", 0.0, 0.008))
 
 
+def tub(name, x0, x1, y0, y1, z0, z1, matname):
+    """An open-topped box seen from inside (floor, four walls, normals inward)."""
+    ob = box(name, ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0, y1 - y0, z1 - z0), matname)
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    top = [f for f in bm.faces if f.normal.z > 0.9]
+    bmesh.ops.delete(bm, geom=top, context="FACES")
+    bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    bm.to_mesh(ob.data); bm.free()
+    return ob
+
+
+def bays():
+    """Engine bay (inner fenders, firewall, radiator, a straight six with its air cleaner) and the
+    boot tub: closed in by the panels, seen when the bonnet or the boot lid comes off."""
+    p = [tub("bay", -0.60, 0.60, 0.30, 0.76, B.Z_NOSE + 0.07, B.HOOD[1] - 0.02, "bay")]
+    p.append(box("rad", (0.0, 0.52, B.Z_NOSE + 0.10), (0.78, 0.36, 0.05), "black"))
+    p.append(box("block", (0.0, 0.48, -1.10), (0.26, 0.28, 0.80), "engine"))
+    p.append(box("head", (0.0, 0.655, -1.10), (0.22, 0.07, 0.76), "engine"))
+    p.append(box("cover", (0.0, 0.705, -1.10), (0.20, 0.03, 0.70), "chrome"))
+    p.append(disc_z("aircl", 0.0, 0.715, -1.10, 0.16, 0.05, "black", 24, 0.0, 1))
+    ac = p[-1]
+    # The disc faces along z; stand it on the engine (axis up).
+    for v in ac.data.vertices:
+        c = v.co.copy()
+        gx, gy, gz = c.x, c.z, -c.y
+        dz, dy = gz - (-1.10), gy - 0.715
+        v.co = _b(gx, 0.715 + dz, -1.10 - dy)
+    p.append(box("batt", (0.42, 0.62, -1.55), (0.16, 0.16, 0.24), "black"))
+    p.append(tub("tub", -0.64, 0.64, 0.42, 0.80, B.BOOT[0] - 0.05, B.Z_TAIL - 0.08, "carpet"))
+    return join(p, "Bays")
+
+
+def _move_faces(src, name, keep):
+    """Split the faces of `src` for which keep(centre_godot, normal_godot, material) is true into
+    a new object `name` (a panel that can come off in a crash)."""
+    ob = src.copy(); ob.data = src.data.copy(); ob.name = name
+    bpy.context.collection.objects.link(ob)
+    mats = [m.name if m else "" for m in src.data.materials]
+    for target, want in ((ob, True), (src, False)):
+        bm = bmesh.new(); bm.from_mesh(target.data)
+        dead = []
+        for f in bm.faces:
+            c = f.calc_center_median(); n = f.normal
+            hit = keep((c.x, c.z, -c.y), (n.x, n.z, -n.y), mats[f.material_index] if f.material_index < len(mats) else "")
+            if hit != want:
+                dead.append(f)
+        bmesh.ops.delete(bm, geom=dead, context="FACES")
+        bm.to_mesh(target.data); bm.free()
+    return ob if len(ob.data.polygons) else None
+
+
+def split_panels(objs):
+    """Bonnet, boot lid and both doors (with their glass, door cards and handles) as their own
+    objects, so the game can hinge and shed them whole (Daniel 2026-12-17: movable parts come
+    off in crashes). Cut along the shut lines the body already has."""
+    by = {o.name: o for o in objs if o}
+    body = by["Body"]
+    zd0, zd1 = B.Z_DOOR
+    inner = ("carpet", "headliner")
+    out = []
+    out.append(_move_faces(body, "PanelBonnet", lambda c, n, m: m not in inner and n[1] > 0.3 and c[1] > 0.70
+                           and c[2] < B.HOOD[1] - 0.002 and abs(c[0]) < B.HOOD[2] - 0.002))
+    out.append(_move_faces(body, "PanelBoot", lambda c, n, m: m not in inner and n[1] > 0.3 and c[1] > 0.72
+                           and B.BOOT[0] + 0.002 < c[2] < B.Z_TAIL and abs(c[0]) < B.BOOT[2] - 0.002))
+    for sx, tag in ((-1, "L"), (1, "R")):
+        def door(c, n, m, sx=sx):
+            return m not in inner and c[0] * sx > 0.62 and zd0 + 0.003 < c[2] < zd1 - 0.003 \
+                and 0.24 < c[1] < interp(B.BELT, c[2]) + 0.015
+        out.append(_move_faces(body, "PanelDoor" + tag, door))
+        if "Glass" in by:
+            out.append(_move_faces(by["Glass"], "GlassDoor" + tag, lambda c, n, m, sx=sx: c[0] * sx > 0.50 and zd0 < c[2] < zd1))
+        if "Interior" in by:
+            out.append(_move_faces(by["Interior"], "DoorCard" + tag, lambda c, n, m, sx=sx: c[0] * sx > 0.60 and zd0 < c[2] < zd1))
+        if "Trim" in by:
+            out.append(_move_faces(by["Trim"], "TrimDoor" + tag, lambda c, n, m, sx=sx: c[0] * sx > 0.60 and zd0 < c[2] < zd1
+                                   and c[1] < interp(B.BELT, c[2]) + 0.03))
+    return [o for o in out if o]
+
+
 def interior():
     parts = []
     for sx in (-1, 1):
@@ -1055,7 +1151,11 @@ def main():
     ap.add_argument("--stage", default="blockout")
     ap.add_argument("--out", default="")
     ap.add_argument("--render", default="")
+    ap.add_argument("--ratio", type=float, default=1.0)
+    ap.add_argument("--game", action="store_true", help="game asset: bays + split panels (use with --ratio 0.4)")
     a = ap.parse_args(argv)
+    global GAME_RATIO
+    GAME_RATIO = a.ratio
     bpy.ops.wm.read_factory_settings(use_empty=True)
     if a.stage == "blockout":
         body = blockout()
@@ -1065,6 +1165,8 @@ def main():
         body, parts = exterior()
         w = wheel()
         objs = [body] + parts + [w, interior(), wells()]
+        if a.game:
+            objs += [bays()] + split_panels(objs)
         # Four wheel copies for the Blender views only (Godot uses "Wheel" on its own wheel nodes).
         for az in B.AXLES:
             for sx in (1, -1):

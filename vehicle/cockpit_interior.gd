@@ -7,6 +7,7 @@ extends Node3D
 ## Left-hand drive; the driver's eye is CarCameras.cockpit_eye. Invented badge only.
 
 const LAYER := 4
+const _OPALA := preload("res://art/opala_art.gd")
 ## Look-dev only (tools/car_lab.gd sets it; the game leaves it at 0): 1 = shell fitted to the car's
 ## own windscreen and roof, swept dash, three-dial binnacle, smooth normals (style A);
 ## 2 = the same shell in clean flat facets (style B). Nothing in the game uses it until approved.
@@ -62,6 +63,19 @@ func _pick(col: Color) -> SurfaceTool:
 
 
 func _ready() -> void:
+	# The hero Opala (2026-12-18, approved look-dev): the look-dev cockpit's dials and wheel, fitted
+	# to the Blender car's modelled interior, which replaces this script's shell and dash.
+	var opala := vehicle != null and vehicle.has_meta("opala")
+	var was := lookdev
+	if opala:
+		lookdev = 1
+	_build()
+	lookdev = was
+	if opala:
+		_OPALA.fit_cockpit(self, vehicle, EYE - Vector3(0, _OPALA.EYE_DROP, 0))
+
+
+func _build() -> void:
 	name = "CockpitInterior"
 	var g := -vehicle.tuning.com_height
 	_theme = InteriorPaint.theme(vehicle.model_kind, vehicle.body_color)
@@ -894,6 +908,7 @@ func _ld_gauges(_g: float) -> void:
 		add_child(mk)
 		var face := Node3D.new()
 		face.rotation.y = PI          # the dial builder faces +Z; the marker's -Z faces the driver
+		face.add_to_group(&"bb_dial_legacy")   # the Letreiro dash (UI thread) hides these and puts its own faces on the markers
 		mk.add_child(face)
 		var red := vehicle.tuning.redline_rpm / TACHO_MAX if d[0] == "gauge_tach" else 2.0
 		var pivot := _gauge(Vector3.ZERO, d[2], red, d[3], face)

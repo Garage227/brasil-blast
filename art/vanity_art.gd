@@ -5,6 +5,7 @@ extends RefCounted
 ## (GunArt.body_tm / mounts); lettering is vector text. Nothing is painted into the pixel skin.
 
 const C := preload("res://art/car_specs.gd")
+const _OPALA := preload("res://art/opala_art.gd")
 const PLATE_YELLOW := Color(0.96, 0.80, 0.18)
 const BLACK := Color(0.05, 0.05, 0.05)
 
@@ -218,19 +219,26 @@ static func _plates(v: BBVehicle, model: MeshInstance3D, spec: Dictionary, body:
 	var tm: TriangleMesh = body.tm
 	var aabb: AABB = body.aabb
 	for end in [["front_tex", -1.0], ["back_tex", 1.0]]:
-		var r := _plate_rect(mat, end[0], spec)
-		if r.is_empty():
-			continue
-		var y := model.position.y + float(r.y)
 		var sd: float = end[1]
-		var from := Vector3(0.0, y, (aabb.end.z + 1.0) if sd > 0.0 else (aabb.position.z - 1.0))
-		var hit := _hit(tm, from, Vector3(0, 0, -sd), 0.0)
-		if hit.is_empty():
-			continue
 		var n := Vector3(0, 0, sd)
-		var pw := maxf(float(r.w) * model.scale.x + 0.02, 0.40)
-		var ph := maxf(float(r.h) + 0.02, 0.13)
-		var c: Vector3 = (hit[0] as Vector3) + n * 0.012
+		var pw := 0.40
+		var ph := 0.13
+		var c := Vector3.ZERO
+		if model.has_meta("opala"):
+			# The hero Opala: its plate spots under the blade bumpers (look-dev 2026-12-18).
+			c = model.transform * (_OPALA.PLATE_REAR if sd > 0.0 else _OPALA.PLATE_FRONT)
+		else:
+			var r := _plate_rect(mat, end[0], spec)
+			if r.is_empty():
+				continue
+			var y := model.position.y + float(r.y)
+			var from := Vector3(0.0, y, (aabb.end.z + 1.0) if sd > 0.0 else (aabb.position.z - 1.0))
+			var hit := _hit(tm, from, Vector3(0, 0, -sd), 0.0)
+			if hit.is_empty():
+				continue
+			pw = maxf(float(r.w) * model.scale.x + 0.02, 0.40)
+			ph = maxf(float(r.h) + 0.02, 0.13)
+			c = (hit[0] as Vector3) + n * 0.012
 		var mb := CarParts.MB.new()
 		var x := Vector3.RIGHT
 		var up := Vector3.UP

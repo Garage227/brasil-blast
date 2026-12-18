@@ -37,6 +37,7 @@ uniform float matte = 0.0;       // 1 = no gloss at all (flat 1997 paint)
 uniform float sharp_env = 0.0;
 uniform vec3 sun_dir = vec3(0.0);  // per-material override; production uses the bb_sun_dir global
 global uniform vec3 bb_sun_dir;     // world direction toward the sun, set by Atmosphere.apply (zero at night)
+uniform float vcol = 0.0;         // 1 = Blender-built car (hero Opala, 2026-12-18): COLOR.rgb is the colour (linear), COLOR.a the material id; 0.1 = matte trim (interior, bay, tyres)
 uniform float metal_flake = 0.0; // metallic paint (2026-12-18 look-dev, copper Opala): flop, paint-tinted sheen, fine flake
 uniform float glint = 0.0;       // hybrid: a sun highlight plus only the thin horizon line in the paint   // 1 = showroom reflection: hard horizon line and a bright band     // 90s painted light: top lighter, belt highlight streak, part self-lit
 
@@ -143,6 +144,7 @@ varying float opage;
 varying float opillar;
 varying float oshut;
 varying vec3 ocam;
+varying vec4 ocol;
 
 void vertex() {
 	opos = VERTEX;
@@ -150,6 +152,7 @@ void vertex() {
 	opage = COLOR.r;
 	opillar = COLOR.g;
 	oshut = COLOR.b;
+	ocol = COLOR;
 	ocam = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 	vec2 grid = max(bb_res * 0.5 / max(bb_snap, 1.0), vec2(1.0));
@@ -193,6 +196,7 @@ void fragment() {
 	}
 	if (vpage > 0.5 && opillar > 0.5) { t = vec4(pillar_col, 1.0); }
 	if (vpage > 0.5 && oshut > 0.5) { t.rgb *= 0.10; }   // shut-line groove faces
+	if (vcol > 0.5) { t = ocol; }
 	float id = t.a;
 	float hy0 = clamp((opos.y - y_range.x) / (y_range.y - y_range.x), 0.0, 1.0);
 	vec3 burn_glow = vec3(0.0);
@@ -407,6 +411,11 @@ void fragment() {
 		EMISSION = env * 0.22 * (0.5 + 0.5 * t.r);
 		ROUGHNESS = 0.15;
 		SPECULAR = 0.8;
+	} else if (vcol > 0.5 && id < 0.15) {  // matte trim: vinyl, carpet, rubber, bare bay steel
+		ALBEDO = t.rgb;
+		EMISSION = vec3(0.0);
+		ROUGHNESS = 0.85;
+		SPECULAR = 0.2;
 	} else if (id <= 0.37) {               // lamp lens
 		EMISSION = t.rgb * (0.25 + bb_lamp_glow);
 	}
