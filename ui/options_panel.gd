@@ -399,10 +399,8 @@ func _jogo_tab(vb: Control) -> void:
 
 func _interface_tab(vb: Control) -> void:
 	_section("Interface")
-	vb.add_child(_sub("Estilo da interface (playtest: F10 troca em qualquer tela)"))
-	_choice_row(vb, "ui_style", [["faixa_dossie", "Faixa + Dossiê"], ["faixa", "Faixa"], ["dossie", "Dossiê"]], "faixa_dossie")
 	vb.add_child(_sub("Largura do HUD (em telas ultrawide)"))
-	_choice_row(vb, "hud_width", [["16:9", "16:9 no centro"], ["21:9", "21:9"], ["full", "Tela inteira"]], "16:9")
+	_choice_row(vb, "hud_width", [["auto", "Automático"], ["16:9", "16:9 no centro"], ["21:9", "21:9"], ["full", "Tela inteira"]], "auto")
 	vb.add_child(_sub("Tamanho do texto"))
 	_choice_row(vb, "text_scale", [[1.0, "Normal"], [1.15, "Grande"]], 1.0)
 	vb.add_child(_sub("Desempenho na tela nos trampos (F3)"))
