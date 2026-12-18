@@ -29,7 +29,7 @@ const PLATE_SIZE := Vector2(0.40, 0.13)
 ## Live mirrors (spec space): rear-view under the windscreen header, the driver's door mirror head.
 const MIRROR_CENTRE := Vector3(-0.04, 1.215, -0.17)
 ## Letreiro switch box (0.31 x 0.10 plate) on the dash face, right of the wheel, over the glovebox.
-const SWITCHBOX_AT := Vector3(0.26, 0.855, -0.562)
+const SWITCHBOX_AT := Vector3(0.31, 0.80, -0.552)
 const MIRROR_CENTRE_SCALE := 0.8   ## nearer the eye than in the old cabin: a smaller glass reads the same size
 const MIRROR_LEFT := Vector3(-0.99, 1.03, -0.285)
 
@@ -365,7 +365,9 @@ static func fit_cockpit(ci: Node3D, v: BBVehicle, eye: Vector3) -> void:
 	var sb := ci.get_node_or_null("switchbox") as Node3D
 	if sb:
 		var sp := to_v * SWITCHBOX_AT
-		sb.transform = Transform3D(Basis.looking_at((eye - sp).normalized(), Vector3.UP), sp)   # -Z to the driver, as cockpit_interior sets it
+		var to_eye := eye - sp
+		to_eye.x = 0.0                 # square to the dash face: pitched up to the eye, no yaw (reads as a rectangle)
+		sb.transform = Transform3D(Basis.looking_at(to_eye.normalized(), Vector3.UP), sp)   # -Z to the driver
 	var from_v := to_v.affine_inverse()
 	for mk in ci.get_children():
 		if mk is Marker3D and String(mk.name).begins_with("gauge_"):
