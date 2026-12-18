@@ -108,7 +108,7 @@ func _build() -> void:
 		var holder := Node3D.new()
 		holder.rotation.y = PI
 		m.add_child(holder)
-		_switch_box(holder, Vector2(0.30, 0.094), 0.012)
+		_switch_box(holder, Vector2(0.30, 0.094), 0.016)    # proud of the dash face, not in it
 	else:
 		var holder := Node3D.new()
 		holder.position = Vector3(0.30, g + 0.905, -0.566)
@@ -346,7 +346,7 @@ func _switch_box(holder: Node3D, size: Vector2, back_off: float) -> void:
 	var bx := BoxMesh.new()
 	bx.size = Vector3(size.x + 0.012, size.y + 0.012, 0.022)
 	body.mesh = bx
-	body.position = Vector3(0, 0, -0.012 - back_off * 0.0)
+	body.position = Vector3(0, 0, -0.012 + back_off)
 	var bm := StandardMaterial3D.new()
 	bm.albedo_color = Letreiro.MARTELADO
 	bm.metallic = 0.35
@@ -370,7 +370,7 @@ func _switch_box(holder: Node3D, size: Vector2, back_off: float) -> void:
 	q.size = size
 	var mi := MeshInstance3D.new()
 	mi.mesh = q
-	mi.position = Vector3(0, 0, 0.0005)
+	mi.position = Vector3(0, 0, 0.0005 + back_off)
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = _box_vp.get_texture()
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
