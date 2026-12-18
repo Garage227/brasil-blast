@@ -252,10 +252,11 @@ static func lamp(mb: MB, c: Vector3, r: float, lens_col: Color, facing := -1.0, 
 		mb.tri(lens, Vector3(c.x, c.y, zd + facing * 0.006), p.call(r * 0.55, zd, e0), p.call(r * 0.55, zd, e1), f)
 
 
-## Look-dev v4 nose (Daniel 2026-12-18: "more aero ... Dodge Charger or Firebird"): "" = the v4
+## Look-dev v4 nose (Daniel 2026-12-18: "more aero ... Dodge Charger or Firebird"; he picked
+## "charger" 2026-12-18 12:19 UTC, now the default): "" = the v4
 ## raked base, "charger" = near-upright full-width grille with hidden lamps, "beak" = raked
 ## pointed prow, body-colour chin, split grille and single lamps. Shapes only, no names or badges.
-static var nose_style := ""
+static var nose_style := "charger"
 
 
 ## Nose shaping that the Blender body was built with (same numbers as its extra json).
