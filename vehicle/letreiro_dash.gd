@@ -102,7 +102,7 @@ func _build() -> void:
 				# old spots either side of it and the fuel dial rides higher between them.
 				_dial_at(Vector3(-0.50, y, z), 0.068, Letreiro.spec_speed(spd_max), "speed")
 				_dial_at(Vector3(-0.26, y, z), 0.068, Letreiro.spec_tach(redline, tmax), "tach")
-				_dial_at(Vector3(-0.38, y + 0.03, z - 0.004), 0.036, Letreiro.spec_fuel(), "fuel")
+				_dial_at(Vector3(-0.38, y + 0.045, z - 0.004), 0.033, Letreiro.spec_fuel(), "fuel")
 	if markers.has("switchbox"):
 		var m: Node3D = markers.switchbox
 		var holder := Node3D.new()
@@ -237,7 +237,7 @@ func _build_dial(face: Node3D, r: float, spec: Dictionary, role: String) -> void
 	if role == "tach":
 		_gear = _drum_label(face, Vector3(0, r * 0.34, 0.003), r * 0.30, Letreiro.CREME, Letreiro.TINTA, r * 0.24, r * 0.26)
 	elif role == "speed":
-		_odo = _drum_label(face, Vector3(0, r * 0.30, 0.003), r * 0.16, Color(0.1, 0.1, 0.1), Letreiro.CREME, r * 0.62, r * 0.17)
+		_odo = _drum_label(face, Vector3(0, r * 0.22, 0.003), r * 0.13, Color(0.1, 0.1, 0.1), Letreiro.CREME, r * 0.52, r * 0.14)
 		if family == "B":
 			_gear = null
 
