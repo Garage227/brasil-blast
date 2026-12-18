@@ -27,10 +27,10 @@ const PLATE_FRONT := Vector3(0.0, 0.335, -1.921)
 const PLATE_REAR := Vector3(0.0, 0.415, 2.626)
 const PLATE_SIZE := Vector2(0.40, 0.13)
 ## Live mirrors (spec space): rear-view under the windscreen header, the driver's door mirror head.
-const MIRROR_CENTRE := Vector3(-0.04, 1.215, -0.17)
+const MIRROR_CENTRE := Vector3(-0.08, 1.20, -0.23)
 ## Letreiro switch box (0.31 x 0.10 plate) on the dash face, right of the wheel, over the glovebox.
 const SWITCHBOX_AT := Vector3(0.31, 0.80, -0.552)
-const MIRROR_CENTRE_SCALE := 0.8   ## nearer the eye than in the old cabin: a smaller glass reads the same size
+const MIRROR_CENTRE_SCALE := 0.65   ## nearer the eye than in the old cabin: a smaller glass reads the same size
 const MIRROR_LEFT := Vector3(-0.99, 1.03, -0.285)
 
 ## Which meshes leave with each CarDeform part.
