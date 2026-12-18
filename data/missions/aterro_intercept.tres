@@ -13,22 +13,22 @@ pay = 3500
 enemies = Array[Dictionary]([{
 "kind": "wagon",
 "lane": -1.75,
-"offset": 200.0,
+"offset": 135.0,
 "role": "target"
 }, {
 "kind": "van",
 "lane": 1.75,
-"offset": 225.0,
+"offset": 158.0,
 "role": "target"
 }, {
 "kind": "sedan",
 "lane": 5.25,
-"offset": 180.0,
+"offset": 112.0,
 "role": "escort"
 }, {
 "kind": "sedan",
 "lane": -5.25,
-"offset": 245.0,
+"offset": 176.0,
 "role": "escort"
 }])
 radio = Array[Dictionary]([{

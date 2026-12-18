@@ -84,6 +84,10 @@ func _on_ended(result: Dictionary) -> void:
 	if run.crew:
 		line += "  crew=%s %s hits=%s" % [run.crew.members.map(func(m): return "%s:%s" % [m.id, m.state]), run.crew.stats,
 			run.crew.members.map(func(m): return m.ai.weapons.shots_hit if is_instance_valid(m.ai) and m.ai.weapons else -1)]
+	if run.telegraph:
+		line += "  warned=%d" % run.telegraph.warned      # Phase 2: threats announced before they arrived
+	if run.zone_job and run.zone_job.spotted > 0:
+		line += "  spotted=%d" % run.zone_job.spotted
 	print(line)
 	report.append(line)
 	run.queue_free()

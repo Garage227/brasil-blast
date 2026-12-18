@@ -13,6 +13,7 @@ const _BOSS_RUNNER := preload("res://mission/boss_runner.gd")
 const _BOSS_DEF := preload("res://mission/boss_def.gd")
 const _CARGO_RUN := preload("res://mission/cargo_run.gd")
 const _ITEMS := preload("res://art/item_props.gd")
+const _JOB_SETS := preload("res://world/job_sets.gd")
 var cargo: Node = null                ## the staged coleta (mission/cargo_run.gd), pickup "stop": true
 var _dt := 0.0
 
@@ -82,7 +83,7 @@ func _setup_kind() -> void:
 			for m in pk.get("markers", zone.zdef.markers_with("p")):
 				_left.append(String(m))
 				if not zone.set_live.has(String(m)):
-					_beacon(String(m), Color(0.95, 0.75, 0.15))
+					_beacon(String(m), Color(0.95, 0.75, 0.15), "parked" if def.type == "lista" else "")
 			_drop = _obj.get("deliver", {}).get("marker", "drop")
 			_stage = "pickup"
 			for i in int(_obj.get("patrol", {}).get("count", 0)):
@@ -93,6 +94,10 @@ func _setup_kind() -> void:
 			for e in run._alive("target"):
 				var a: AIDriver = run.ai[e]
 				a.cruise_kmh = 42.0       # wandering the blocks until they see you
+				# Phase 2 (review: "targets are found by arrow; no spotting beat"): off the map until
+				# you see one; the arrow points at the area the radio last put it in.
+				e.set_meta("unseen", true)
+				e.set_meta("tip", _tip_for(e.global_position))
 			for e in run.enemies:
 				run.ai[e].nav_nodes = _keep
 		"pancadaria":
@@ -320,13 +325,16 @@ func _tick_coleta(pp: Vector3) -> void:
 		for m in _left.duplicate():
 			if _near(pp, m, PICK_R):
 				_left.erase(m)
-				_unbeacon(m)
+				if _lista.has(m):
+					_lista_alarm(m, pp)      # the car stays at the kerb, stripped; the owner points
+				else:
+					_unbeacon(m)
 				clock += float(pk.get("seconds_each", 0.0))
 				var kg := float(pk.get("kg_each", 0.0))
 				run.player.mass += kg               # the load rides in the boot: heavier, slower to turn
 				run.player._mass_now += kg
 				Sfx.ui("pickup", -6.0)
-				run.hud.toast("Caixa no porta-malas (+%d s)" % int(pk.get("seconds_each", 0.0)))
+				run.hud.toast(("Carro da lista: feito (+%d s)" if _lista.has(m) else "Caixa no porta-malas (+%d s)") % int(pk.get("seconds_each", 0.0)))
 				run.radio("pickup")
 				_surprise("pickup_%d" % ((pk.get("markers", []) as Array).size() - _left.size()))
 		if _left.is_empty():
@@ -397,15 +405,57 @@ func patrol_cones() -> Array:
 	return cargo.cones() if cargo else []
 
 
+const SPOT_RANGE := 85.0            ## caça: a target within this and in line of sight is spotted
+const TIP_EVERY := 14.0             ## seconds between radio tip-offs for unseen targets
+const TIP_FUZZ := 45.0              ## a tip-off is this far off, give or take
+var _tip_t := 0.0
+var spotted := 0                    ## tests read it
+
+
+func _tip_for(p: Vector3) -> Vector3:
+	return p + Vector3(_rng.randf_range(-TIP_FUZZ, TIP_FUZZ), 0, _rng.randf_range(-TIP_FUZZ, TIP_FUZZ))
+
+
+## Caça spotting: an unseen target turns into a mapped one when you have eyes on it (close and in
+## line of sight), with a callout and a ring; until then the arrow follows radio tip-offs.
+func _spot_targets(pp: Vector3, targets: Array) -> void:
+	_tip_t -= _dt
+	var retip := _tip_t <= 0.0
+	if retip:
+		_tip_t = TIP_EVERY
+	for e in targets:
+		if not e.get_meta("unseen", false):
+			continue
+		var p: Vector3 = e.global_position
+		if retip:
+			e.set_meta("tip", _tip_for(p))
+		if pp.distance_to(p) < SPOT_RANGE and _los(pp, p, e):
+			e.set_meta("unseen", false)
+			spotted += 1
+			run.hud.callout("ACHOU!", "Perua na tua frente" if (p - pp).dot(-run.player.global_transform.basis.z) > 0.0 else "Perua por perto", true)
+			run.telegraph.announce("hunter", p, true)
+			e.set_lights(true)
+
+
+func _los(a: Vector3, b: Vector3, target: Node) -> bool:
+	var space: PhysicsDirectSpaceState3D = run.player.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(a + Vector3.UP * 1.3, b + Vector3.UP * 1.0, 1)
+	q.exclude = [run.player.get_rid()]
+	var hit: Dictionary = space.intersect_ray(q)
+	return hit.is_empty() or hit.collider == target
+
+
 func _tick_caca(pp: Vector3) -> void:
 	var targets: Array = run._alive("target")
+	_spot_targets(pp, targets)
 	var nearest := INF
 	goal_point = Vector3.INF
 	for e in targets:
-		var d := pp.distance_to(e.global_position)
+		var at: Vector3 = e.global_position if not e.get_meta("unseen", false) else e.get_meta("tip", e.global_position)
+		var d := pp.distance_to(at)
 		if d < nearest:
 			nearest = d
-			goal_point = e.global_position
+			goal_point = at
 	run.objective = "Ache e destrua as peruas"
 	var down: int = run.enemies.filter(func(e): return run.roles.get(e, "") == "target" and e.is_wrecked).size()
 	if down > 0:
@@ -483,13 +533,62 @@ func _tick_cerco(pp: Vector3, delta: float) -> void:
 			return
 
 
-func _police() -> void:
+func _police(warned := false, setup := Callable()) -> void:
 	var pp: Vector3 = run.player.global_position
 	var n := zone.random_node(_rng, pp, 160.0)
 	var face: Vector3 = pp - zone.zdef.nodes[n]
 	var xf := zone.frame_near(zone.zdef.nodes[n], face)
-	var e: BBVehicle = run._spawn_enemy(run._cop_kind(), 0.0, 1.75, "police", "", null, xf)
-	e.set_lights(true)
+	var make := func(f: Transform3D) -> BBVehicle:
+		var e: BBVehicle = run._spawn_enemy(run._cop_kind(), 0.0, 1.75, "police", "", null, f)
+		e.set_lights(true)
+		if setup.is_valid():
+			setup.call(e)
+		return e
+	if not warned:
+		make.call(xf)
+		return
+	# Mid-run (launch plan Phase 2): heard, mapped and told first, and never popping in on screen.
+	run.telegraph.incoming("police", xf, make, 3.0, _hidden_route(pp, 160.0))
+
+
+## Job intro flyover (launch plan Phase 2 item 13): during the countdown of the first try, the
+## camera visits up to two objective sites (a dressed set's door, else the first markers), then
+## hands back for the last second of the count. Seen once per job per save (settings.seen_flyover).
+func flyover(count: float) -> void:
+	var seen: Array = Game.settings.get("seen_flyover", [])
+	if def.id in seen:
+		return
+	seen.append(def.id)
+	Game.settings["seen_flyover"] = seen
+	var sites: Array[Vector3] = []
+	for k in zone.set_live:
+		sites.append(zone.set_live[k].bay)
+	if sites.is_empty():
+		for m in _left:
+			sites.append(zone.zdef.marker(m))
+	sites = sites.slice(0, 2)
+	if sites.is_empty():
+		return
+	var each := clampf((count - 1.3) / sites.size(), 1.0, 1.6)
+	for i in sites.size():
+		get_tree().create_timer(i * each, false).timeout.connect(func() -> void:
+			if run == null or run.state != "countdown":
+				return
+			var f := Marker3D.new()
+			run.add_child(f)
+			f.global_position = sites[i] + Vector3.UP * 1.0
+			f.look_at(run.player.global_position + Vector3.UP, Vector3.UP)
+			run.cams.cinematic(f, each, true)
+			get_tree().create_timer(each + 1.0, false).timeout.connect(f.queue_free))
+
+
+## Spare spawn frames for the telegraph: zone nodes at least `dist` away, facing the player.
+func _hidden_route(pp: Vector3, dist: float) -> Array:
+	var out: Array = []
+	for k in 4:
+		var n := zone.random_node(_rng, pp, dist + 30.0 * k)
+		out.append(zone.frame_near(zone.zdef.nodes[n], pp - zone.zdef.nodes[n]))
+	return out
 
 
 ## Coleta: a rádio-patrulha cruises the blocks and minds its own business until you hit it or
@@ -538,9 +637,9 @@ func _raise_alarm() -> void:
 			a.mode = "pursue"
 			a.can_shoot = def.tier >= 2       # ch1 police box you in, they don't shoot (brief says so)
 			e.set_lights(true)
-	_police()
-	if def.tier < 2 and not run.enemies.is_empty() and run.ai.has(run.enemies[-1]):
-		run.ai[run.enemies[-1]].can_shoot = false
+	_police(true, func(e: BBVehicle) -> void:
+		if def.tier < 2 and run.ai.has(e):
+			run.ai[e].can_shoot = false)
 	run.hud.toast("A patrulha te viu!")
 	run.radio("alarm")
 
@@ -605,15 +704,18 @@ func _tick_brawl(pp: Vector3, delta: float) -> void:
 	run.objective_sub = "%s  ·  sem armas: contêiner, guindaste, capotada" % _clock_text()
 	var alive: Array = run.enemies.filter(func(e): return not e.is_wrecked)
 	_spawn_t -= delta
-	if alive.size() < int(o.get("max_alive", 4)) + def.tier and _spawn_t <= 0.0:
+	if alive.size() + run.telegraph.pending_n() < int(o.get("max_alive", 4)) + def.tier and _spawn_t <= 0.0:
 		_spawn_t = 2.0
 		var spots: Array = o.get("spawn_markers", [])
 		var far := spots.filter(func(m): return pp.distance_to(zone.zdef.marker(m)) > 55.0 and _spot_clear(zone.zdef.marker(m)))
 		if not far.is_empty():
 			var m := String(far[_rng.randi() % far.size()])
-			var e: BBVehicle = run._spawn_enemy(["sedan", "pickup"][_rng.randi() % 2], 0.0, 1.75, "brawler", "", null, zone.marker_frame(m))
-			_brawler(e)
-			run.pk_brawlers += 1
+			var route: Array = far.map(func(q): return zone.marker_frame(String(q)))
+			run.telegraph.incoming("brawler", zone.marker_frame(m), func(f: Transform3D) -> BBVehicle:
+				var e: BBVehicle = run._spawn_enemy(["sedan", "pickup"][_rng.randi() % 2], 0.0, 1.75, "brawler", "", null, f)
+				_brawler(e)
+				run.pk_brawlers += 1
+				return e, 1.5, route)
 	# The gang races laps round the aisles; one that finds you close leans on you for a few
 	# seconds, then peels off again (four cars pinning you to a stack is no fun).
 	for e in alive:
@@ -715,7 +817,14 @@ func _tick_escort(pp: Vector3) -> void:
 				run.radio("half")
 	for e in run.enemies:
 		if run.roles.get(e, "") == "hunter" and not e.is_wrecked and run.ai[e].hold:
-			if e.global_position.distance_to(al.global_position) < float(o.get("wake", 75.0)):
+			var dk: float = e.global_position.distance_to(al.global_position)
+			# Phase 2: a lying-in-wait car gives itself away first (lights, engine, a ring on the map,
+			# the radio) at twice its wake distance, so the escort can be steered or the car hit first.
+			if dk < float(o.get("wake", 75.0)) * 2.0 and not e.get_meta("told", false):
+				e.set_meta("told", true)
+				e.set_lights(true)
+				run.telegraph.announce("hunter", e.global_position, true)
+			if dk < float(o.get("wake", 75.0)):
 				run.ai[e].hold = false
 				Sfx.at("tyre_chirp", e.global_position, -2.0, 0.1)
 	goal_point = al.global_position
@@ -771,31 +880,44 @@ func _surprise(event: String) -> bool:
 		# Fired as you reach a marker: aim at where you go next (the next crate or posto, else
 		# the drop).
 		to = zone.zdef.marker(_nearest(pp, _left)) if not _left.is_empty() else (zone.zdef.marker(_drop) if _drop != "" else to)
-	var xf := _ahead_frame(to, float(o.get("ahead", 80.0)))
+	var ahead := float(o.get("ahead", 80.0))
+	# Launch plan Phase 2: the surprise is announced (siren or horn first, a ring on the map, the
+	# radio) and its car appears only out of sight, further along the route if the spot is in view.
+	var xf := _ahead_frame(to, ahead + 40.0)
+	if xf == Transform3D.IDENTITY:
+		xf = _ahead_frame(to, ahead)
 	if xf == Transform3D.IDENTITY:
 		return false
+	var route: Array = []
+	for k in [80.0, 130.0]:
+		var f := _ahead_frame(to, ahead + k)
+		if f != Transform3D.IDENTITY:
+			route.append(f)
 	surprises += 1
 	match String(o.get("do", "")):
 		"headon":
-			var e: BBVehicle = run._spawn_enemy(run._cop_kind(), 0.0, 1.75, "police", "", null, xf)
-			e.set_lights(true)
-			var a: AIDriver = run.ai[e]
-			a.mode = "pursue"
-			a.can_shoot = def.tier >= 2
-			_patrols.append(e)
 			_alarm = true
 			run.heat = maxi(run.heat, 1)
-			run.hud.callout("SUJOU!", String(o.get("sub", "Rádio Patrulha na contramão")), false)
-			Sfx.at("siren", xf.origin, 4.0)
 			run.radio("surprise")
+			run.telegraph.incoming("police", xf, func(f: Transform3D) -> BBVehicle:
+				var e: BBVehicle = run._spawn_enemy(run._cop_kind(), 0.0, 1.75, "police", "", null, f)
+				e.set_lights(true)
+				var a: AIDriver = run.ai[e]
+				a.mode = "pursue"
+				a.can_shoot = def.tier >= 2
+				_patrols.append(e)
+				run.hud.callout("SUJOU!", String(o.get("sub", "Rádio Patrulha na contramão")), false)
+				return e, 3.0, route)
 		"cutoff":
-			var e: BBVehicle = run._spawn_enemy("sedan", 0.0, 1.75, "escort", "", Color(0.16, 0.17, 0.19), xf)
-			e.set_meta("major_man", true)
-			e.set_lights(true)
 			if o.has("horn"):
 				Sfx.at(String(o.horn), run.player.global_position + Vector3(0, 20, -60), 6.0)
-			run.hud.callout(String(o.get("title", "FECHARAM A SAÍDA!")), String(o.get("sub", "Os homens do Major tavam esperando")), false)
 			run.radio("surprise")
+			run.telegraph.incoming("ambush", xf, func(f: Transform3D) -> BBVehicle:
+				var e: BBVehicle = run._spawn_enemy("sedan", 0.0, 1.75, "escort", "", Color(0.16, 0.17, 0.19), f)
+				e.set_meta("major_man", true)
+				e.set_lights(true)
+				run.hud.callout(String(o.get("title", "FECHARAM A SAÍDA!")), String(o.get("sub", "Os homens do Major tavam esperando")), false)
+				return e, 2.5, route)
 	return true
 
 
@@ -902,7 +1024,7 @@ func _tick_survive(pp: Vector3, delta: float) -> void:
 				run.hud.toast("Lá vem mais! Onda %d de %d" % [_wave + 1, waves.size()])
 		can_spawn = _wave_left > 0
 	_spawn_t -= delta
-	if can_spawn and alive.size() < cap and _spawn_t <= 0.0:
+	if can_spawn and alive.size() + run.telegraph.pending_n() < cap and _spawn_t <= 0.0:
 		_spawn_t = 2.5
 		var spots: Array = o.get("spawn_markers", [])
 		var far := spots.filter(func(m): return pp.distance_to(zone.zdef.marker(m)) > 60.0 and _spot_clear(zone.zdef.marker(m)))
@@ -910,7 +1032,9 @@ func _tick_survive(pp: Vector3, delta: float) -> void:
 			var m := String(far[_rng.randi() % far.size()])
 			var xf := zone.marker_frame(m)
 			var kind: String = ["sedan", "pickup", "sedan"][_rng.randi() % 3]
-			run._spawn_enemy(kind, 0.0, 1.75, "escort", "", null, xf)
+			var route: Array = far.map(func(q): return zone.marker_frame(String(q)))
+			run.telegraph.incoming("hunter", xf, func(f: Transform3D) -> BBVehicle:
+				return run._spawn_enemy(kind, 0.0, 1.75, "escort", "", null, f), 2.0, route)
 			_wave_left -= 1
 	run.objective = "Aguente firme"
 	var wave_txt := ("onda %d/%d  ·  " % [_wave + 1, waves.size()]) if not waves.is_empty() else ""
@@ -1480,6 +1604,8 @@ func _beacon(m: String, col: Color, item := "") -> void:
 			var lamp := _ITEMS.flare(Color(0.3, 0.95, 0.35), 10.0)
 			lamp.position = Vector3(1.4, 0, 0.5)
 			c.add_child(lamp)
+		"parked":
+			_lista_set(c, m)
 		"barrier":
 			c.add_child(_ITEMS.node(_ITEMS.sawhorse_mesh(), "Sawhorse"))
 			for x in [-1.3, 1.3]:
@@ -1492,6 +1618,63 @@ func _beacon(m: String, col: Color, item := "") -> void:
 	run.add_child(c)
 	c.global_transform = Transform3D(Basis.looking_at(-face, Vector3.UP), at)
 	_beacons[m] = c
+
+
+## Lista (Phase 2, review: "parked targets have no owner, alarm or tell"): the car on the list sits
+## at the kerb with its owner at a bar table beside it. Taking it sets off the alarm (horn pulses,
+## hazards blinking), the owner points, and a patrol within ALARM_R hears it.
+const ALARM_R := 140.0
+const LISTA_MODELS := ["sedan", "wagon", "beetle", "coupe"]
+const LISTA_PAINT := [Color(0.80, 0.74, 0.58), Color(0.32, 0.45, 0.30), Color(0.62, 0.16, 0.12), Color(0.20, 0.30, 0.52)]
+var _lista := {}                     ## marker -> {car, lamps, live}
+
+
+func _lista_set(c: Node3D, m: String) -> void:
+	var h := absi(hash(m))
+	var car := CarArt.build(LISTA_MODELS[h % LISTA_MODELS.size()], LISTA_PAINT[(h / 7) % LISTA_PAINT.size()], 0.0, Vector3(1.8, 1.4, 4.6), Vector2(-1.3, 1.4))
+	car.rotation.y = PI * 0.5        # parked along the kerb
+	car.position = Vector3(0, 0, 1.6)
+	c.add_child(car)
+	var lamps: Array = []
+	for x in [-2.2, 2.2]:            # hazard lamps front and back, dark until the alarm
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.6, 0.1)
+		l.light_energy = 0.0
+		l.omni_range = 4.0
+		l.position = Vector3(x, 0.8, 1.6)
+		c.add_child(l)
+		lamps.append(l)
+	# The owner: at a bar table on the pavement behind the car, minding his beer.
+	var live := {"crew": []}
+	var table := _ITEMS.node(_ITEMS.crate_mesh(false), "Table")
+	table.position = Vector3(1.2, 0, -0.9)
+	c.add_child(table)
+	_JOB_SETS._person(c, live, "Garçom" if h % 2 == 0 else "Operário", Vector3(0.5, 0, -1.0), "idle", float(h % 10) * 0.1)
+	_lista[m] = {"car": car, "lamps": lamps, "live": live}
+
+
+func _lista_alarm(m: String, pp: Vector3) -> void:
+	var l: Dictionary = _lista.get(m, {})
+	if l.is_empty():
+		return
+	_JOB_SETS.crew_clip(l.live, "point_at")
+	var at: Vector3 = zone.zdef.marker(m)
+	for i in 6:
+		get_tree().create_timer(i * 0.5, false).timeout.connect(func() -> void:
+			Sfx.at("car_horn", at, 2.0, 0.02)
+			for lamp in l.lamps:
+				if is_instance_valid(lamp):
+					lamp.light_energy = 2.5 if i % 2 == 0 else 0.0)
+	get_tree().create_timer(3.2, false).timeout.connect(func() -> void:
+		for lamp in l.lamps:
+			if is_instance_valid(lamp):
+				lamp.light_energy = 0.0)
+	run.hud.callout("ALARME!", "O dono viu", false)
+	for e in _patrols:
+		if is_instance_valid(e) and not e.is_wrecked and e.global_position.distance_to(at) < ALARM_R:
+			run.telegraph.announce("police", e.global_position, false)
+			_raise_alarm()
+			break
 
 
 func _unbeacon(m: String) -> void:
