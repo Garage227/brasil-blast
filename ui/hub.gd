@@ -34,7 +34,7 @@ func _ready() -> void:
 	_play_pending()
 
 
-## UI style picker (F10 / Options): rebuild in the new look, same tab.
+## Options (text size): rebuild with the new sizes, same tab.
 func restyle() -> void:
 	UIStyle.reopen_page = ""
 	theme = UIStyle.theme()
@@ -185,20 +185,9 @@ func _rebuild() -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(sp)
-	# Status line: day, cash, Seu Dito's tab, reputation and tier, each a small caption over a value.
-	var stats := [["PLAYTEST" if Game.playtest else "CARREIRA %d" % Game.slot, "Dia %d" % Game.day, UIStyle.TEXT],
-		["CAIXA", Game.money(Game.cash), UIStyle.YELLOW]]
-	if Game.debt > 0:
-		stats.append(["DÍVIDA", Game.money(Game.debt), UIStyle.BAD])
-	stats += [["REPUTAÇÃO", str(Game.reputation), UIStyle.YELLOW], ["FAIXA", "%d de 4" % Game.tier, UIStyle.YELLOW]]
-	for st in stats:
-		var c := VBoxContainer.new()
-		c.add_theme_constant_override("separation", -4)
-		c.add_child(UIStyle.label(st[0], 12, UIStyle.DIM))
-		var v := UIStyle.label(st[1], 22, st[2])
-		v.add_theme_font_override("font", UIStyle.font("head"))
-		c.add_child(v)
-		head.add_child(c)
+	# Status line (Letreiro): a tear-off calendar leaf, the cash on a banknote plate, Seu Dito's
+	# nota promissória, reputation on a tin plate and the tier on an enamel badge.
+	head.add_child(_status_objects())
 	top = UIStyle.label("", 1)   # kept for older callers; the status line above replaces it
 	top.visible = false
 	vb.add_child(top)
@@ -216,12 +205,9 @@ func _rebuild() -> void:
 	var radio := HBoxContainer.new()
 	radio.add_theme_constant_override("separation", 10)
 	vb.add_child(radio)
-	var tag := UIStyle.label(" RÁDIO DA OFICINA ", 12, UIStyle.INK)
-	var tsb := StyleBoxFlat.new()
-	tsb.bg_color = UIStyle.ORANGE
-	tsb.skew = Vector2(-0.2, 0)
-	tsb.set_content_margin_all(2)
-	tag.add_theme_stylebox_override("normal", tsb)
+	var tag := Control.new()
+	tag.custom_minimum_size = Vector2(Letreiro.width_of("RÁDIO DA OFICINA", UIStyle.px(12), "semi") * 1.1 + 30, UIStyle.px(12) * 1.5)
+	tag.draw.connect(func(): Letreiro.dymo(tag, Vector2(0, 2), "Rádio da oficina", UIStyle.px(12), 1.0, Letreiro.LARANJA.darkened(0.35)))
 	radio.add_child(tag)
 	radio.add_child(UIStyle.label(_radio_line(), 15, UIStyle.TEXT))
 	tabs = TabContainer.new()
@@ -519,17 +505,35 @@ static func _caller(t: String) -> Array:
 
 
 ## A job on the phone list: title and pay on top, kind and district below, a note on the right.
+## A job is an Ordem de Serviço slip pinned to the board (Letreiro): cream paper, typed title,
+## the pay in red, a stamp for done or locked. Focus / hover pins an orange tab on its left edge.
 func _job_card(title: String, price: String, sub: String, note: String, cb: Callable, enabled: bool, current: bool) -> Button:
 	var b := UIStyle.button("", cb, enabled)
-	b.custom_minimum_size.y = 64
+	b.custom_minimum_size.y = 68
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if current:
-		b.add_theme_stylebox_override("normal", UIStyle._box(Color(UIStyle.YELLOW, 0.22), UIStyle.YELLOW, 2, 8, -0.18))
+	var slip := func(edge: Color, ew: int, a := 1.0) -> StyleBoxFlat:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(Letreiro.PAPEL, a)
+		sb.border_color = edge
+		sb.border_width_left = ew
+		sb.border_width_bottom = 2
+		sb.set_corner_radius_all(2)
+		sb.shadow_color = Color(0, 0, 0, 0.4 * a)
+		sb.shadow_size = 3
+		sb.shadow_offset = Vector2(2, 3)
+		sb.anti_aliasing = true
+		sb.set_content_margin_all(8)
+		return sb
+	b.add_theme_stylebox_override("normal", slip.call(UIStyle.YELLOW if current else Letreiro.PAPEL_SOMBRA, 8 if current else 2))
+	b.add_theme_stylebox_override("hover", slip.call(Letreiro.LARANJA, 10))
+	b.add_theme_stylebox_override("focus", slip.call(Letreiro.LARANJA, 10))
+	b.add_theme_stylebox_override("pressed", slip.call(Letreiro.VERMELHO, 10))
+	b.add_theme_stylebox_override("disabled", slip.call(Letreiro.PAPEL_SOMBRA, 2, 0.55))
 	var m := MarginContainer.new()
 	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for k in ["left", "right"]:
-		m.add_theme_constant_override("margin_" + k, 18)
+	m.add_theme_constant_override("margin_left", 22)
+	m.add_theme_constant_override("margin_right", 16)
 	m.add_theme_constant_override("margin_top", 6)
 	b.add_child(m)
 	var v := VBoxContainer.new()
@@ -539,39 +543,88 @@ func _job_card(title: String, price: String, sub: String, note: String, cb: Call
 	var r1 := HBoxContainer.new()
 	r1.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(r1)
-	var fade := 1.0 if enabled else 0.45
-	var tl := UIStyle.label(title, 18, Color(UIStyle.TEXT, fade))
-	tl.add_theme_font_override("font", UIStyle.font("head"))
+	var fade := 1.0 if enabled else 0.6
+	var tl := UIStyle.label(title, 18, Color(Letreiro.TINTA, fade))
+	tl.add_theme_font_override("font", UIStyle.font("type_bold"))
+	tl.add_theme_font_size_override("font_size", UIStyle.px(16))
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tl.clip_text = true
 	r1.add_child(tl)
-	var pl := UIStyle.label(price, 18, Color(UIStyle.YELLOW, fade))
+	var pl := UIStyle.label(price, 18, Color(Letreiro.VERMELHO, fade))
 	pl.add_theme_font_override("font", UIStyle.font("head"))
 	r1.add_child(pl)
 	var r2 := HBoxContainer.new()
 	r2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(r2)
-	var sl := UIStyle.label(sub, 13, Color(UIStyle.DIM, fade))
+	var sl := UIStyle.label(sub, 13, Color(Letreiro.TINTA.lightened(0.3), fade))
 	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sl.clip_text = true
 	r2.add_child(sl)
 	if note != "":
-		var nl := UIStyle.label(("✓ " if note == "feito" else "liberado ") + note, 13, UIStyle.GOOD if note == "feito" else UIStyle.DIM)
-		# Dossiê's typewriter is wide: the lock note gets its own line instead of covering the sub-line.
-		if UIStyle.is_dossie() and note != "feito":
-			nl.clip_text = true
-			v.add_child(nl)
-		else:
-			r2.add_child(nl)
-	# On the yellow focus/hover plate the text turns ink.
-	var ink := func(on: bool):
-		for l in [tl, pl, sl]:
-			l.add_theme_color_override("font_color", UIStyle.INK if on else (Color(UIStyle.YELLOW, fade) if l == pl else (Color(UIStyle.DIM, fade) if l == sl else Color(UIStyle.TEXT, fade))))
-	b.focus_entered.connect(ink.bind(true))
-	b.focus_exited.connect(ink.bind(false))
-	b.mouse_entered.connect(func(): if enabled: ink.call(true))
-	b.mouse_exited.connect(func(): if not b.has_focus(): ink.call(false))
+		var nl := UIStyle.label(("FEITO" if note == "feito" else note.to_upper()), 12, Color(Letreiro.VERMELHO, 0.85) if note == "feito" else Color(0.30, 0.26, 0.22))
+		nl.add_theme_font_override("font", UIStyle.font("stamp"))
+		r2.add_child(nl)
 	return b
+
+
+## The hub's status objects: calendar leaf, banknote cash, nota promissória, reputation tin, tier badge.
+func _status_objects() -> Control:
+	var c := Control.new()
+	var fs := UIStyle.px(14)
+	var debt := Game.debt > 0
+	var w_cash := maxf(150.0, Letreiro.width_of(Game.money(Game.cash), UIStyle.px(22), "head") + 40)
+	var w_debt := 190.0 if debt else 0.0
+	c.custom_minimum_size = Vector2(70 + 14 + w_cash + 14 + w_debt + (14 if debt else 0) + 120 + 14 + 78, 78)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func():
+		var x := 0.0
+		var h := c.size.y
+		# calendar leaf: red band, big day number, torn at the bottom
+		var cal := Rect2(x, 2, 70, h - 6)
+		Letreiro.paper(c, cal, Letreiro.CREME, 1.0, true, Game.day)
+		c.draw_rect(Rect2(cal.position, Vector2(cal.size.x - 4, 18)), Letreiro.VERMELHO)
+		c.draw_string(UIStyle.font("head"), cal.position + Vector2(0, 14), ("PLAYTEST" if Game.playtest else "CARREIRA %d" % Game.slot), HORIZONTAL_ALIGNMENT_CENTER, cal.size.x - 4, UIStyle.px(10), Letreiro.CREME)
+		c.draw_string(UIStyle.font("slab"), cal.position + Vector2(0, 50), str(Game.day), HORIZONTAL_ALIGNMENT_CENTER, cal.size.x - 4, UIStyle.px(26), Letreiro.TINTA)
+		c.draw_string(UIStyle.font("head"), cal.position + Vector2(0, h - 12), "DIA", HORIZONTAL_ALIGNMENT_CENTER, cal.size.x - 4, UIStyle.px(10), Letreiro.TINTA)
+		x += 84
+		# cash on a banknote plate
+		var cash := Rect2(x, 8, w_cash, h - 16)
+		Letreiro.moire(c, cash, Color(0.28, 0.42, 0.30))
+		c.draw_string(UIStyle.font("head"), cash.position + Vector2(10, 16), "CAIXA", HORIZONTAL_ALIGNMENT_LEFT, -1, UIStyle.px(10), Color(0.14, 0.22, 0.15))
+		c.draw_string(UIStyle.font("head"), cash.position + Vector2(0, cash.size.y - 10), Game.money(Game.cash), HORIZONTAL_ALIGNMENT_CENTER, cash.size.x, UIStyle.px(22), Letreiro.TINTA)
+		x += w_cash + 14
+		# Seu Dito's nota promissória
+		if debt:
+			var np := Rect2(x, 4, w_debt, h - 10)
+			Letreiro.paper(c, np, Color(0.95, 0.91, 0.80), 1.0, false, 3)
+			c.draw_rect(np.grow(-3), Color(0.45, 0.25, 0.2, 0.6), false, 1.0)
+			c.draw_string(UIStyle.font("type_bold"), np.position + Vector2(8, 16), "NOTA PROMISSÓRIA", HORIZONTAL_ALIGNMENT_LEFT, -1, UIStyle.px(10), Letreiro.TINTA)
+			c.draw_string(UIStyle.font("type"), np.position + Vector2(8, 30), "a Seu Dito", HORIZONTAL_ALIGNMENT_LEFT, -1, UIStyle.px(10), Color(0.3, 0.26, 0.22))
+			c.draw_string(UIStyle.font("head"), np.position + Vector2(8, np.size.y - 8), Game.money(Game.debt), HORIZONTAL_ALIGNMENT_LEFT, -1, UIStyle.px(18), Letreiro.VERMELHO)
+			var due := Game.debt_due - Game.day
+			var stamp := "VENCE HOJE" if due <= 0 else ("VENCE AMANHÃ" if due == 1 else "VENCE EM %d DIAS" % due)
+			var sf := UIStyle.font("stamp")
+			c.draw_set_transform(np.position + Vector2(np.size.x - 52, np.size.y * 0.56), deg_to_rad(-8), Vector2.ONE)
+			var sw := sf.get_string_size(stamp, HORIZONTAL_ALIGNMENT_LEFT, -1, UIStyle.px(10)).x
+			c.draw_rect(Rect2(-sw * 0.5 - 4, -12, sw + 8, 17), Color(Letreiro.VERMELHO, 0.85), false, 1.5)
+			c.draw_string(sf, Vector2(-sw * 0.5, 1), stamp, HORIZONTAL_ALIGNMENT_LEFT, -1, UIStyle.px(10), Color(Letreiro.VERMELHO, 0.9))
+			c.draw_set_transform(Vector2.ZERO)
+			x += w_debt + 14
+		# reputation on a tin plate
+		var rp := Rect2(x, 12, 120, h - 24)
+		Letreiro.tin(c, rp, Letreiro.MARTELADO, 1.0, true)
+		c.draw_string(UIStyle.font("head"), rp.position + Vector2(0, 17), "REPUTAÇÃO", HORIZONTAL_ALIGNMENT_CENTER, rp.size.x, UIStyle.px(10), Letreiro.CROMO)
+		c.draw_string(UIStyle.font("head"), rp.position + Vector2(0, rp.size.y - 8), str(Game.reputation), HORIZONTAL_ALIGNMENT_CENTER, rp.size.x, UIStyle.px(20), UIStyle.YELLOW)
+		x += 134
+		# tier: an enamel badge
+		var bc := Vector2(x + 39, h * 0.5)
+		c.draw_circle(bc + Vector2(2, 3), 37, Color(0, 0, 0, 0.4))
+		c.draw_circle(bc, 37, Letreiro.CROMO)
+		c.draw_circle(bc, 33, Letreiro.AZUL_ESMALTE)
+		c.draw_arc(bc, 29, 0, TAU, 40, Letreiro.CREME, 1.5, true)
+		c.draw_string(UIStyle.font("head"), bc + Vector2(-37, -9), "FAIXA", HORIZONTAL_ALIGNMENT_CENTER, 74, UIStyle.px(10), Letreiro.CREME)
+		c.draw_string(UIStyle.font("slab"), bc + Vector2(-37, 17), "%d/4" % Game.tier, HORIZONTAL_ALIGNMENT_CENTER, 74, UIStyle.px(20), Letreiro.CREME))
+	return c
 
 
 # ---------------------------------------------------------------- map

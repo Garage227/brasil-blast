@@ -222,6 +222,7 @@ func _ready() -> void:
 		interior.mirror_textures = {"centre": mirror_vp.get_texture(), "left": side_vps.left.get_texture(),
 			"right": side_vps.right.get_texture()}
 		vehicle.add_child(interior)
+		LetreiroDash.attach(interior)
 		_own_greenhouse.call_deferred()
 		snap()
 
