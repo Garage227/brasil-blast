@@ -143,7 +143,7 @@ static func _pad(s: SurfaceTool, c: Vector3, rad: Vector3, r: RandomNumberGenera
 	for i in n:
 		var a := r.randf() * TAU
 		var off := Vector3(r.randf_range(-0.4, 0.4) * rad.x, r.randf_range(-0.5, 0.5) * rad.y, r.randf_range(-0.4, 0.4) * rad.z)
-		var b := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, PI * 0.5 - r.randf_range(0.0, tilt) * (1.0 if i % 2 == 0 else -1.0))
+		var b := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, PI * 0.5 - r.randf_range(0.3, 0.3 + maxf(tilt, 0.5)) * (1.0 if i % 2 == 0 else -1.0))   # never flat: edge-on cards read as streaks
 		var sz := rad.x * r.randf_range(0.8, 1.15)
 		_quad(s, c + off, b.x * sz, b.y * sz, c - Vector3.UP * rad.x * 0.6)
 	# One upright cross through the middle so the pad has an edge from the side.

@@ -151,12 +151,13 @@ func _lean() -> void:
 	run.player.center_of_mass = _com0 + Vector3(0, 0, 0.05 * cargo)
 
 
-## Back seat spots in the car's own frame (front is -z): two side by side, one on top.
+## Seat spots in the car's own frame (front is -z): two on the back seat, the third on the
+## passenger seat (stacking poked through the fastback roof in the 3440 shots).
 func _seat_spot(i: int) -> Vector3:
 	var mp := GunArt.mounts(run.player)
 	var rz := float((mp.roof as Vector3).z) + 0.35
 	var y := float(mp.belt_y) - 0.32
-	var spots := [Vector3(-0.32, y, rz), Vector3(0.32, y, rz), Vector3(0.0, y + 0.44, rz + 0.08), Vector3(0.0, y, rz + 0.5)]
+	var spots := [Vector3(-0.32, y, rz), Vector3(0.32, y, rz), Vector3(0.36, y + 0.04, rz - 0.95), Vector3(-0.32, y, rz + 0.1)]
 	return spots[clampi(i, 0, spots.size() - 1)]
 
 
@@ -165,7 +166,7 @@ func _draw_cargo() -> void:
 		c.queue_free()
 	for i in cargo:
 		var c := _ITEMS.node(_ITEMS.crate_mesh(), "Crate%d" % i)
-		c.scale = Vector3.ONE * 0.92
+		c.scale = Vector3.ONE * 0.8
 		c.position = _seat_spot(i)
 		c.rotation.y = [0.06, -0.08, 0.15, 0.0][i % 4]
 		_cargo_node.add_child(c)

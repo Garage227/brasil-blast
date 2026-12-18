@@ -44,6 +44,7 @@ func _ready() -> void:
 		_place(Vector3(172, 0, 205), Vector3(1, 0, 0), 3.7)
 		await _frames(30)
 		await _shot("06_w3_crane_chase")
+		await _free_cam("06b_w3_crane_set", run.zone.set_live["w3"].bay + Vector3(-9, 2.2, 10), run.zone.set_live["w3"].bay + Vector3(0, 2.0, -6))
 	if _want("ademar"):
 		_place(Vector3(294, 0, 0), Vector3(1, 0, 0), -6.0)
 		await _frames(30)
