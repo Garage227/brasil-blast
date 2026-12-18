@@ -11,6 +11,7 @@ extends Node3D
 
 signal ended(result: Dictionary)
 
+const _ITEMS := preload("res://art/item_props.gd")
 const _JOB_MODS := preload("res://mission/job_mods.gd")
 const _LOD := preload("res://render/lod.gd")
 const _CIV := preload("res://mission/civilians.gd")
@@ -163,6 +164,9 @@ func _ready() -> void:
 	else:
 		def = MissionDef.load_id(jid)
 	Game.current_job = jid
+	CrashGuard.busy("run:" + jid)
+	CrashGuard.context("job", jid)
+	CrashGuard.context("camera", Game.settings.get("camera", "cockpit"))
 	# Brawls and the cold open take a lighter shove into the wall (playtest 2026-12-09: one
 	# takedown in the whole cold open, "too easy").
 	BBVehicle.takedown_kmh = 28.0 if (def.type == "pancadaria" and def.layout != "") or def.type == "ambush" else BBVehicle.TAKEDOWN_KMH
@@ -179,6 +183,9 @@ func _ready() -> void:
 	if def.layout != "":
 		zone = Zone.new()
 		zone.zone_id = def.layout
+		for o in def.objectives:
+			if String(o.get("kind", "")) == "sets":
+				zone.job_sets = o.get("sets", [])
 		district = zone
 	else:
 		# Built on a worker while the opening played (core/bg_build.gd), when there is one.
@@ -254,11 +261,11 @@ func _ready() -> void:
 	if gunner.weapons:
 		gunner.weapons.mine_hit.connect(func(c): hud.toast("Mina pegou %s!" % {"target": "a carga", "escort": "a escolta", "police": "a viatura", "rival": "o rival"}.get(roles.get(c, ""), "um carro")))
 		for id in gunner.weapons.weapons:
-			hud.hint("%s: %s" % [WeaponSystem.SPECS[id].name, GameInput.weapon_key(id, false)])
+			hud.hint("%s: %s" % [WeaponSystem.SPECS[id].name, GameInput.weapon_key(id, false)], "arma_" + id)
 	if def.type != "ambush":
-		hud.hint("Nitro: %s / %s" % [GameInput.key_name("boost"), GameInput.pad_text(GameInput.button_name(GameInput.pad_button("boost")))])
+		hud.hint("Nitro: %s / %s" % [GameInput.key_name("boost"), GameInput.pad_text(GameInput.button_name(GameInput.pad_button("boost")))], "nitro")
 	if zone_job:
-		hud.hint("Seta verde: o caminho pelas ruas até o próximo objetivo. O mapa mostra a mesma rota.")
+		hud.hint("Seta verde: o caminho pelas ruas até o próximo objetivo. O mapa mostra a mesma rota.", "seta_verde")
 	var night: bool = _tod() == "night"
 	district.set_night(night or weather_kind == "storm")
 	for v in [player] + enemies:
@@ -1044,17 +1051,11 @@ func _shed_crates(e: BBVehicle, n: int) -> void:
 		rb.mass = 45.0
 		var cs := CollisionShape3D.new()
 		var bs := BoxShape3D.new()
-		bs.size = Vector3(0.9, 0.7, 1.1)
+		bs.size = Vector3(0.84, 0.62, 0.68)
 		cs.shape = bs
 		rb.add_child(cs)
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = bs.size
-		mi.mesh = bm
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.55, 0.40, 0.22).darkened(randf() * 0.25)
-		m.roughness = 0.9
-		mi.material_override = m
+		var mi := _ITEMS.node(_ITEMS.crate_mesh(true), "Crate")    # item language: a real caixote
+		mi.position.y = -bs.size.y * 0.5
 		rb.add_child(mi)
 		rb.set_meta("surface_name", "wood")
 		district.add_child(rb)
@@ -1587,6 +1588,7 @@ func _on_player_destroyed(_by: Node) -> void:
 func _end(success: bool, reason: String, totalled := false) -> void:
 	if state == "ending" or state == "done":
 		return
+	CrashGuard.context("job", "")
 	state = "ending"
 	end_timer = 3.5
 	var bonus := escort_kills * Game.econ.escort_kill_bonus
@@ -1959,56 +1961,47 @@ func _wreck_make(kind: String, police: bool) -> String:
 
 func _drop_crate(pos: Vector3, role: String, kind := "") -> void:
 	var c := Node3D.new()
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.9, 0.7, 0.9)
-	mi.mesh = bm
-	mi.material_override = Effects.glow(Color(0.95, 0.75, 0.15))
-	c.add_child(mi)
 	add_child(c)
 	var land: Vector3
 	if zone:
-		land = pos + Vector3.UP * 0.8          # a zone has no single road to throw it down
+		land = pos + Vector3.UP * 0.05          # a zone has no single road to throw it down
 	else:
 		var s := district.offset_of(pos)
 		var lat := clampf(district.lateral_of(pos, s), -6.0, 6.0)
-		land = district.point_at(s + 4.0, lat) + Vector3.UP * 0.8
-	# Wreck pass: the crate is thrown out of the wreck and lands a few metres on, under a light
-	# shaft you can see from far away, so the reward is part of the kill.
+		land = district.point_at(s + 4.0, lat) + Vector3.UP * 0.05
+	# Wreck pass: the reward is thrown out of the wreck and lands a few metres on, so it is part
+	# of the kill. Item language (launch review Phase 1, 2026-12-18): what it is shows in what it
+	# looks like: a gun crate, a maker's parts box, a malote of cash. No glow box, no light beam.
 	c.global_position = pos + Vector3.UP * 1.5
 	var tw := c.create_tween()
 	tw.tween_property(c, "global_position:x", land.x, 0.7)
 	tw.parallel().tween_property(c, "global_position:z", land.z, 0.7)
 	tw.parallel().tween_method(func(k: float): c.global_position.y = lerpf(pos.y + 1.5, land.y, k) + sin(k * PI) * 4.0, 0.0, 1.0, 0.7)
-	var beam := MeshInstance3D.new()
-	var bb := BoxMesh.new()
-	bb.size = Vector3(0.25, 14.0, 0.25)
-	beam.mesh = bb
-	beam.position = Vector3.UP * 7.0
-	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	c.add_child(beam)
+	tw.parallel().tween_property(c, "rotation:y", randf_range(-2.0, 2.0), 0.7)
 	# Criminal and rival cars carry the named parts their faction runs (named-part garage,
 	# 2026-12-10); police and army wrecks now and then give up Intendência surplus.
 	var sv: Dictionary = SALVAGE.get(kind, {})
 	var police := role == "police"
 	var make := _wreck_make(kind, police)
+	var look: Mesh
 	if not police and not sv.is_empty() and sv.weapon != "" and not sv.weapon in Game.weapons_owned and _rng.randf() < 0.5:
 		c.set_meta("weapon", sv.weapon)
-		mi.material_override = Effects.glow(Color(1.0, 0.45, 0.15))
+		look = _ITEMS.crate_mesh(true)
 	elif make != "" and _rng.randf() < 0.25:
 		c.set_meta("weapon", make)
-		mi.material_override = Effects.glow(Game.Parts.brand_colour(make))
+		look = _ITEMS.parts_box_mesh(Game.Parts.brand_colour(make))
 	elif (police and _rng.randf() < 0.33) or (not police and _rng.randf() < (0.85 if not sv.is_empty() else 0.65)):
 		var p := _wreck_part(kind, police, sv)
 		if p.is_empty():
 			c.set_meta("cash", _rng.randi_range(3, 7) * 100)
+			look = _ITEMS.cash_bag_mesh()
 		else:
 			c.set_meta("part", p)
-			mi.material_override = Effects.glow(Game.Parts.brand_colour(str(p.id)).lerp(Color(0.95, 0.75, 0.15), 0.35))
+			look = _ITEMS.parts_box_mesh(Game.Parts.brand_colour(str(p.id)))
 	else:
 		c.set_meta("cash", _rng.randi_range(3, 7) * 100 * (2 if kind == "patrol" else 1))
-	var bc: Color = (mi.material_override as StandardMaterial3D).albedo_color
-	beam.material_override = Effects.glow(Color(bc.r, bc.g, bc.b, 0.35))
+		look = _ITEMS.cash_bag_mesh()
+	c.add_child(_ITEMS.node(look, "Item"))
 	crates.append(c)
 
 
@@ -2042,7 +2035,6 @@ func _update_crates() -> void:
 		if not is_instance_valid(c):
 			crates.erase(c)
 			continue
-		c.rotate_y(0.03)
 		if c.global_position.distance_to(player.global_position) < 3.6:
 			if c.has_meta("weapon"):
 				var wid: String = c.get_meta("weapon")

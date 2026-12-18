@@ -21,3 +21,7 @@
 
 # Loading-screen splash renders: plain git (the cloud sessions cannot reach the LFS verify host)
 art/splash/*.jpg -filter -diff -merge binary
+
+# Generated FX pages and tree leaf cards (tools/make_fx_textures.py, tools/make_tree_textures.py): plain git, small, cloud-made
+art/fx/*.png -filter -diff -merge binary
+art/kit/trees/*.png -filter -diff -merge binary

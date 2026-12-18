@@ -32,6 +32,15 @@ var blocked := {}                          ## edge id -> true: closed by a scrip
 var reveal_node: Node3D = null             ## the garagem's crates (O comprador's reveal shot)
 var _gaps: Array = []                      ## the current edge's [s0, s1] spans left open (an arcade passes)
 const CORNER_R := 12.0                     ## route corner radius at junctions (m)
+const _JOB_SETS := preload("res://world/job_sets.gd")
+## Dressed objective sites the job asked for (MissionDef objectives {"kind": "sets"}), set by the
+## RunController before the zone builds. set_live: marker -> what ZoneJob drives (bay, crew...).
+var job_sets: Array = []
+var set_live := {}
+var _plans: Array = []
+var _cuts := {}                            ## edge -> [[s0, s1, side]]: building rows left open for a set
+var _cur_edge := -1
+var _cur_side := 0.0
 
 
 func _ready() -> void:
@@ -40,6 +49,15 @@ func _ready() -> void:
 	_rng.seed = hash(zone_id)
 	_deco.seed = hash(zone_id) + 5
 	_index()
+	for st in job_sets:
+		var pl: Dictionary = _JOB_SETS.plan(self, st)
+		if pl.is_empty():
+			continue
+		_plans.append([st, pl])
+		if float(pl.width) > 0.0:
+			if not _cuts.has(pl.edge):
+				_cuts[pl.edge] = []
+			(_cuts[pl.edge] as Array).append([float(pl.s) - pl.width * 0.5 - 1.5, float(pl.s) + pl.width * 0.5 + 1.5, float(pl.side)])
 	_begin_chunks()
 	_gst = SurfaceTool.new()
 	_gst.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -63,6 +81,8 @@ func _ready() -> void:
 		_ring_block(r)
 	for pr in zdef.props:
 		_build_prop(pr)
+	for sp in _plans:
+		set_live[String(sp[0].get("marker", ""))] = _JOB_SETS.build(self, sp[0], sp[1])
 	if not _ped.is_empty():
 		var crowd := Node3D.new()
 		crowd.name = "Pedestrians"
@@ -411,11 +431,15 @@ func _in_gap(s0: float, s1: float) -> float:
 	for g in _gaps:
 		if s1 > g[0] and s0 < g[1]:
 			return g[1]
+	for c in _cuts.get(_cur_edge, []):
+		if c[2] == _cur_side and s1 > c[0] and s0 < c[1]:
+			return c[1]
 	return -1.0
 
 
 func _build_edge(e: int) -> void:
 	_on_edge(e)
+	_cur_edge = e
 	var ed: Dictionary = zdef.edges[e]
 	_gaps = ed.get("gaps", [])
 	var pname: String = ed.get("profile", "street")
@@ -441,6 +465,7 @@ func _build_edge(e: int) -> void:
 		2:
 			_strip(-0.08, 0.08, 0.035, white, s0, s1, 3.0)
 	for side in [-1.0, 1.0]:
+		_cur_side = side
 		var dress := _side_dress(ed, side)
 		if dress == "open":
 			continue
@@ -462,6 +487,7 @@ func _build_edge(e: int) -> void:
 	var k := 0
 	while s < s1 - 6.0:
 		var sd := -1.0 if k % 2 == 0 else 1.0
+		_cur_side = sd
 		if _side_dress(ed, sd) != "open" and _in_gap(s - 2.0, s + 2.0) < 0.0:
 			_lamp(s, sd * (half + walk * 0.5))
 		s += 32.0
@@ -486,6 +512,17 @@ func _wall_run(lat: float, s0: float, s1: float, visible: bool) -> void:
 	var s := s0
 	while s < s1 - 0.1:
 		var e := minf(s + 24.0, s1)
+		# A job set stands in this stretch: it brings its own walls.
+		var cut_end := -1.0
+		for c in _cuts.get(_cur_edge, []):
+			if c[2] == signf(lat) and e > c[0] and s < c[1]:
+				if s >= c[0]:
+					cut_end = c[1]
+				else:
+					e = c[0]
+		if cut_end >= 0.0:
+			s = cut_end
+			continue
 		var a := point_at(s, lat)
 		var b := point_at(e, lat)
 		var f := b - a
@@ -708,6 +745,9 @@ func _zpeople(side: float, s0: float, s1: float, half: float, walk: float, dress
 	var gap := 60.0 if dress == "warehouse" else 30.0
 	var s := s0 + _deco.randf_range(0.0, gap)
 	while s < s1:
+		if _in_gap(s - 2.0, s + 2.0) >= 0.0:
+			s += 4.0
+			continue
 		var n := _deco.randi_range(1, 3)
 		var lat := side * (half + walk * _deco.randf_range(0.5, 0.85))
 		for k in n:

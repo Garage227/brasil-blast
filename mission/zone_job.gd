@@ -11,6 +11,10 @@ const _JOB_MODS := preload("res://mission/job_mods.gd")
 ## Preloaded, not by class_name: a .bat launch with a stale class cache knows neither (grey-screen rule).
 const _BOSS_RUNNER := preload("res://mission/boss_runner.gd")
 const _BOSS_DEF := preload("res://mission/boss_def.gd")
+const _CARGO_RUN := preload("res://mission/cargo_run.gd")
+const _ITEMS := preload("res://art/item_props.gd")
+var cargo: Node = null                ## the staged coleta (mission/cargo_run.gd), pickup "stop": true
+var _dt := 0.0
 
 var run: Node                       ## RunController
 var zone: Zone
@@ -68,13 +72,23 @@ func _setup_kind() -> void:
 	match kind:
 		"coleta":
 			var pk: Dictionary = _obj.get("pickup", {})
+			if pk.get("stop", false) and cargo == null:
+				cargo = _CARGO_RUN.new()
+				cargo.name = "CargoRun"
+				cargo.job = self
+				cargo.run = run
+				add_child(cargo)
+				cargo.setup(pk)
 			for m in pk.get("markers", zone.zdef.markers_with("p")):
 				_left.append(String(m))
-				_beacon(String(m), Color(0.95, 0.75, 0.15))
+				if not zone.set_live.has(String(m)):
+					_beacon(String(m), Color(0.95, 0.75, 0.15))
 			_drop = _obj.get("deliver", {}).get("marker", "drop")
 			_stage = "pickup"
 			for i in int(_obj.get("patrol", {}).get("count", 0)):
 				_patrol()
+				if cargo:
+					cargo.quiet_patrol(_patrols[-1])
 		"caca":
 			for e in run._alive("target"):
 				var a: AIDriver = run.ai[e]
@@ -215,6 +229,7 @@ func _win(msg: String) -> void:
 
 
 func tick(delta: float) -> void:
+	_dt = delta
 	var pp: Vector3 = run.player.global_position
 	if _beat_t >= 0.0:
 		_beat_t -= delta
@@ -273,10 +288,6 @@ func tick(delta: float) -> void:
 			_tick_brawl(pp, delta)
 	_tick_patrols()
 	_tick_drop()
-	for m in _beacons:
-		var b: Node3D = _beacons[m]
-		if is_instance_valid(b):
-			b.rotate_y(delta * 1.5)
 
 
 func _clock_text() -> String:
@@ -301,6 +312,9 @@ func _nearest(pp: Vector3, names: Array) -> String:
 
 
 func _tick_coleta(pp: Vector3) -> void:
+	if cargo:
+		_tick_coleta_staged(pp)
+		return
 	var pk: Dictionary = _obj.get("pickup", {})
 	if _stage == "pickup":
 		for m in _left.duplicate():
@@ -334,6 +348,53 @@ func _tick_coleta(pp: Vector3) -> void:
 			return
 	if clock <= 0.0:
 		run._end(false, "Tempo! A carga não chegou.")
+
+
+## The staged coleta: stop in each door's bay to load, carry what you can keep, stop at the
+## drop to unload (mission/cargo_run.gd does the stop, the cargo and the patrol's eyes).
+func _tick_coleta_staged(pp: Vector3) -> void:
+	var pk: Dictionary = _obj.get("pickup", {})
+	var total: int = (pk.get("markers", []) as Array).size()
+	if _stage == "pickup":
+		var nearest := _nearest(pp, _left)
+		goal_point = cargo.bay(nearest) if nearest != "" else Vector3.INF
+		run.objective = String(pk.get("label", "Pegue os caixotes"))
+		run.objective_sub = "%d de %d no carro  ·  %s" % [cargo.cargo, total, _clock_text()]
+		var got: String = cargo.tick_stop(pp, _dt, _left, false)
+		if got != "":
+			_left.erase(got)
+			clock += cargo.secs_each
+			run.hud.toast("Caixote no carro (+%d s)" % int(cargo.secs_each))
+			run.radio("pickup")
+			_surprise("pickup_%d" % (total - _left.size()))
+		if _left.is_empty():
+			_stage = "deliver"
+			run.radio("loaded")
+	if _stage == "deliver":
+		goal_point = cargo.bay(_drop)
+		run.objective = String(_obj.get("deliver", {}).get("label", "Entregue a carga"))
+		run.objective_sub = "%d caixote%s  ·  %d m  ·  %s" % [cargo.cargo, "" if cargo.cargo == 1 else "s", int(pp.distance_to(goal_point)), _clock_text()]
+		cargo.unload = cargo.in_bay(pp, _drop)
+		if cargo.tick_stop(pp, _dt, [_drop], true) != "":
+			var n: int = cargo.cargo
+			if n < total:
+				# Part pay: Ademar pays for what arrived (Deliver 3 for full pay, 2 for part pay).
+				var cut := int(round(def.pay * (1.0 - float(n) / float(total))))
+				run.set_meta("pay_cut", int(run.get_meta("pay_cut", 0)) + cut)
+				_win("%d de %d caixotes na porta do Ademar. Ele paga o que chegou." % [n, total])
+			else:
+				_win("Carga inteira entregue com %d s de folga." % int(maxf(clock, 0.0)))
+			return
+	if not cargo.still_viable(_left.size()):
+		run._end(false, "Perdeu carga demais. O Ademar não paga por %s." % ("um caixote só" if cargo.cargo == 1 else "nada"))
+		return
+	if clock <= 0.0:
+		run._end(false, "Tempo! A carga não chegou.")
+
+
+## For the HUD map: the quiet patrols' sight cones (empty once the heat is on).
+func patrol_cones() -> Array:
+	return cargo.cones() if cargo else []
 
 
 func _tick_caca(pp: Vector3) -> void:
@@ -475,9 +536,11 @@ func _raise_alarm() -> void:
 		if is_instance_valid(e) and not e.is_wrecked:
 			var a: AIDriver = run.ai[e]
 			a.mode = "pursue"
-			a.can_shoot = true
+			a.can_shoot = def.tier >= 2       # ch1 police box you in, they don't shoot (brief says so)
 			e.set_lights(true)
 	_police()
+	if def.tier < 2 and not run.enemies.is_empty() and run.ai.has(run.enemies[-1]):
+		run.ai[run.enemies[-1]].can_shoot = false
 	run.hud.toast("A patrulha te viu!")
 	run.radio("alarm")
 
@@ -895,7 +958,7 @@ func _setup_piloto() -> void:
 		for i in run.heat:
 			_police()
 		return
-	_beacon(String(o.get("bank", "banco")), Color(0.95, 0.75, 0.15))
+	_beacon(String(o.get("bank", "banco")), Color(0.95, 0.75, 0.15), "cash")
 	for i in int(o.get("patrols", 1)):
 		_patrol()
 
@@ -1368,30 +1431,66 @@ func _tick_pile(pp: Vector3, delta: float) -> void:
 
 # ---------------------------------------------------------------- beacons
 
-func _beacon(m: String, col: Color) -> void:
+## An objective marked in the world, not on it (launch review Phase 1, 2026-12-18): the glow
+## cubes and the 30 m light beam are gone. Each colour reads as a period object at the kerb:
+##   yellow (things to pick up)   crates on a pallet          orange   a parts box
+##   green (go here, open way)    a green road flare + smoke  red      a police sawhorse + red flares
+##   blue (postos, checkpoints)   a flare with pale blue smoke
+## The flares' smoke stands over the roofs, so a far objective is found by looking, not by a beam.
+func _beacon(m: String, col: Color, item := "") -> void:
 	var p := zone.zdef.marker(m)
 	if p == Vector3.INF:
 		return
 	var c := Node3D.new()
 	c.name = "Beacon_" + m
-	for i in 3:
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.9, 0.7, 0.9)
-		mi.mesh = bm
-		mi.position = Vector3((i - 1) * 0.5, 0.35 + (0.7 if i == 1 else 0.0), 0)
-		mi.material_override = Effects.glow(col)
-		c.add_child(mi)
-	var beam := MeshInstance3D.new()
-	var bb := BoxMesh.new()
-	bb.size = Vector3(0.35, 30.0, 0.35)
-	beam.mesh = bb
-	beam.position = Vector3.UP * 15.0
-	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	beam.material_override = Effects.glow(Color(col.r, col.g, col.b, 0.35))
-	c.add_child(beam)
+	# On the kerb nearest the marker, facing the road (never on the lane centre).
+	var ne := zone.nearest_edge(p)
+	var at := Vector3(p.x, 0.0, p.z)
+	var face := Vector3.FORWARD
+	if ne[0] >= 0:
+		zone._on_edge(ne[0])
+		var sa: float = float(ne[1]) * zone.length
+		var prof := ZoneDef.profile(zone.zdef.edges[ne[0]].get("profile", "street"))
+		var side := 1.0 if zone.lateral_of(p, sa) >= 0.0 else -1.0
+		var q := zone.point_at(sa, side * (float(prof.half) + 0.9))
+		at = Vector3(q.x, 0.0, q.z)
+		face = -side * zone.right_at(sa)
+	var kind := "flare"
+	if col.r > 0.9 and col.g > 0.6 and col.b < 0.3:
+		kind = "crates"
+	elif col.r > 0.9 and col.g < 0.3:
+		kind = "barrier"
+	elif col.r > 0.9 and col.g < 0.45 and col.b < 0.2:
+		kind = "parts"
+	if item != "":
+		kind = item
+	match kind:
+		"crates":
+			c.add_child(_ITEMS.crate_stack(5, hash(m)))
+			var fl := _ITEMS.flare(Color(1.0, 0.72, 0.25), 12.0)
+			fl.position = Vector3(1.4, 0, 0.6)
+			c.add_child(fl)
+		"parts":
+			c.add_child(_ITEMS.node(_ITEMS.parts_box_mesh(), "PartsBox"))
+		"cash":
+			for i in 3:
+				var bag := _ITEMS.node(_ITEMS.cash_bag_mesh(), "Bag%d" % i)
+				bag.position = Vector3(-0.5 + i * 0.5, 0, 0.1 * (i % 2))
+				c.add_child(bag)
+			var lamp := _ITEMS.flare(Color(0.3, 0.95, 0.35), 10.0)
+			lamp.position = Vector3(1.4, 0, 0.5)
+			c.add_child(lamp)
+		"barrier":
+			c.add_child(_ITEMS.node(_ITEMS.sawhorse_mesh(), "Sawhorse"))
+			for x in [-1.3, 1.3]:
+				var fl := _ITEMS.flare(Color(1.0, 0.15, 0.08), 6.0)
+				fl.position = Vector3(x, 0, 0.8)
+				c.add_child(fl)
+		_:
+			var fl := _ITEMS.flare(col, 16.0)
+			c.add_child(fl)
 	run.add_child(c)
-	c.global_position = Vector3(p.x, 0.0, p.z)
+	c.global_transform = Transform3D(Basis.looking_at(-face, Vector3.UP), at)
 	_beacons[m] = c
 
 

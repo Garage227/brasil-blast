@@ -10,7 +10,8 @@ var canvas: Control
 var pause_panel: Control
 var font: Font
 var _radio: Array = []           ## [{who, text, life}]
-var _toasts: Array = []          ## [{text, life}]
+const _TOAST_QUEUE := preload("res://ui/toast_queue.gd")
+var toasts := _TOAST_QUEUE.new()   ## one toast at a time (ui/toast_queue.gd)
 var _deck := {}                  ## car radio panel: {line1, line2, band, life}
 var _banner := {}
 var _flash := 0.0
@@ -145,9 +146,9 @@ func _process(delta: float) -> void:
 		_deck.life -= delta
 		if _deck.life <= 0.0:
 			_deck = {}
-	for tt in _toasts:
-		tt.life -= delta
-	_toasts = _toasts.filter(func(x): return x.life > 0.0)
+	# One toast at a time (launch review Phase 0): only the head of the queue ages; the rest
+	# wait their turn, and nothing ages during the countdown.
+	toasts.tick(delta, run.state == "countdown")
 	for f in _flair:
 		f.life -= delta / maxf(Engine.time_scale, 0.01)
 	_flair = _flair.filter(func(x): return x.life > 0.0)
@@ -382,12 +383,12 @@ func _draw_deck(vs: Vector2, k: float) -> void:
 
 
 func toast(text: String, life := 2.8) -> void:
-	_toasts.append({"text": text, "life": life})
+	toasts.push(text, "info", life)
 
 
-## Longer-lived toast for "how do I use this" lines at the start of a run.
-func hint(text: String) -> void:
-	toast(text, 7.0)
+## Longer-lived toast for "how do I use this" lines; with a key it shows once per player.
+func hint(text: String, key := "") -> void:
+	toasts.push(text, "tutorial", 6.0, key)
 
 
 func banner(title: String, sub: String, good: bool) -> void:
@@ -729,7 +730,7 @@ func _draw_hud() -> void:
 		canvas.draw_multiline_string(bf, box.position + Vector2(20 * k, 42 * k), rd.text, HORIZONTAL_ALIGNMENT_LEFT, w - 40 * k, bfs, -1, UIStyle.P_INK if _dz else UIStyle.TEXT)
 	# --- Toasts: right side, yellow caps.
 	var ty := vs.y * 0.36
-	for tt in _toasts:
+	for tt in ([toasts.current()] if toasts.size() > 0 else []):
 		var ta := clampf(tt.life, 0.0, 1.0)
 		var tfs := int(16 * k)
 		var tw := font.get_string_size(tt.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tfs).x + 24 * k
@@ -742,10 +743,12 @@ func _draw_hud() -> void:
 	if run.state == "countdown":
 		var n := ceili(run.countdown - 0.5)
 		var df := UIStyle.font("display")
-		var cs := int(110 * k)
+		var cs := int(84 * k)
 		var ct := str(n) if n > 0 else "VAI!"
-		canvas.draw_string(df, Vector2(5 * k, vs.y * 0.44 + 5 * k), ct, HORIZONTAL_ALIGNMENT_CENTER, vs.x, cs, Color(0, 0, 0, 0.7))
-		canvas.draw_string(df, Vector2(0, vs.y * 0.44), ct, HORIZONTAL_ALIGNMENT_CENTER, vs.x, cs, UIStyle.YELLOW if n > 0 else UIStyle.TEXT)
+		var cockpit := run.cams != null and run.cams.mode == CarCameras.Mode.COCKPIT
+		var cy := _TOAST_QUEUE.callout_y(vs, cockpit)
+		canvas.draw_string(df, Vector2(4 * k, cy + 4 * k), ct, HORIZONTAL_ALIGNMENT_CENTER, vs.x, cs, Color(0, 0, 0, 0.7))
+		canvas.draw_string(df, Vector2(0, cy), ct, HORIZONTAL_ALIGNMENT_CENTER, vs.x, cs, UIStyle.YELLOW if n > 0 else UIStyle.TEXT)
 	if not _banner.is_empty():
 		var bt := vs.y * 0.38
 		var df2 := UIStyle.font("display")
@@ -1068,10 +1071,29 @@ func _draw_map(rect: Rect2, k: float) -> void:
 		if is_instance_valid(e) and not e.is_wrecked:
 			var col: Color = _enemy_col(e)
 			canvas.draw_circle(to.call(Vector2(e.global_position.x, e.global_position.z)), 3.5 * k, col)
+	_draw_patrol_cones(to, sc)
 	var pp := run.player.global_position
 	var pc: Vector2 = to.call(Vector2(pp.x, pp.z))
 	canvas.draw_circle(pc, 6.0 * k, UIStyle.INK)
 	canvas.draw_circle(pc, 4.5 * k, UIStyle.ORANGE)
+
+
+## A quiet rádio-patrulha's sight on the map (launch review, telegraphed patrol): a soft wedge
+## ahead of its dot, gone once it has seen you. `to` maps world x/z to map pixels, `sc` px per m.
+## Kept in its own function so the Letreiro map (Guia de Ruas) can call it as it is.
+func _draw_patrol_cones(to: Callable, sc: float) -> void:
+	if run.zone_job == null or not run.zone_job.has_method("patrol_cones"):
+		return
+	for c in run.zone_job.patrol_cones():
+		var o: Vector2 = to.call(Vector2(c.pos.x, c.pos.z))
+		var f: Vector2 = c.fwd
+		var r: float = float(c.range) * sc
+		var pts := PackedVector2Array([o])
+		for i in 9:
+			var a: float = lerpf(-float(c.half), float(c.half), i / 8.0)
+			pts.append(o + f.rotated(a) * r)
+		canvas.draw_colored_polygon(pts, Color(0.35, 0.55, 1.0, 0.28))
+		canvas.draw_polyline(pts + PackedVector2Array([o]), Color(0.55, 0.70, 1.0, 0.6), 1.5)
 
 
 # ---------------------------------------------------------------- pause

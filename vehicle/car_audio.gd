@@ -43,6 +43,9 @@ const GATE_DB := -50.0
 
 var vehicle: BBVehicle
 var siren := false
+## A rádio-patrulha on its beat runs dark and quiet (launch review, telegraphed patrol): no siren,
+## no beacons, only its engine. It lights up when it sees you (ZoneJob) or the heat comes on.
+var siren_quiet := false
 var lite := false
 var own := false
 var _bus := "Traffic"
@@ -158,7 +161,9 @@ func _process(delta: float) -> void:
 		return
 	_flash_t += delta
 	for i in _lights.size():
-		_lights[i].visible = not vehicle.is_wrecked and fmod(_flash_t * 3.0 + i * 0.5, 1.0) < 0.5
+		_lights[i].visible = not vehicle.is_wrecked and not siren_quiet and fmod(_flash_t * 3.0 + i * 0.5, 1.0) < 0.5
+	if _siren:
+		_siren.volume_db = -80.0 if siren_quiet else SIREN_DB + float(_siren.get_meta("base", 0.0))
 	if vehicle.is_wrecked:
 		for p in _all():
 			p.volume_db = move_toward(p.volume_db, -80.0, delta * 60.0)

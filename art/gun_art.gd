@@ -135,6 +135,8 @@ static func body_tm(v: BBVehicle, model: MeshInstance3D = null) -> Dictionary:
 	return _tm_cache[key]
 
 static var _mount_cache := {}
+const HOOD_GUN_X := 0.36           ## passenger side of the centre line (m, +x)
+const HOOD_GUN_Z := 0.42           ## fraction of the hood length from the nose
 
 
 ## Hardpoint positions on this car, in vehicle space, sampled from its body mesh:
@@ -146,7 +148,7 @@ static func mounts(v: BBVehicle, model: MeshInstance3D = null) -> Dictionary:
 	if _mount_cache.has(key):
 		return _mount_cache[key]
 	var g := -t.com_height
-	var out := {"hood": Vector3(0, g + 0.90, -1.9), "roof": Vector3(0, g + 1.40, 0.1), "rear": Vector3(0, g + 0.35, t.size.z * 0.5),
+	var out := {"hood_gun": Vector3(HOOD_GUN_X, g + 0.88, -2.0), "hood": Vector3(0, g + 0.90, -1.9), "roof": Vector3(0, g + 1.40, 0.1), "rear": Vector3(0, g + 0.35, t.size.z * 0.5),
 		"side_x": t.size.x * 0.5, "sill_y": g + 0.45, "belt_y": g + 0.85, "nose_z": -t.size.z * 0.5, "tail_z": t.size.z * 0.5,
 		"windscreen_z": -0.8, "hood_y_at": {}}
 	var body := body_tm(v, model)
@@ -189,6 +191,16 @@ static func mounts(v: BBVehicle, model: MeshInstance3D = null) -> Dictionary:
 		hy = down.call(0.0, hz)
 	if not is_nan(hy):
 		out.hood = Vector3(0.0, hy, hz)
+	out.hood_gun = out.hood
+	# The hood gun stands off the driver's line (launch review Phase 0, 2026-12-18: in the
+	# default cockpit view the centre MG covered the lane). Passenger side and further toward
+	# the nose, so from the driver's eye (x -0.38) it sits low and right of the road ahead.
+	if ws_z - nose >= 0.7:
+		var gz := nose + (ws_z - nose) * HOOD_GUN_Z
+		var gx := minf(HOOD_GUN_X, aabb.end.x * 0.42)
+		var gy: float = down.call(gx, gz)
+		if not is_nan(gy):
+			out.hood_gun = Vector3(gx, gy, gz)
 	out.hood_profile = hood_ys
 	# Roof: the highest skin along the centre line, mid of the flat run.
 	var best := -INF

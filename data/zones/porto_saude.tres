@@ -279,7 +279,7 @@ edges = Array[Dictionary]([{
 "profile": "gate"
 }])
 markers = {
-"ademar": Vector3(300, 0, 0),
+"ademar": Vector3(318, 0, -4),
 "c1": Vector3(45, 0, -90),
 "c2": Vector3(315, 0, -180),
 "c3": Vector3(135, 0, 130),
@@ -328,9 +328,9 @@ markers = {
 "t2": Vector3(360, 0, -135),
 "t3": Vector3(230, 0, 130),
 "t4": Vector3(0, 0, -225),
-"w1": Vector3(45, 0, -90),
-"w2": Vector3(360, 0, -45),
-"w3": Vector3(225, 0, -180),
+"w1": Vector3(60, 0, -4),
+"w2": Vector3(315, 0, -274),
+"w3": Vector3(200, 0, 210),
 "x1": Vector3(-60, 0, -180),
 "x2": Vector3(180, 0, -330),
 "x3": Vector3(420, 0, -90),

@@ -11,12 +11,28 @@ requires = PackedStringArray()
 district = "porto"
 time_of_day = "noon"
 phone_text = "Seu Dito: \"Três caixotes de peças pro Ademar, um em cada armazém da Saúde. Ele fecha a porta do cais às cinco e não abre pra ninguém. E vê se não amassa o carro do teu irmão.\""
-brief = "Pegue os três caixotes nos armazéns da Saúde, na ordem que quiser, e leve tudo até a porta do Ademar, no cais. Cada caixote dá mais 40 s, mas pesa no carro. Uma rádio-patrulha roda o bairro: se encostar nela, a polícia vem."
+brief = "Pegue os três caixotes nos armazéns da Saúde, na ordem que quiser: pare na faixa amarela de cada porta e a turma joga a caixa no carro. Leve tudo até a doca do Ademar, no cais. Cada caixote dá mais 30 s, mas pesa no carro, e uma batida por trás derruba um na rua: dois pagam parte, três pagam tudo. Uma rádio-patrulha roda o bairro: se ela te vir com a carga, chama reforço. A polícia não atira, ela fecha e tenta te parar."
 pay = 1500
 reputation = 5
 radio = Array[Dictionary]([{
 "event": "start",
 "text": "Vai, vai! O Ademar fecha às cinco em ponto.",
+"who": "Seu Dito"
+}, {
+"event": "patrol_warn",
+"text": "Ah, e tem uma rádio-patrulha rodando a Saúde. Se ela te vir com caixa no banco, sujou.",
+"who": "Seu Dito"
+}, {
+"event": "spotted",
+"text": "Viatura doze, carro suspeito com carga na Saúde. Pedindo apoio.",
+"who": "Rádio da polícia"
+}, {
+"event": "pincer",
+"text": "Vem outra pela frente, garoto! Corta por uma transversal!",
+"who": "Seu Dito"
+}, {
+"event": "crate_lost",
+"text": "Caiu caixote! Segura essa traseira!",
 "who": "Seu Dito"
 }, {
 "event": "half",
@@ -56,28 +72,49 @@ outro_scene = Array[Dictionary]([{
 "text": "Tô com um trampo desses agora. Paga bem, e o que sobrar no asfalto é teu pra levar pro Seu Dito.",
 "who": "Ademar"
 }])
-time_limit = 70.0
+time_limit = 85.0
 weather = "clear"
 layout = "porto_saude"
 objectives = Array[Dictionary]([{
-"ahead": 90.0,
-"do": "headon",
-"kind": "surprise",
-"on": "pickup_2"
+"kind": "sets",
+"sets": [{
+"colour": Color(0.62, 0.36, 0.24, 1),
+"marker": "w1",
+"sign": "DEPÓSITO 7",
+"style": "quay"
+}, {
+"marker": "w2",
+"sign": "SECOS E MOLHADOS SÃO JORGE",
+"style": "sobrado"
+}, {
+"marker": "w3",
+"sign": "3 CX. P/ ADEMAR - NÃO MEXER",
+"style": "yard"
+}, {
+"ink": Color(0.95, 0.85, 0.45, 1),
+"marker": "ademar",
+"sign": "TRANSPORTES ADEMAR",
+"sign_col": Color(0.15, 0.25, 0.42, 1),
+"style": "doca"
+}]
 }, {
 "kind": "start",
 "marker": "s_entrega"
 }, {
-"kind": "pickup",
 "kg_each": 120.0,
+"kind": "pickup",
+"label": "Pegue os caixotes nos armazéns",
 "markers": ["w1", "w2", "w3"],
-"seconds_each": 30.0
+"min_deliver": 2,
+"seconds_each": 30.0,
+"stop": true
 }, {
 "kind": "deliver",
+"label": "Leve tudo pra doca do Ademar",
 "marker": "ademar"
 }, {
-"kind": "patrol",
-"count": 1
+"count": 1,
+"kind": "patrol"
 }])
 dev_slot = "hook"
 dev_archetype = "Coleta e entrega"
