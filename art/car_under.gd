@@ -218,7 +218,10 @@ static func _build(v: BBVehicle, model: MeshInstance3D) -> Array:
 	var low_y := hood_y
 	for hp in mp.get("hood_profile", []):
 		low_y = minf(low_y, (hp as Vector2).y)
-	var front_bay := {"z0": nose + 0.22, "z1": ws - 0.04, "x": xf, "floor": clear + 0.04, "top": hood_y - 0.05, "top_front": low_y - 0.05,
+	# Look-dev beak nose (CarParts.nose_style): the raked fascia leans back over the bay's
+	# front, so the bay starts further back to stay under the skin.
+	var bay_z0 := nose + (0.34 if CarSpecs.geo_trim and CarParts.nose_style == "beak" else 0.22)
+	var front_bay := {"z0": bay_z0, "z1": ws - 0.04, "x": xf, "floor": clear + 0.04, "top": hood_y - 0.05, "top_front": low_y - 0.05,
 		"profile": mp.get("hood_profile", [])}
 	# A forward-control body (the van: cab over the front axle, its "hood" is the roof) has no
 	# bonnet to lose: no bay, no cowl. Before 2026-12-09 its cowl hung in the air over the cab.

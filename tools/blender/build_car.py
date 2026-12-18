@@ -75,6 +75,9 @@ class Car:
         self.gap_w = extra.get("gap_w", 0.008)
         self.nose_open = extra.get("nose_open")    # [half width, y0, y1, depth]: grille + lamps set in
         self.tail_open = extra.get("tail_open")
+        self.nose_round = extra.get("nose_round")  # [plan inset, length]
+        self.nose_rake = extra.get("nose_rake")    # [shear dz/dy, pivot y, length]: fascia leans back
+        self.nose_prow = extra.get("nose_prow")    # [pull-back at the corners, length]: plan-view beak
         self.hips = extra.get("hips", 0.012)
         self.panels = extra.get("panels", True)      # bonnet, boot, doors as their own objects
         self.pillar = extra.get("pillar", True)
@@ -220,8 +223,11 @@ def build(car):
         # Rounded ends: shrink the outermost rings toward the section centre.
         # Plan-view corners take a bigger radius than the vertical ones (a lamp face, not a soap).
         e = min(z - car.zf, car.zr - z)
-        t = max(0.0, 1.0 - e / 0.09)
-        sx = 1.0 - 0.07 * (1.0 - math.sqrt(max(0.0, 1.0 - t * t)))
+        # The nose can take a bigger plan-view radius (nose_round [inset, length]): a wedge
+        # that wraps into the wings instead of a box corner.
+        rs, rl = (car.nose_round if z - car.zf < car.zr - z and car.nose_round else (0.07, 0.09))
+        t = max(0.0, 1.0 - e / rl)
+        sx = 1.0 - rs * (1.0 - math.sqrt(max(0.0, 1.0 - t * t)))
         sy = 1.0 - 0.015 * (1.0 - math.sqrt(max(0.0, 1.0 - t * t)))
         cy = sum(p[1] for p in half) / len(half)
         half = [(x * sx, cy + (y - cy) * sy) for (x, y) in half]
@@ -616,8 +622,11 @@ def bumpers(car, extra):
     rub = [(0.040, 0.010), (0.050, 0.008), (0.052, 0.0), (0.050, -0.008), (0.040, -0.010)]
     obc, bmc = _new("ChromeBumpers")
     obr, bmr = _new("BlackBumpers")
-    for end, y in (("front", extra.get("bumper_y", [0.42, 0.42])[0]), ("back", extra.get("bumper_y", [0.42, 0.42])[1])):
-        path = bumper_path(car, end, y)
+    ends = (("front", extra.get("bumper_y", [0.42, 0.42])[0]), ("back", extra.get("bumper_y", [0.42, 0.42])[1]))
+    if not extra.get("front_bumper", True):          # beak nose: the bumper is the body-colour chin
+        ends = ends[1:]
+    for end, y in ends:
+        path = bumper_path(car, end, y, rc=extra.get("bumper_rc", [0.10, 0.10])[0 if end == "front" else 1])
         _sweep(bmc, path, blade)
         _sweep(bmr, path[2:-2], rub)
     return [_done(obc, bmc), _done(obr, bmr)]
@@ -680,6 +689,38 @@ def exhausts(car, extra):
     return [_done(obc, bmc), _done(obk, bmk)]
 
 
+def rake_nose(objs, car):
+    """Lean the front back (Daniel 2026-12-17: "more aero, like a Mustang, a Quattro, the Opala"):
+    above the pivot height, points near the nose move back by s per metre of height, fading out
+    over `length` from the nose. Chin and bumper line stay put."""
+    if not car.nose_rake:
+        return
+    sh, y0, ln = car.nose_rake
+    for ob in objs.values():
+        for v in ob.data.vertices:
+            gz, gy = -v.co.y, v.co.z                 # Blender (x, -z, y) back to Godot
+            w = max(0.0, 1.0 - (gz - car.zf) / ln)
+            w = w * w * (3 - 2 * w)
+            if gy > y0 and w > 0:
+                v.co.y -= sh * (gy - y0) * w          # +z (back) in Godot is -y in Blender
+
+
+def prow_nose(objs, car):
+    """Plan-view beak (v4 nose B, Daniel 2026-12-18: "Dodge Charger or Firebird"): the centre line
+    stays at the nose, the corners pull back by p * (x / 0.9)^2, fading out over `length`.
+    CarParts.rake() does the same to the grille and lamps so they stay set in the opening."""
+    if not car.nose_prow:
+        return
+    p, ln = car.nose_prow
+    for ob in objs.values():
+        for v in ob.data.vertices:
+            gz = -v.co.y
+            w = max(0.0, 1.0 - (gz - car.zf) / ln)
+            w = w * w * (3 - 2 * w)
+            if w > 0:
+                v.co.y -= p * min(1.0, (v.co.x / 0.9) ** 2) * w
+
+
 def finish(objs, style):
     for ob in objs.values():
         bpy.context.view_layer.objects.active = ob
@@ -725,6 +766,8 @@ def main():
         objs[ob.name] = ob
     for ob in recess_backings(objs):
         objs[ob.name] = ob
+    rake_nose(objs, car)
+    prow_nose(objs, car)
     finish(objs, a.style)
     tris = 0
     dg = bpy.context.evaluated_depsgraph_get()

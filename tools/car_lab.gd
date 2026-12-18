@@ -33,6 +33,8 @@ func _ready() -> void:
 			glb_dir = a.substr(6)
 		elif a.begins_with("--body="):
 			body_glb = a.substr(7)
+		elif a.begins_with("--nose="):
+			CarParts.nose_style = a.substr(7)
 		elif a.begins_with("--flat="):
 			flat = int(a.substr(7))
 		elif a.begins_with("--kinds="):

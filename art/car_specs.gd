@@ -232,7 +232,7 @@ static func hero_spec(paint := Color(0.70, 0.09, 0.06)) -> Dictionary:
 			Vector2(-0.48, 1.30), Vector2(-0.30, 1.34), Vector2(0.45, 1.33), Vector2(1.05, 1.16), Vector2(1.70, 0.97), Vector2(2.40, 0.94), Vector2(2.50, 0.925), Vector2(2.56, 0.76)],
 		"belt": [Vector2(-2.24, 0.64), Vector2(-2.16, 0.86), Vector2(-1.0, 0.90), Vector2(1.6, 0.92), Vector2(2.45, 0.91), Vector2(2.56, 0.76)],
 		"painter": hero_paint, "extras": hero_extras,
-	}
+	}.merged(CarParts.nose_spec() if geo_trim else {})
 
 
 static func hero_paint(spec: Dictionary) -> Dictionary:
@@ -282,16 +282,19 @@ static func hero_paint(spec: Dictionary) -> Dictionary:
 	top.vline(zx(spec, top, -0.96), xf(spec, top, -0.55), xf(spec, top, 0.55), BLACK.lightened(0.08))   # cowl vent, solid
 	# Front: black grille with chrome bars, quad lamps, centre badge, plate.
 	var front := PixelPaint.new(64, 80, paint, PixelPaint.PAINT, 76)
-	front.rect(8 if geo_trim else 4, yy(spec, front, 0.76), 56 if geo_trim else 59, yy(spec, front, 0.50), BLACK)
-	for y in [0.70, 0.64, 0.58, 0.53]:
-		front.hline(16, 47, yy(spec, front, y), Color(0.55, 0.55, 0.52), PixelPaint.CHROME)
-	for cx in ([11.8, 18.5, 45.5, 52.2] if geo_trim else [8.5, 16.5, 47.5, 55.5]):
-		lamp(front, cx, yy(spec, front, 0.63), 3.0, Color(1.0, 0.95, 0.75))
-	front.rect(29, yy(spec, front, 0.67), 34, yy(spec, front, 0.60), Color(0.9, 0.72, 0.2), PixelPaint.CHROME)
-	front.px(31, yy(spec, front, 0.64), Color(0.8, 0.1, 0.05))
-	front.px(32, yy(spec, front, 0.64), Color(0.8, 0.1, 0.05))
-	for cx in [7, 56]:
-		front.rect(cx - 3, yy(spec, front, 0.34), cx + 3, yy(spec, front, 0.31), Color(1.0, 0.55, 0.1), PixelPaint.LAMP)
+	# (Look-dev v4 noses: the grille, lamps and parking lamps are all geometry in the nose
+	# opening, so the page keeps only the paint and the plate.)
+	if not (geo_trim and CarParts.nose_style != ""):
+		front.rect(8 if geo_trim else 4, yy(spec, front, 0.73 if geo_trim else 0.76), 56 if geo_trim else 59, yy(spec, front, 0.47 if geo_trim else 0.50), BLACK)
+		for y in [0.70, 0.64, 0.58, 0.53]:
+			front.hline(16, 47, yy(spec, front, y), Color(0.55, 0.55, 0.52), PixelPaint.CHROME)
+		for cx in ([11.8, 18.5, 45.5, 52.2] if geo_trim else [8.5, 16.5, 47.5, 55.5]):
+			lamp(front, cx, yy(spec, front, 0.59 if geo_trim else 0.63), 3.0, Color(1.0, 0.95, 0.75))
+		front.rect(29, yy(spec, front, 0.67), 34, yy(spec, front, 0.60), Color(0.9, 0.72, 0.2), PixelPaint.CHROME)
+		front.px(31, yy(spec, front, 0.64), Color(0.8, 0.1, 0.05))
+		front.px(32, yy(spec, front, 0.64), Color(0.8, 0.1, 0.05))
+		for cx in [7, 56]:
+			front.rect(cx - 3, yy(spec, front, 0.34), cx + 3, yy(spec, front, 0.31), Color(1.0, 0.55, 0.1), PixelPaint.LAMP)
 	front.plate(32, yy(spec, front, 0.30), "VT-1974")
 	# Back: tail panel, four lamps in chrome bezels, plate, fuel filler.
 	var back := PixelPaint.new(64, 80, paint, PixelPaint.PAINT, 77)

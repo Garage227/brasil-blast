@@ -252,6 +252,46 @@ static func lamp(mb: MB, c: Vector3, r: float, lens_col: Color, facing := -1.0, 
 		mb.tri(lens, Vector3(c.x, c.y, zd + facing * 0.006), p.call(r * 0.55, zd, e0), p.call(r * 0.55, zd, e1), f)
 
 
+## Look-dev v4 nose (Daniel 2026-12-18: "more aero ... Dodge Charger or Firebird"): "" = the v4
+## raked base, "charger" = near-upright full-width grille with hidden lamps, "beak" = raked
+## pointed prow, body-colour chin, split grille and single lamps. Shapes only, no names or badges.
+static var nose_style := ""
+
+
+## Nose shaping that the Blender body was built with (same numbers as its extra json).
+static func nose_spec() -> Dictionary:
+	match nose_style:
+		"charger":
+			return {"nose_rake": [0.10, 0.44, 0.30]}
+		"beak":
+			return {"nose_rake": [0.50, 0.42, 0.45], "nose_prow": [0.16, 0.60]}
+	return {"nose_rake": [0.40, 0.46, 0.40]}
+
+
+## Lean a nose part back like the Blender body (look-dev nose_rake [shear, pivot y, length]),
+## and pull its corners back for a beak (nose_prow [pull-back, length], build_car.prow_nose).
+static func rake(mesh: ArrayMesh, zn: float, r: Array, prow: Array = []) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for si in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(si)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for i in vs.size():
+			var v := vs[i]
+			var w := clampf(1.0 - (v.z - zn) / float(r[2]), 0.0, 1.0)
+			w = w * w * (3.0 - 2.0 * w)
+			if v.y > float(r[1]):
+				v.z += float(r[0]) * (v.y - float(r[1])) * w
+			if prow.size() == 2:
+				var wp := clampf(1.0 - (v.z - zn) / float(prow[1]), 0.0, 1.0)
+				wp = wp * wp * (3.0 - 2.0 * wp)
+				v.z += float(prow[0]) * minf(1.0, pow(v.x / 0.9, 2.0)) * wp
+			vs[i] = v
+		arr[Mesh.ARRAY_VERTEX] = vs
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		out.surface_set_material(si, mesh.surface_get_material(si))
+	return out
+
+
 ## Axis-aligned box, all six faces.
 static func box(mb: MB, m: Material, c: Vector3, s: Vector3) -> void:
 	_box(mb, m, c, s)
@@ -260,6 +300,9 @@ static func box(mb: MB, m: Material, c: Vector3, s: Vector3) -> void:
 ## Hero front: recessed black grille box with a chrome surround, horizontal bars, centre
 ## badge, quad lamps and amber parking lamps. Values in body space (nose at spec.z.x).
 static func hero_front(root: Node3D, spec: Dictionary) -> void:
+	if CarSpecs.geo_trim and nose_style != "":
+		_nose_v4(root, spec)
+		return
 	var mb := MB.new()
 	var chrome := LoftCar.solid(Color(0.80, 0.80, 0.78), PixelPaint.CHROME)
 	var black := LoftCar.solid(Color(0.02, 0.02, 0.02))
@@ -275,8 +318,10 @@ static func hero_front(root: Node3D, spec: Dictionary) -> void:
 	var ld := CarSpecs.geo_trim
 	var k := 0.8 if ld else 1.0
 	if ld:
-		x1 = 0.70
+		x1 = 0.69
 		zf = zn + 0.005
+		y0 = 0.48
+		y1 = 0.70
 	# Black grille box set into the nose, its floor and walls visible through the bars.
 	box(mb, black, Vector3(0, (y0 + y1) * 0.5, zf + 0.03), Vector3(x1 * 2.0, y1 - y0, 0.04))
 	# Chrome surround: top, bottom and end frames standing proud of the box.
@@ -288,15 +333,16 @@ static func hero_front(root: Node3D, spec: Dictionary) -> void:
 		box(mb, chrome, Vector3(sx * 0.335 * (0.866 if ld else 1.0), (y0 + y1) * 0.5, zf + 0.012), Vector3(0.018, y1 - y0, 0.035))
 	# Centre grille: four horizontal bars and a few vertical slats behind them.
 	for y in [0.685, 0.640, 0.595, 0.550]:
-		box(mb, chrome, Vector3(0, y, zf + 0.018), Vector3(0.65 * k, 0.014, 0.02))
+		box(mb, chrome, Vector3(0, y - (0.02 if ld else 0.0), zf + 0.018), Vector3(0.65 * k, 0.014, 0.02))
 	for x in [-0.24, -0.12, 0.0, 0.12, 0.24]:
 		box(mb, LoftCar.solid(Color(0.10, 0.10, 0.10)), Vector3(x * k, (y0 + y1) * 0.5, zf + 0.03), Vector3(0.012, y1 - y0 - 0.02, 0.03))
 	# Badge.
-	box(mb, gold, Vector3(0, 0.62, zf - 0.002), Vector3(0.09, 0.06, 0.02))
-	box(mb, LoftCar.solid(Color(0.8, 0.1, 0.05)), Vector3(0, 0.62, zf - 0.013), Vector3(0.04, 0.022, 0.004))
+	var by := 0.60 if ld else 0.62
+	box(mb, gold, Vector3(0, by, zf - 0.002), Vector3(0.09, 0.06, 0.02))
+	box(mb, LoftCar.solid(Color(0.8, 0.1, 0.05)), Vector3(0, by, zf - 0.013), Vector3(0.04, 0.022, 0.004))
 	# Quad lamps.
-	for x in ([-0.60, -0.40, 0.40, 0.60] if ld else [-0.70, -0.47, 0.47, 0.70]):
-		lamp(mb, Vector3(x, 0.612, zf + 0.012), 0.072, Color(1.0, 0.95, 0.78), -1.0, 10)
+	for x in ([-0.59, -0.40, 0.40, 0.59] if ld else [-0.70, -0.47, 0.47, 0.70]):
+		lamp(mb, Vector3(x, 0.592 if ld else 0.612, zf + 0.012), 0.068 if ld else 0.072, Color(1.0, 0.95, 0.78), -1.0, 10)
 	# Parking lamps under the bumper.
 	for sx in [-1.0, 1.0]:
 		box(mb, chrome, Vector3(sx * 0.62, 0.325, zn - 0.015), Vector3(0.16, 0.06, 0.03))
@@ -304,6 +350,76 @@ static func hero_front(root: Node3D, spec: Dictionary) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Front"
 	mi.mesh = mb.commit()
+	if ld and spec.has("nose_rake"):
+		mi.mesh = rake(mi.mesh as ArrayMesh, zn, spec.nose_rake)
+	root.add_child(mi)
+
+
+## The two v4 look-dev noses (nose_style). Everything sits in the Blender body's nose opening
+## (nose_open in tools/blender/hero_extra_<style>.json) and is raked and prowed with the body.
+static func _nose_v4(root: Node3D, spec: Dictionary) -> void:
+	var mb := MB.new()
+	var chrome := LoftCar.solid(Color(0.80, 0.80, 0.78), PixelPaint.CHROME)
+	var black := LoftCar.solid(Color(0.02, 0.02, 0.02))
+	var dark := LoftCar.solid(Color(0.12, 0.12, 0.12), PixelPaint.CHROME)
+	var paint := LoftCar.solid(spec.paint)
+	var amber := LoftCar.solid(Color(1.0, 0.55, 0.1), PixelPaint.LAMP)
+	var gold := LoftCar.solid(Color(0.9, 0.72, 0.2), PixelPaint.CHROME)
+	var zn: float = float(spec.z.x)
+	var zf := zn + 0.005
+	if nose_style == "charger":
+		# One full-width grille mouth with a thin chrome loop; the lamps hide behind the bars
+		# (dark discs set 5 cm deeper), a fine horizontal bar stack and a small centre badge.
+		var x1 := 0.72
+		var y0 := 0.455
+		var y1 := 0.735
+		box(mb, black, Vector3(0, (y0 + y1) * 0.5, zf + 0.04), Vector3(x1 * 2.0, y1 - y0, 0.05))
+		box(mb, chrome, Vector3(0, y1 + 0.008, zf + 0.004), Vector3(x1 * 2.0 + 0.02, 0.014, 0.04))
+		box(mb, chrome, Vector3(0, y0 - 0.006, zf + 0.004), Vector3(x1 * 2.0 + 0.02, 0.012, 0.04))
+		for sx in [-1.0, 1.0]:
+			box(mb, chrome, Vector3(sx * (x1 + 0.004), (y0 + y1) * 0.5, zf + 0.004), Vector3(0.014, y1 - y0 + 0.026, 0.04))
+			for lx in [0.42, 0.59]:
+				lamp(mb, Vector3(sx * lx, 0.595, zf + 0.06), 0.065, Color(0.20, 0.20, 0.19), -1.0, 10)
+		var n := 9
+		for i in n:
+			var y := y0 + 0.018 + (y1 - y0 - 0.036) * float(i) / float(n - 1)
+			box(mb, dark, Vector3(0, y, zf + 0.016), Vector3(x1 * 2.0 - 0.02, 0.010, 0.016))
+		for i in 25:
+			var x := -x1 + 0.03 + (x1 * 2.0 - 0.06) * float(i) / 24.0
+			box(mb, black, Vector3(x, (y0 + y1) * 0.5, zf + 0.03), Vector3(0.008, y1 - y0 - 0.01, 0.02))
+		box(mb, chrome, Vector3(0, (y0 + y1) * 0.5, zf + 0.008), Vector3(0.016, y1 - y0, 0.03))
+		box(mb, gold, Vector3(0, 0.595, zf - 0.004), Vector3(0.08, 0.05, 0.02))
+		# Parking lamps in the blade bumper's ends.
+		for sx in [-1.0, 1.0]:
+			box(mb, amber, Vector3(sx * 0.60, 0.40, zn - 0.035), Vector3(0.12, 0.03, 0.012))
+	else:
+		# Beak: a body-colour prow down the middle and a bridge across the top, a split grille
+		# either side of the prow (fine mesh), one big lamp in a chrome cup at each corner, amber
+		# parking lamps under the lamps.
+		var y0 := 0.345
+		var y1 := 0.635
+		var x1 := 0.71
+		box(mb, black, Vector3(0, (y0 + y1) * 0.5, zf + 0.04), Vector3(x1 * 2.0, y1 - y0, 0.05))
+		box(mb, paint, Vector3(0, (y0 + y1) * 0.5, zf + 0.004), Vector3(0.20, y1 - y0, 0.03))
+		box(mb, paint, Vector3(0, 0.595, zf + 0.004), Vector3(0.86, 0.08, 0.03))
+		for sx in [-1.0, 1.0]:
+			box(mb, paint, Vector3(sx * 0.445, (y0 + y1) * 0.5, zf + 0.004), Vector3(0.03, y1 - y0, 0.03))
+			# Grille half: chrome lip, then a crossed mesh set 1.5 cm in.
+			var gx: float = sx * 0.265
+			box(mb, chrome, Vector3(gx, 0.555, zf + 0.002), Vector3(0.33, 0.008, 0.02))
+			box(mb, chrome, Vector3(gx, 0.355, zf + 0.002), Vector3(0.33, 0.008, 0.02))
+			for i in 6:
+				box(mb, dark, Vector3(gx, 0.375 + 0.032 * float(i), zf + 0.02), Vector3(0.32, 0.007, 0.01))
+			for i in 9:
+				box(mb, dark, Vector3(sx * (0.11 + 0.038 * float(i)), 0.455, zf + 0.024), Vector3(0.007, 0.19, 0.01))
+			# Lamp cup and lamp, parking lamp below.
+			lamp(mb, Vector3(sx * 0.585, 0.530, zf + 0.03), 0.080, Color(1.0, 0.95, 0.78), -1.0, 12)
+			box(mb, amber, Vector3(sx * 0.585, 0.385, zf + 0.01), Vector3(0.16, 0.04, 0.012))
+		box(mb, gold, Vector3(0, 0.595, zf - 0.006), Vector3(0.07, 0.045, 0.012))
+	var mi := MeshInstance3D.new()
+	mi.name = "Front"
+	mi.mesh = mb.commit()
+	mi.mesh = rake(mi.mesh as ArrayMesh, zn, spec.nose_rake, spec.get("nose_prow", []))
 	root.add_child(mi)
 
 
