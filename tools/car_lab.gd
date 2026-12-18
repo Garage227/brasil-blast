@@ -406,13 +406,18 @@ static func opala_cockpit(v: Node3D, model: Node3D) -> void:
 		var spin: Node3D = ci.wheel_spin
 		if spin:
 			var tilt := spin.get_parent() as Node3D
-			var wc := to_g * Vector3(-0.38, 0.90, -0.46)
-			tilt.global_transform = Transform3D(Basis.looking_at((wc - eye_g).normalized(), Vector3.UP).scaled(Vector3.ONE * 0.92), wc)
+			# Full-size rim, 2 cm nearer: its opening frames all three dials, so the rim no longer
+			# crosses the outer ones (Daniel 2026-12-18 read that arc as a shadow).
+			var wc := to_g * Vector3(-0.38, 0.93, -0.44)
+			tilt.global_transform = Transform3D(Basis.looking_at((wc - eye_g).normalized(), Vector3.UP), wc)
+			for m in tilt.find_children("*", "GeometryInstance3D", true, false):
+				(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for mk in ci.get_children():
 			if mk is Marker3D and String(mk.name).begins_with("gauge_"):
 				var p: Vector3 = to_g.affine_inverse() * (mk as Node3D).global_position
 				p.y = 0.98
 				p.z = -0.553
+				p.x = -0.38 + (p.x + 0.38) * 0.82     # outer dials 2 cm in, inside the rim opening
 				var pg := to_g * p
 				(mk as Node3D).global_transform = Transform3D(Basis.looking_at((eye_g - pg).normalized(), Vector3.UP), pg)
 
@@ -507,6 +512,9 @@ static func swap_opala(v: Node3D, path: String, paint_set := "blue") -> void:
 				wm.set_surface_override_material(i, opala_material(m.resource_name if m else "", set))
 			wm.scale = Vector3(-1 if w.left else 1, 1, 1)
 			vis.add_child(wm)
+	var inner := root.get_node_or_null("Interior") as GeometryInstance3D
+	if inner:
+		inner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF    # no brow/pod shadow over the dials
 	opala_cockpit(v, model)
 	opala_plates(v, model)
 	print("opala: model scale ", model.transform.basis.get_scale(), " children ", model.get_child_count())
