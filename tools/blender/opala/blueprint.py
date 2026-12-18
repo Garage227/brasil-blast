@@ -45,7 +45,7 @@ TOP = [side(*p) for p in [
     (768, 596), (704, 607), (640, 632), (576, 656), (500, 683), (420, 707), (360, 725),   # rear glass base
     (304, 739), (240, 751), (176, 766), (128, 777)]] + [(None, 0.82)]
 TOP[-1] = (Z_TAIL, 0.822)
-TOP.insert(0, (Z_NOSE, 0.745))
+TOP.insert(0, (Z_NOSE, 0.79))       # lip clears the grille top all the way across (was 0.745: the lip dipped over it)
 TOP.sort()
 Z_WS = side(1345, 0)[0]        # windscreen base (cowl)          -0.465
 Z_HEADER = side(1205, 0)[0]    # windscreen header               -0.125
@@ -60,7 +60,7 @@ HW = [(Z_NOSE, 0.835), (Z_NOSE + 0.03, 0.862), (-1.70, 0.874), (-1.20, 0.877), (
 # the shoulder crease, the belt (window sill).
 ROCKER = [(Z_NOSE, 0.27), (-1.75, 0.25), (-1.20, 0.215), (1.47, 0.215), (2.20, 0.27), (Z_TAIL, 0.32)]
 BAND = [(Z_NOSE, 0.455), (-1.2, 0.43), (-0.6, 0.39), (0.6, 0.39), (1.47, 0.44), (Z_TAIL, 0.50)]
-SHOULDER = [(Z_NOSE, 0.70), (Z_NOSE + 0.05, 0.80), (-1.60, 0.845), (-0.50, 0.872), (0.80, 0.880),
+SHOULDER = [(Z_NOSE, 0.77), (Z_NOSE + 0.05, 0.80), (-1.60, 0.845), (-0.50, 0.872), (0.80, 0.880),
             (1.90, 0.872), (2.45, 0.845), (Z_TAIL, 0.80)]
 BELT = [(Z_WS, 0.93), (-0.10, 0.958), (0.70, 0.972), (1.30, 0.99), (Z_RW, 1.01)]
 

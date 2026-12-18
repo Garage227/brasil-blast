@@ -339,7 +339,7 @@ const OPALA_SETS := {
 		"grille": Color(0.70, 0.70, 0.68), "overriders": true, "fogs": false,
 		"seat": Color(0.36, 0.20, 0.10), "seat_side": Color(0.24, 0.13, 0.07), "door": Color(0.30, 0.17, 0.09),
 		"dash": Color(0.10, 0.06, 0.035), "carpet": Color(0.16, 0.09, 0.05), "headliner": Color(0.70, 0.62, 0.50),
-		"metal": 1.0},
+		"metal": 0.0},   # Daniel 2026-12-18 picked the solid copper with its sharp reflections; "copper_metal" keeps the flake look
 }
 
 
@@ -390,7 +390,7 @@ static func opala_material(name: String, set: Dictionary) -> Material:
 ## spec space), and put its wheel on the car's own wheel nodes. Occupants stay.
 ## Driver's eye drop for the from-scratch Opala (its roof and cowl are the photo's, 5-8 cm lower
 ## than the old loft): eye 1.14 m. Wheel centre 0.90 at z -0.46, 8% smaller, so the whole rim
-## fits the cockpit view; dials 0.97 in a raised binnacle, read between the hub and the rim top.
+## fits the cockpit view; dials 0.98 in a raised binnacle, read between the hub and the rim top.
 const OPALA_EYE_DROP := 0.08
 
 
@@ -411,7 +411,7 @@ static func opala_cockpit(v: Node3D, model: Node3D) -> void:
 		for mk in ci.get_children():
 			if mk is Marker3D and String(mk.name).begins_with("gauge_"):
 				var p: Vector3 = to_g.affine_inverse() * (mk as Node3D).global_position
-				p.y = 0.97
+				p.y = 0.98
 				p.z = -0.553
 				var pg := to_g * p
 				(mk as Node3D).global_transform = Transform3D(Basis.looking_at((eye_g - pg).normalized(), Vector3.UP), pg)
@@ -434,9 +434,11 @@ static func opala_plates(v: Node3D, model: Node3D) -> void:
 
 
 static func swap_opala(v: Node3D, path: String, paint_set := "blue") -> void:
-	var set: Dictionary = OPALA_SETS.get(paint_set.trim_suffix("_solid"), OPALA_SETS.blue).duplicate()
-	if paint_set.ends_with("_solid"):          # before/after: the same paint without the metallic
+	var set: Dictionary = OPALA_SETS.get(paint_set.trim_suffix("_solid").trim_suffix("_metal"), OPALA_SETS.blue).duplicate()
+	if paint_set.ends_with("_solid"):
 		set.metal = 0.0
+	elif paint_set.ends_with("_metal"):        # the metal_flake look, kept as an option
+		set.metal = 1.0
 	var model := v.get_node("Model") as MeshInstance3D
 	model.mesh = null
 	for c in model.get_children():

@@ -642,7 +642,8 @@ def exterior():
             bpy.data.objects.remove(c)
     # Fascia: set back 3.5 cm under the bonnet lip, notching the corners for the amber pods.
     zb_f = B.Z_NOSE + 0.035
-    c = box("fascia", (0.0, 0.615, (B.Z_NOSE - 0.25 + zb_f) / 2), (2.2, 0.21, zb_f - B.Z_NOSE + 0.25), "black")
+    # Top at 0.758 (1.6 cm over the grille): the lip's underside is one straight line.
+    c = box("fascia", (0.0, 0.634, (B.Z_NOSE - 0.25 + zb_f) / 2), (2.2, 0.248, zb_f - B.Z_NOSE + 0.25), "black")
     boolean(body, c); bpy.data.objects.remove(c)
     # Tail panel set 3 cm under the boot lip, between the rounded rear quarters.
     zb_r = B.Z_TAIL - 0.03
@@ -908,20 +909,19 @@ def interior():
     parts.append(obox("rbackb", (0.0, 0.52 + 0.25 * math.cos(a), 1.50 + 0.25 * math.sin(a)), (1.24, 0.52, 0.08), "seat_side", a, 0.03))
     parts.append(obox("shelf", (0.0, 0.985, 1.80), (1.20, 0.02, 0.30), "door"))
     # Dash (lartbr interior photo: flat dash, three dials in a pocket ahead of the driver,
-    # glovebox right, radio and clock centre). Top pad 0.935 under the windscreen base; the dials
-    # (markers, HUD thread) sit at y 0.865, z -0.62, seen through the wheel's upper half.
+    # glovebox right, radio and clock centre).
     # Dash: flat pad under the windscreen base and a full-width face; the three dials sit in a
     # raised binnacle on the pad edge so the driver reads them over the wheel hub and under its
-    # rim (Daniel 2026-12-18: "they are covered now"). Dial markers: y 0.97, z -0.553.
-    parts.append(obox("dtop", (0.0, 0.925, -0.68), (1.48, 0.02, 0.36), "dash", 0.0, 0.008))
-    parts.append(obox("dash", (0.0, 0.7675, -0.75), (1.46, 0.295, 0.22), "dash", 0.0, 0.008))
-    parts.append(obox("dface", (0.0, 0.7675, -0.605), (1.46, 0.295, 0.07), "dash", 0.0, 0.008))
-    parts.append(obox("pod", (-0.375, 0.97, -0.62), (0.40, 0.125, 0.12), "dash", 0.0, 0.02))
-    parts.append(obox("podbg", (-0.375, 0.97, -0.561), (0.35, 0.10, 0.004), "gauge_bg"))
-    parts.append(obox("brow", (-0.375, 1.036, -0.60), (0.42, 0.018, 0.10), "dash", 0.0, 0.008))
+    # rim (Daniel 2026-12-18: "they are covered now"). Dial markers: y 0.98, z -0.553. Pad top 0.91 and face top 0.89 stay under the eye-to-dial-bottom line (the pad edge read as a black bar across the dials).
+    parts.append(obox("dtop", (0.0, 0.90, -0.68), (1.48, 0.02, 0.36), "dash", 0.0, 0.008))
+    parts.append(obox("dash", (0.0, 0.755, -0.75), (1.46, 0.27, 0.22), "dash", 0.0, 0.008))
+    parts.append(obox("dface", (0.0, 0.755, -0.605), (1.46, 0.27, 0.07), "dash", 0.0, 0.008))
+    parts.append(obox("pod", (-0.375, 0.98, -0.62), (0.40, 0.125, 0.12), "dash", 0.0, 0.02))
+    parts.append(obox("podbg", (-0.375, 0.98, -0.561), (0.35, 0.10, 0.004), "gauge_bg"))
+    parts.append(obox("brow", (-0.375, 1.046, -0.60), (0.42, 0.018, 0.10), "dash", 0.0, 0.008))
     for e in (-1, 1):
-        parts.append(obox("cheek", (-0.375 + e * 0.195, 0.97, -0.572), (0.022, 0.12, 0.05), "dash", 0.0, 0.006))
-    parts.append(obox("podrim", (-0.375, 0.911, -0.560), (0.36, 0.006, 0.006), "chrome"))
+        parts.append(obox("cheek", (-0.375 + e * 0.195, 0.98, -0.572), (0.022, 0.12, 0.05), "dash", 0.0, 0.006))
+    parts.append(obox("podrim", (-0.375, 0.921, -0.560), (0.36, 0.006, 0.006), "chrome"))
     parts.append(obox("glove", (0.40, 0.77, -0.568), (0.38, 0.13, 0.008), "dash", 0.0, 0.004))
     parts.append(obox("gline", (0.40, 0.84, -0.566), (0.38, 0.008, 0.006), "chrome"))
     parts.append(obox("radio", (0.0, 0.73, -0.566), (0.19, 0.055, 0.01), "black"))
@@ -929,7 +929,7 @@ def interior():
     for e in (-1, 1):
         parts.append(obox("rknob", (e * 0.07, 0.73, -0.552), (0.018, 0.018, 0.014), "black", 0.0, 0.005))
     parts.append(obox("clock", (0.0, 0.84, -0.567), (0.07, 0.07, 0.008), "gauge_bg", 0.0, 0.01))
-    parts.append(obox("dstripe", (0.0, 0.905, -0.567), (1.40, 0.012, 0.004), "chrome"))
+    parts.append(obox("dstripe", (0.0, 0.875, -0.567), (1.40, 0.012, 0.004), "chrome"))
     parts.append(obox("crim", (0.0, 0.84, -0.565), (0.08, 0.08, 0.004), "chrome", 0.0, 0.012))
     parts.append(obox("knee", (0.0, 0.60, -0.70), (1.40, 0.10, 0.14), "dash", -0.5, 0.02))
     # Console, shifter (four on the floor), tray.
