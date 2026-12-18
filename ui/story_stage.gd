@@ -30,6 +30,7 @@ const _RIG := preload("res://ui/cine_rig.gd")
 const _GOV := preload("res://render/res_governor.gd")      ## Resolução dinâmica (60 fps target)
 const _STREET := preload("res://art/street_props_art.gd")   ## orelhão set + bancas (2026-12-08)
 const _BG := preload("res://core/bg_build.gd")
+const _OPALA := preload("res://art/opala_art.gd")          ## hero Opala (2026-12-18)
 const TOD_ALIAS := {"dawn": "dusk", "sunrise": "dusk", "day": "noon", "": "dusk"}
 const KIND_COLOURS := {"sedan": Color(0.62, 0.10, 0.08), "pickup": Color(0.10, 0.10, 0.10), "van": Color(0.30, 0.36, 0.26),
 	"blindado": Color(0.22, 0.24, 0.20), "patrol": Color(0.06, 0.06, 0.07), "wagon": Color(0.30, 0.42, 0.26)}
@@ -486,6 +487,8 @@ func _place(kv: Dictionary) -> void:
 		var car: Node3D
 		if i == 0 and str(kv.get("cam", "")) == "cockpit":
 			car = _cockpit_car(model, colour, f)
+		elif id == "hero_coupe" and tint == "":
+			car = _OPALA.display(_OPALA.chosen_paint())       # the hero is the Blender Opala (2026-12-18)
 		else:
 			car = CarArt.display(model, colour)
 			root.add_child(car)
@@ -665,6 +668,8 @@ func _cockpit_car(model: String, colour: Color, f: Transform3D) -> Node3D:
 	v.body_color = colour
 	v.model_kind = model
 	v.team = 0
+	if model == Game.CARS.hero_coupe.model and colour == Game.CARS.hero_coupe.colour:
+		_OPALA.mark(v, "hero_coupe")
 	root.add_child(v)
 	v.teleport(Transform3D(f.basis, f.origin + Vector3.UP * v.tuning.com_height))
 	v.freeze = true

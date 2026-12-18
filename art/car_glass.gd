@@ -5,7 +5,7 @@ extends RefCounted
 ## so the seated driver and the cabin lining read through it without the screen-door holes.
 
 const SHADER := preload("res://art/car_glass.gdshader")
-const SHARED := ["side_tex", "side_r_tex", "top_tex", "front_tex", "back_tex", "z_range", "y_range", "half_w", "top_sdf", "side_sdf", "use_sdf"]
+const SHARED := ["side_tex", "side_r_tex", "top_tex", "front_tex", "back_tex", "z_range", "y_range", "half_w", "top_sdf", "side_sdf", "use_sdf", "vpage"]
 
 
 static func see_through(m: ShaderMaterial) -> void:

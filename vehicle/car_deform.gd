@@ -374,7 +374,7 @@ func _mesh_nodes() -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = [model]
 	for c in model.get_children():
 		if c is MeshInstance3D and not String(c.name).begins_with("GreenhouseMirror") and not String(c.name).begins_with("Reveal") \
-				and (c as MeshInstance3D).mesh != null:
+				and (c as MeshInstance3D).mesh != null and not c.has_meta("no_deform"):
 			out.append(c as MeshInstance3D)
 	return out
 
@@ -509,6 +509,25 @@ func _region(part: String) -> Dictionary:
 		return _regions[part]
 	_own()
 	var out := {}
+	# Cars built with their panels as separate meshes (the hero Opala, 2026-12-18): a part is
+	# its named meshes, whole, cut along the real shut lines.
+	var panels: Dictionary = model.get_meta("panels", {})
+	if panels.has(part):
+		var names: Array = panels[part]
+		for ti in _targets.size():
+			var pt: Dictionary = _targets[ti]
+			if not String((pt.mi as Node).name) in names:
+				continue
+			var all := PackedInt32Array()
+			var n := 0
+			for sd in pt.surf:
+				n += (sd.base as PackedVector3Array).size()
+			for i in range(0, n, 3):
+				all.append(i)
+			if all.size() > 0:
+				out[ti] = all
+		_regions[part] = out
+		return out
 	var zn: float = float(spec.z.x)
 	var zb: float = float(spec.z.y)
 	var by := float(spec.get("bumper_y", 0.42))
@@ -622,6 +641,8 @@ func _cut(part: String) -> MeshInstance3D:
 			var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL] if arr[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
 			var pv := PackedVector3Array()
 			var pn := PackedVector3Array()
+			var col: PackedColorArray = arr[Mesh.ARRAY_COLOR] if arr[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+			var pc := PackedColorArray()
 			for s0 in tris:
 				var li := s0 - start
 				if li < 0 or li >= cur.size() or dead[li] != 0:
@@ -630,6 +651,8 @@ func _cut(part: String) -> MeshInstance3D:
 					var w := xf * cur[li + j]
 					pv.append(w)
 					pn.append((xf.basis * (nrm[li + j] if nrm.size() > li + j else Vector3.UP)).normalized())
+					if col.size() > li + j:
+						pc.append(col[li + j])      # vertex-coloured bodies keep their paint
 					dead[li + j] = 1
 					if first:
 						bounds = AABB(w, Vector3.ZERO)
@@ -642,6 +665,8 @@ func _cut(part: String) -> MeshInstance3D:
 				a.resize(Mesh.ARRAY_MAX)
 				a[Mesh.ARRAY_VERTEX] = pv
 				a[Mesh.ARRAY_NORMAL] = pn
+				if pc.size() == pv.size():
+					a[Mesh.ARRAY_COLOR] = pc
 				nm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 				var m: Material = mat if mat else (sd.mat as Material)
 				nm.surface_set_material(nm.get_surface_count() - 1, m)
@@ -844,6 +869,8 @@ func _reveal(part: String, b: AABB) -> void:
 		"bonnet":
 			pass            # the engine bay is always there now (CarUnder), nothing to fake
 		"boot":
+			if model.has_meta("panels"):
+				return          # the Opala has its own boot tub
 			CarParts.box(mb, black, Vector3(0, b.position.y - 0.12, c.z), Vector3(b.size.x * 0.94, 0.03, b.size.z * 0.94))
 			CarParts.box(mb, dark, Vector3(b.size.x * 0.25, b.position.y - 0.04, c.z), Vector3(0.24, 0.14, 0.5))
 		"door_l", "door_r":

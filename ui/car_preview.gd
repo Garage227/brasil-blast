@@ -5,6 +5,7 @@ extends Control
 ## turning slowly on the shed floor under a work lamp. Its own small 3D world; rebuilt by the hub
 ## whenever Game.changed fires (a part bought, a gun fitted, a repair).
 
+const _OPALA := preload("res://art/opala_art.gd")       ## hero Opala (2026-12-18)
 const SPIN_DEG_S := 9.0
 ## Named-part garage (2026-12-10): picking a slot frames that part on the car. slot -> [camera
 ## position, look-at point, lift the car on the jack (m)]. The car stops turning while framed.
@@ -117,6 +118,7 @@ func _build_car() -> void:
 	_car.set_meta("brand_tints", Game.brand_tints())
 	_car.body_color = info.colour
 	_car.model_kind = info.model
+	_OPALA.mark(_car, Game.current_car)
 	_car.team = 0
 	_pivot.add_child(_car)
 	for a in _car.find_children("*", "CarAudio", true, false):

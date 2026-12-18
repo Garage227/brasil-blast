@@ -20,6 +20,7 @@ uniform float half_w = 0.95;
 uniform float burnt = 0.0;
 uniform float wear = 0.0;
 uniform float wear_seed = 0.0;
+uniform float vpage = 0.0;        // see car_paint: the face's page from COLOR.r (Blender bodies)
 uniform float tint = 0.84;        // base opacity head-on (2026-12-06: 0.62 read as no glass at all; the bible's glass is a blue pane)
 global uniform vec3 bb_sky;
 global uniform vec3 bb_horizon;
@@ -115,11 +116,17 @@ float glass_cracks(vec3 p, vec3 an, float amount) {
 }
 
 varying vec3 opos;
+varying float opage;
+varying float opillar;
+varying vec3 ocam;
 varying vec3 onrm;
 
 void vertex() {
 	opos = VERTEX;
 	onrm = NORMAL;
+	opage = COLOR.r;
+	opillar = COLOR.g;
+	ocam = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 	vec2 grid = max(bb_res * 0.5 / max(bb_snap, 1.0), vec2(1.0));
 	vec4 snapped = clip;
@@ -130,6 +137,15 @@ void vertex() {
 void fragment() {
 	vec3 on = FRONT_FACING ? onrm : -onrm;
 	vec3 an = abs(on);
+	if (vpage > 0.5) {
+		on = normalize(onrm);
+		// One pane between the eye and the cabin: the far side's panes, seen from inside the
+		// shell, double-tinted in a sawtooth over the dense smooth greenhouse.
+		if (dot(on, ocam - opos) < 0.0) {
+			discard;
+		}
+		an = opage < 0.1 ? vec3(1.0, 0.0, 0.0) : (opage < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+	}
 	float u_z = (opos.z - z_range.x) / (z_range.y - z_range.x);
 	float v_y = 1.0 - (opos.y - y_range.x) / (y_range.y - y_range.x);
 	vec4 t;
@@ -145,7 +161,7 @@ void fragment() {
 		t = on.x > 0.0 ? paint_tex(side_r_tex, vec2(u_z, v_y)) : paint_tex(side_tex, vec2(u_z, v_y));
 		if (use_sdf.y > 0.5) { t = window_edge(t, side_sdf, vec2(u_z, v_y), 0.016, vec3(0.80, 0.80, 0.77), 0.75); }
 	}
-	if (t.a <= 0.37 || t.a > 0.62 || burnt > 0.5) {
+	if (t.a <= 0.37 || t.a > 0.62 || burnt > 0.5 || (vpage > 0.5 && opillar > 0.5)) {
 		discard;
 	}
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);

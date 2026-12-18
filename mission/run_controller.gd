@@ -13,6 +13,7 @@ signal ended(result: Dictionary)
 
 const _JOB_MODS := preload("res://mission/job_mods.gd")
 const _LOD := preload("res://render/lod.gd")
+const _OPALA := preload("res://art/opala_art.gd")       ## hero Opala (2026-12-18)
 const _CIV := preload("res://mission/civilians.gd")
 const _BG := preload("res://core/bg_build.gd")
 const _STIM := preload("res://mission/stimuli.gd")
@@ -472,6 +473,7 @@ func _spawn_player() -> void:
 	var car: Dictionary = Game.CARS.get(Game.current_car, Game.CARS.hero_coupe)
 	player.body_color = car.colour
 	player.model_kind = car.model
+	_OPALA.mark(player, Game.current_car)  # the hero is the Blender Opala, in the garage's paint (2026-12-18)
 	player.engine_sound = car.get("engine", "")
 	player.engine_pitch = float(car.get("pitch", 1.0))
 	player.team = 0

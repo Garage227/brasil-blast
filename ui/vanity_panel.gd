@@ -23,6 +23,8 @@ static func fill(vb: VBoxContainer) -> void:
 	vb.add_child(UIStyle.label("Visual", 20, UIStyle.AMBER))
 	vb.add_child(UIStyle.wrap("Só aparência: não pesa nem muda a pilotagem. O que você conquista fica liberado em todas as carreiras; cada carro guarda o seu.", 12, UIStyle.DIM, 280))
 	for kind in Vanity.KINDS:
+		if kind in Vanity.HERO_ONLY and Game.current_car != "hero_coupe":
+			continue
 		var cur := Vanity.choice(kind)
 		vb.add_child(UIStyle.label(Vanity.KIND_NAMES[kind], 16, UIStyle.YELLOW))
 		var flow := HFlowContainer.new()
