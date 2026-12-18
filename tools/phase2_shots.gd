@@ -28,7 +28,7 @@ func _ready() -> void:
 			var at := c.global_transform
 			await _free_cam("p2_01_lista_owner", at * Vector3(-6.5, 2.0, 9.5), at * Vector3(0, 1.0, 0.5))
 			run.zone_job._lista_alarm("h4", run.player.global_position)
-			await _frames(10)
+			await _frames(28)
 			await _free_cam("p2_02_lista_alarm", at * Vector3(-6.5, 2.0, 9.5), at * Vector3(0, 1.0, 0.5))
 		_unload()
 	if _want("telegraph"):
@@ -54,10 +54,10 @@ func _ready() -> void:
 		var t: Array = run._alive("target")
 		if not t.is_empty():
 			var e: BBVehicle = t[0]
-			var f := e.global_transform
-			run.player.teleport(Transform3D(f.basis, f * Vector3(0, 0.6, 40.0)))
-			run.player.linear_velocity = Vector3.ZERO
-			run.cams.snap()
+			var ep := e.global_position
+			var back := e.global_transform.basis.z
+			back.y = 0.0
+			_place(ep + back.normalized() * 35.0, -back)
 			await _frames(40)
 			await _shot("p2_05_caca_spotted")
 		_unload()
