@@ -672,6 +672,7 @@ func _cockpit_car(model: String, colour: Color, f: Transform3D) -> Node3D:
 	var interior := CockpitInterior.new()
 	interior.vehicle = v
 	v.add_child(interior)
+	LetreiroDash.attach(interior)
 	for n in v.find_children("Greenhouse*", "MeshInstance3D", true, false):
 		(n as MeshInstance3D).layers = 8 if String(n.name).begins_with("GreenhouseMirror") else 2
 	# The underbody's bay and wheel-well boxes stood over the dash from the driver's seat on

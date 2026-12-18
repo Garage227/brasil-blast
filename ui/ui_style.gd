@@ -1,23 +1,16 @@
 class_name UIStyle
 extends RefCounted
-## FAIXA: the game's UI look (approved direction, 2026-12-06).
-## Black asphalt panels, the hero car's triple stripe (yellow / orange / red), italic decal titles
-## (Racing Sans One) and condensed labels (Saira Condensed). The story layer (DOSSIÊ: typed files,
-## stamps, newsprint) lives in UIDossie. Old names (AMBER, ORANGE, TEXT...) are kept so every
-## screen picks up the new look without a rewrite.
-##
-## STYLE PICKER (playtest, Daniel 2026-12-08 "UI Style picker, I'll playtest"): Options > Interface
-## and F10 switch between three looks from the UI board, so he can choose by playing:
-##   faixa_dossie  Faixa system + Dossiê story layer (the board's recommendation, default)
-##   faixa         Faixa everywhere, story cards included (no manila files or newspaper)
-##   dossie        Dossiê everywhere: brown desk, paper cards, typewriter, stamps, paper HUD slips
-## The colours below are static vars so a style swaps the palette; they always hold the colours
-## for text and shapes on the screen's ground (asphalt for Faixa, the desk for Dossiê). In Dossiê,
-## text inside paper panels is re-inked by _fix_label (see apply_style).
+## LETREIRO: the game's UI look (approved by Daniel 2026-12-18; plan doc Ge73HPqhEhDThefcz9yLtJ).
+## Logo, palette and UX flow are kept from Faixa; the shapes are new: tin plates, enamel, paper,
+## the bus blind, Dymo tape and Arauto dials (ui/theme/letreiro.gd), painted slab headings (Alfa
+## Slab One) and Barlow Condensed for data. No skewed plates, no stripe underlines. The story layer
+## (Dossiê: typed files, stamps, newsprint) stays in UIDossie and is always on.
+## The F10 style picker (2026-12-08 playtest) is retired: Letreiro is the only style. The old names
+## (AMBER, ORANGE, TEXT...) are kept so every screen keeps working without a rewrite.
 
-const STYLES := ["faixa_dossie", "faixa", "dossie"]
-const STYLE_NAMES := {"faixa_dossie": "Faixa + Dossiê", "faixa": "Faixa", "dossie": "Dossiê"}
-static var style := "faixa_dossie"
+const STYLES := ["letreiro"]
+const STYLE_NAMES := {"letreiro": "Letreiro"}
+static var style := "letreiro"
 
 static var BG := Color("0f0f10")
 static var PANEL := Color("17171a")
@@ -47,21 +40,18 @@ const P_MANILA := Color(0.84, 0.72, 0.48)
 
 
 static func is_dossie() -> bool:
-	return style == "dossie"
+	return false
 
 
 ## The story layer (cutscene title cards, news pages, the debrief paper, Extras files) is Dossiê in
 ## faixa_dossie and dossie, Faixa in faixa.
 static func story_dossie() -> bool:
-	return style != "faixa"
+	return true
 
 
 ## Set the style from the settings (Game autoload at boot, Options, F10). Returns true if changed.
 static func apply_style(s := "") -> bool:
-	if s == "":
-		s = str(Game.settings.get("ui_style", "faixa_dossie"))
-	if not s in STYLES:
-		s = "faixa_dossie"
+	s = "letreiro"
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree and not tree.node_added.is_connected(_on_node_added):
 		tree.node_added.connect(_on_node_added)
@@ -120,14 +110,6 @@ static func restyle_screens() -> void:
 			n.restyle()
 
 
-## Next style in the list (F10 in playtest), saved.
-static func cycle_style() -> String:
-	var i := STYLES.find(style)
-	var s: String = STYLES[(i + 1) % STYLES.size()]
-	Game.settings["ui_style"] = s
-	Game.save_settings()
-	apply_style(s)
-	return s
 
 
 ## A desk colour as it reads on paper (Dossiê): cream -> ink, accents -> stamp red, good -> green ink.
@@ -196,7 +178,7 @@ static func _on_paper_ground(n: Node) -> bool:
 ## Text sizes in canvas units (the canvas is sized by Game.apply_ui_scale: ~960 units tall on 1080p
 ## and up at Escala 100%). Nothing smaller than MIN.
 const MIN := 14
-const SCALE := 1.18                 ## Saira Condensed is narrower than the old default font
+const SCALE := 1.18                 ## Barlow Condensed is narrower than the old default font
 const SCALE_DOSSIE := 0.98          ## Courier Prime is much wider
 
 const FONT_DIR := "res://art/fonts/"
@@ -207,13 +189,23 @@ static func font(name: String) -> Font:
 	if style == "dossie":
 		name = {"display": "paper", "head": "type_bold", "semi": "type_bold", "body": "type"}.get(name, name)
 	if not _fonts.has(name):
-		var file: String = {"display": "RacingSansOne-Regular.ttf", "head": "SairaCondensed-Bold.ttf",
-			"semi": "SairaCondensed-SemiBold.ttf", "body": "SairaCondensed-Medium.ttf",
+		# Letreiro: "display" (big titles) and "slab" are the sign-painter's Alfa Slab One;
+		# Racing Sans One ("logo") stays only in the BRASIL BLAST logo, which is kept as it was.
+		var file: String = {"display": "AlfaSlabOne-Regular.ttf", "slab": "AlfaSlabOne-Regular.ttf", "logo": "RacingSansOne-Regular.ttf",
+			"head": "BarlowCondensed-Bold.ttf", "semi": "BarlowCondensed-SemiBold.ttf", "body": "BarlowCondensed-Medium.ttf",
 			"type": "CourierPrime-Regular.ttf", "type_bold": "CourierPrime-Bold.ttf",
-			"stamp": "SpecialElite-Regular.ttf", "paper": "AbrilFatface-Regular.ttf"}.get(name, "SairaCondensed-Medium.ttf")
+			"stamp": "SpecialElite-Regular.ttf", "paper": "AbrilFatface-Regular.ttf"}.get(name, "BarlowCondensed-Medium.ttf")
 		var f: Font = load(FONT_DIR + file)
 		if f == null:
 			f = ThemeDB.fallback_font
+		elif f is FontFile:
+			# Smooth vector edges at any size (no pixel look at 3440x1440).
+			var ff := (f as FontFile).duplicate() as FontFile
+			ff.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+			ff.hinting = TextServer.HINTING_LIGHT
+			ff.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
+			ff.multichannel_signed_distance_field = false
+			f = ff
 		_fonts[name] = f
 	return _fonts[name]
 
@@ -244,57 +236,71 @@ static func mark_chosen(b: Button) -> void:
 	b.add_theme_color_override("font_color", YELLOW)
 
 
-static func _box(col: Color, border := Color(0, 0, 0, 0), bw := 0, pad := 8, skew := 0.0) -> StyleBoxFlat:
+## Letreiro plate: square-cut tin with a rolled (darker) edge and a soft drop, never skewed.
+## (skew is kept as a parameter for old callers and ignored.)
+static func _box(col: Color, border := Color(0, 0, 0, 0), bw := 0, pad := 8, _skew := 0.0) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = col
+	var solid := col.a > 0.5
+	if bw == 0 and solid:
+		border = col.darkened(0.38)
+		bw = 2
 	sb.border_color = border
 	sb.set_border_width_all(bw)
+	sb.set_corner_radius_all(4 if solid or bw > 0 else 0)
+	sb.corner_detail = 5
+	if solid:
+		sb.shadow_color = Color(0, 0, 0, 0.35)
+		sb.shadow_size = 3
+		sb.shadow_offset = Vector2(1, 2)
 	sb.set_content_margin_all(pad)
 	sb.content_margin_left = pad + 6
 	sb.content_margin_right = pad + 6
-	sb.skew = Vector2(skew, 0)
-	sb.anti_aliasing = skew != 0.0
+	sb.anti_aliasing = true
 	return sb
 
 
-## Panel: dark plate with the triple stripe along the top edge.
+## Panel: pegboard (Eucatex) with a chrome rail along the top edge. The centre is one 24-unit
+## tile with a hole, tiled, so the hole grid stays even at any panel size.
 static var _panel_tex: Texture2D
 static func panel_box(pad := 14) -> StyleBoxTexture:
-	if _panel_tex == null and style == "dossie":
-		# Paper in a manila folder: a manila band along the top, a thin brown edge.
-		var pimg := Image.create(32, 32, false, Image.FORMAT_RGBA8)
-		pimg.fill(P_PAPER)
-		for y in 7:
-			for x in 32:
-				pimg.set_pixel(x, y, P_MANILA)
-		for x in 32:
-			pimg.set_pixel(x, 7, P_MANILA.darkened(0.25))
-			pimg.set_pixel(x, 31, LINE)
-		for y in range(0, 32):
-			pimg.set_pixel(0, y, LINE)
-			pimg.set_pixel(31, y, LINE)
-		_panel_tex = ImageTexture.create_from_image(pimg)
 	if _panel_tex == null:
-		var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
-		img.fill(PANEL)
-		for y in 9:
-			var col: Color = STRIPE[y / 3]
-			for x in 32:
+		var w := 28
+		var h := 32
+		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		var board := Color(0.115, 0.098, 0.082, 0.96)
+		img.fill(board)
+		for y in 6:
+			var t := float(y) / 5.0
+			var col := Color("d8d5cc").lerp(Color("6f6c66"), t)
+			if y == 5:
+				col = Color(0.03, 0.03, 0.03)
+			for x in w:
 				img.set_pixel(x, y, col)
-		for x in 32:
-			img.set_pixel(x, 31, LINE)
-		for y in range(9, 32):
-			img.set_pixel(0, y, LINE)
-			img.set_pixel(31, y, LINE)
+		var hc := Vector2(2 + 12, 6 + 12)
+		for y in range(6, h - 2):
+			for x in range(2, w - 2):
+				var d := Vector2(x + 0.5, y + 0.5).distance_to(hc)
+				var cov := clampf(2.6 - d, 0.0, 1.0)
+				if cov > 0.0:
+					img.set_pixel(x, y, board.lerp(Color(0.035, 0.03, 0.025, 1.0), cov))
+		for y in range(6, h):
+			for x in [0, 1, w - 2, w - 1]:
+				img.set_pixel(x, y, Color(0.06, 0.05, 0.04))
+		for x in w:
+			img.set_pixel(x, h - 1, Color(0.05, 0.04, 0.035))
+			img.set_pixel(x, h - 2, Color(0.07, 0.06, 0.05))
 		_panel_tex = ImageTexture.create_from_image(img)
 	var sb := StyleBoxTexture.new()
 	sb.texture = _panel_tex
-	sb.texture_margin_top = 10
+	sb.texture_margin_top = 6
 	sb.texture_margin_bottom = 2
 	sb.texture_margin_left = 2
 	sb.texture_margin_right = 2
+	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 	sb.set_content_margin_all(pad)
-	sb.content_margin_top = pad + 8
+	sb.content_margin_top = pad + 6
 	return sb
 
 
@@ -335,12 +341,19 @@ static func theme() -> Theme:
 	t.set_font_size("font_size", "TabContainer", px(18))
 	t.set_stylebox("panel", "TabContainer", panel_box(16))
 	t.set_stylebox("tab_selected", "TabContainer", _box(YELLOW, Color(0, 0, 0, 0), 0, 10, -0.2))
-	t.set_stylebox("tab_unselected", "TabContainer", _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 10))
+	# Letreiro: every tab is a tin plate hanging from a chrome rail; the open one is Amarelo Placa.
+	t.set_stylebox("tab_unselected", "TabContainer", _box(Letreiro.MARTELADO, Color(0, 0, 0, 0), 0, 10))
 	t.set_stylebox("tab_hovered", "TabContainer", _box(PANEL_HI, Color(0, 0, 0, 0), 0, 10, -0.2))
 	t.set_stylebox("tab_focus", "TabContainer", _box(Color(0, 0, 0, 0), ORANGE, 2, 10, -0.2))
-	t.set_stylebox("tabbar_background", "TabContainer", StyleBoxEmpty.new())
+	var rail := StyleBoxFlat.new()
+	rail.bg_color = Color(0, 0, 0, 0)
+	rail.border_color = Letreiro.CROMO.darkened(0.2)
+	rail.border_width_top = 4
+	rail.content_margin_top = 8
+	t.set_stylebox("tabbar_background", "TabContainer", rail)
+	t.set_constant("tab_separation", "TabContainer", 6)
 	t.set_color("font_selected_color", "TabContainer", INK)
-	t.set_color("font_unselected_color", "TabContainer", DIM)
+	t.set_color("font_unselected_color", "TabContainer", Color(Letreiro.CREME, 0.8))
 	t.set_color("font_hovered_color", "TabContainer", TEXT)
 	t.set_constant("side_margin", "TabContainer", 0)
 	# Bars, sliders, scrollbars, fields, popups.
@@ -436,59 +449,49 @@ static func wrap(text: String, size := 16, col := TEXT, width := 400.0) -> Label
 	return l
 
 
-## Decal title: italic display face, with a short triple stripe under it.
+## Painted title: Alfa Slab One with the sign-painter's ink drop (Letreiro rule 2). No stripe.
 static func title(text: String, size := 34, col := TEXT) -> Control:
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 2)
+	v.add_theme_constant_override("separation", 0)
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_override("font", font("display"))
-	l.add_theme_font_size_override("font_size", px(size))
+	l.add_theme_font_override("font", font("slab"))
+	l.add_theme_font_size_override("font_size", px(int(size * 0.86)))
 	l.add_theme_color_override("font_color", col)
-	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
-	l.add_theme_constant_override("shadow_offset_x", 3)
-	l.add_theme_constant_override("shadow_offset_y", 3)
+	l.add_theme_color_override("font_shadow_color", Color(Letreiro.TINTA, 0.9))
+	var o := maxi(2, int(size * 0.06))
+	l.add_theme_constant_override("shadow_offset_x", o)
+	l.add_theme_constant_override("shadow_offset_y", o)
 	v.add_child(l)
-	var s := stripes(maxf(80.0, size * 5.0), maxf(6.0, size * 0.22))
-	v.add_child(s)
 	return v
 
 
-## Section heading: caps, bold, a thin stripe underneath.
+## Section heading: painted slab caps, ink drop, no underline.
 static func heading(text: String, size := 20, col := TEXT) -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	var l := Label.new()
 	l.text = text.to_upper()
-	l.add_theme_font_override("font", font("head"))
-	l.add_theme_font_size_override("font_size", px(size))
+	l.add_theme_font_override("font", font("slab"))
+	l.add_theme_font_size_override("font_size", px(int(size * 0.82)))
 	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_shadow_color", Color(Letreiro.TINTA, 0.85))
+	l.add_theme_constant_override("shadow_offset_x", 2)
+	l.add_theme_constant_override("shadow_offset_y", 2)
 	v.add_child(l)
-	v.add_child(stripes(maxf(60.0, size * 4.0), 4.0))
 	return v
 
 
-## The triple stripe as a slanted band.
-static func stripes(width: float, height: float, slant := -1.0) -> Control:
+## Old stripe band: in Letreiro a thin chrome rail (kept for callers that used it as a divider).
+static func stripes(width: float, height: float, _slant := -1.0) -> Control:
 	var c := Control.new()
-	c.custom_minimum_size = Vector2(width, height)
+	c.custom_minimum_size = Vector2(width, minf(height, 4.0))
 	c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sl := height * 0.6 if slant < 0 else slant
-	if style == "dossie":
-		# Dossiê: a typed double rule instead of the car's stripe.
-		c.draw.connect(func():
-			var col := Color(LINE, 0.95)
-			var th := maxf(1.0, c.size.y * 0.22)
-			c.draw_rect(Rect2(0, 0, c.size.x, th), col)
-			c.draw_rect(Rect2(0, c.size.y - th, c.size.x, th), col))
-		return c
 	c.draw.connect(func():
-		var w := c.size.x
-		var h := c.size.y / 3.0
-		for i in 3:
-			var y := i * h
-			c.draw_colored_polygon(PackedVector2Array([Vector2(sl, y), Vector2(w, y), Vector2(w - sl * 0.0, y + h + 0.5), Vector2(0, y + h + 0.5)]), STRIPE[i]))
+		var h := c.size.y
+		c.draw_rect(Rect2(0, 0, c.size.x, h), Letreiro.CROMO.darkened(0.3))
+		c.draw_rect(Rect2(0, 0, c.size.x, h * 0.45), Letreiro.CROMO.lightened(0.15)))
 	return c
 
 
@@ -523,13 +526,13 @@ static func bar(value: float, width := 120.0) -> ProgressBar:
 static func meter_color(k: float) -> Color:
 	if style == "dossie":
 		return P_STAMP if k < 0.3 else (Color(0.72, 0.36, 0.14) if k < 0.55 else (Color(0.55, 0.42, 0.10) if k < 0.8 else P_GOOD))
-	return BAD if k < 0.3 else (ORANGE if k < 0.55 else (YELLOW if k < 0.8 else GOOD))
+	return BAD if k < 0.3 else (ORANGE if k < 0.55 else (YELLOW if k < 0.8 else TEXT))
 
 
 static func draw_segments(c: CanvasItem, k: float, col := Color(0, 0, 0, 0), n := 10) -> void:
 	var sz: Vector2 = c.size
 	var gw := sz.x / n
-	var sl := sz.y * 0.4
+	var sl := 0.0
 	var fill := col if col.a > 0 else meter_color(k)
 	for i in n:
 		var on := (i + 0.5) / n <= k + 0.001
@@ -557,7 +560,7 @@ static func prompts(items: Array, size := 15) -> HBoxContainer:
 	return h
 
 
-## Full-screen backdrop for menus: asphalt black with the stripe running along the bottom.
+## Full-screen backdrop for menus: a dark painted wall with faint board seams and a vignette.
 static func backdrop() -> Control:
 	var c := Control.new()
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -565,17 +568,13 @@ static func backdrop() -> Control:
 	c.draw.connect(func():
 		var s := c.size
 		c.draw_rect(Rect2(Vector2.ZERO, s), BG)
-		if style == "dossie":
-			# The desk: dark wood with a soft grain, no stripe.
-			var n := 26
-			for i in n:
-				var y := s.y * i / n
-				c.draw_rect(Rect2(0, y, s.x, s.y / n * 0.45), Color(0, 0, 0, 0.06 + 0.04 * float(i % 3)))
-			return
-		var h := s.y * 0.05
-		var y := s.y - h * 1.7
-		for i in 3:
-			c.draw_colored_polygon(PackedVector2Array([Vector2(-20, y + i * h / 3), Vector2(s.x + 20, y + i * h / 3),
-				Vector2(s.x + 20, y + (i + 1) * h / 3 + 0.5), Vector2(-20, y + (i + 1) * h / 3 + 0.5)]), STRIPE[i]))
+		var n := 14
+		for i in n:
+			var x := s.x * i / n
+			c.draw_line(Vector2(x, 0), Vector2(x, s.y), Color(0, 0, 0, 0.25), 2.0)
+			c.draw_line(Vector2(x + 2, 0), Vector2(x + 2, s.y), Color(1, 1, 1, 0.018), 1.0)
+		for i in 6:
+			var t := float(i) / 6.0
+			c.draw_rect(Rect2(0, s.y * (1.0 - t * 0.18), s.x, s.y * 0.04), Color(0, 0, 0, 0.05)))
 	c.resized.connect(c.queue_redraw)
 	return c

@@ -57,8 +57,17 @@ func _ready() -> void:
 	var left := VBoxContainer.new()
 	left.custom_minimum_size.x = 300
 	left.alignment = BoxContainer.ALIGNMENT_END
-	left.add_theme_constant_override("separation", 6)
+	left.add_theme_constant_override("separation", 10)
 	row.add_child(left)
+	# Letreiro: the menu is a post of enamel direction signs; the post stands behind them.
+	left.draw.connect(func():
+		var px := 30.0
+		left.draw_rect(Rect2(px - 7, 0, 14, left.size.y + 40), Letreiro.CROMO.darkened(0.45))
+		left.draw_rect(Rect2(px - 7, 0, 5, left.size.y + 40), Letreiro.CROMO.darkened(0.1))
+		for c in left.get_children():
+			if c is Control:
+				var cy: float = (c as Control).position.y + (c as Control).size.y * 0.5
+				left.draw_rect(Rect2(px - 10, cy - 4, 20, 8), Letreiro.CROMO.darkened(0.3)))
 	var last := int(Game.settings.get("last_slot", 0))
 	var cont: bool = last > 0 and Game.slot_summary(last).get("exists", false)
 	var bc := _menu_button("Continuar" + ((" · carreira %d" % last) if cont else ""), func(): _open_slot(last, false), cont)
@@ -127,12 +136,44 @@ func _unhandled_input(event: InputEvent) -> void:
 var _on_intro := false
 
 
+## A menu item is an enamel direction sign (Letreiro): blue enamel, cream border and letters,
+## pointing right; the one under the cursor or pad turns Amarelo Placa with ink letters.
 func _menu_button(text: String, cb: Callable, enabled := true) -> Button:
 	var b := UIStyle.button(text.to_upper(), cb, enabled, 300)
-	b.custom_minimum_size.y = 36
+	b.custom_minimum_size.y = 44
 	b.add_theme_font_override("font", UIStyle.font("head"))
 	b.add_theme_font_size_override("font_size", UIStyle.px(19))
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		var e := StyleBoxEmpty.new()
+		e.content_margin_left = 26
+		e.content_margin_right = 30
+		b.add_theme_stylebox_override(st, e)
+	b.add_theme_color_override("font_color", Letreiro.CREME)
+	b.add_theme_color_override("font_disabled_color", Color(Letreiro.CREME, 0.4))
+	for st in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(st, Letreiro.TINTA)
+	var sign := Control.new()
+	sign.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sign.show_behind_parent = true
+	sign.draw.connect(func():
+		var w := sign.size.x
+		var h := sign.size.y
+		var hot := enabled and (b.has_focus() or b.is_hovered())
+		var col := UIStyle.YELLOW if hot else (Letreiro.AZUL_ESMALTE if enabled else Letreiro.AZUL_ESMALTE.darkened(0.5))
+		var pts := PackedVector2Array([Vector2(0, 0), Vector2(w - h * 0.5, 0), Vector2(w, h * 0.5), Vector2(w - h * 0.5, h), Vector2(0, h)])
+		var sh := PackedVector2Array()
+		for p in pts:
+			sh.append(p + Vector2(3, 4))
+		sign.draw_colored_polygon(sh, Color(0, 0, 0, 0.45))
+		sign.draw_colored_polygon(pts, col)
+		var inset := PackedVector2Array([Vector2(4, 4), Vector2(w - h * 0.5 - 2, 4), Vector2(w - 6, h * 0.5), Vector2(w - h * 0.5 - 2, h - 4), Vector2(4, h - 4), Vector2(4, 4)])
+		sign.draw_polyline(inset, Letreiro.TINTA if hot else Letreiro.CREME, 2.0, true)
+		Letreiro.rivet(sign, Vector2(12, h * 0.5), 2.6, col))
+	b.add_child(sign)
+	for sig in [b.focus_entered, b.focus_exited, b.mouse_entered, b.mouse_exited]:
+		sig.connect(sign.queue_redraw)
 	return b
 
 
@@ -145,11 +186,27 @@ func _clear() -> void:
 func _intro_page() -> void:
 	_clear()
 	_on_intro = true
-	_page.add_child(UIStyle.heading("Bem-vindo à oficina", 22))
-	_page.add_child(UIStyle.wrap("Você tem um fastback laranja, uma metralhadora no capô e um telefone na parede. " +
+	# Letreiro: the welcome is a poster pasted on the board (Abril Fatface headline in red).
+	var poster := PanelContainer.new()
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Letreiro.PAPEL
+	psb.set_content_margin_all(26)
+	psb.shadow_color = Color(0, 0, 0, 0.45)
+	psb.shadow_size = 6
+	psb.shadow_offset = Vector2(3, 5)
+	poster.add_theme_stylebox_override("panel", psb)
+	poster.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_page.add_child(poster)
+	var pv := VBoxContainer.new()
+	pv.add_theme_constant_override("separation", 10)
+	poster.add_child(pv)
+	var hl := UIStyle.label("Bem-vindo à oficina", 34, Letreiro.VERMELHO)
+	hl.add_theme_font_override("font", UIStyle.font("paper"))
+	pv.add_child(hl)
+	pv.add_child(UIStyle.wrap("Você tem um fastback laranja, uma metralhadora no capô e um telefone na parede. " +
 		"Cada trampo paga em cruzeiros e em peças. Cada faixa fecha com um pega valendo o documento do carro. " +
-		"No fim da quarta faixa, o Major espera no Aterro.", 17, UIStyle.TEXT, 560))
-	_page.add_child(UIStyle.wrap("Comece uma carreira em \"Carreira\", ou jogue qualquer trampo já liberado em \"Trampo avulso\".", 15, UIStyle.DIM, 560))
+		"No fim da quarta faixa, o Major espera no Aterro.", 17, Letreiro.TINTA, 560))
+	pv.add_child(UIStyle.wrap("Comece uma carreira em \"Carreira\", ou jogue qualquer trampo já liberado em \"Trampo avulso\".", 15, Color(0.32, 0.27, 0.22), 560))
 
 
 # ---------------------------------------------------------------- career slots
@@ -419,7 +476,7 @@ class _Logo extends Control:
 		resized.connect(queue_redraw)
 
 	func _draw() -> void:
-		var f := UIStyle.font("display")
+		var f := UIStyle.font("logo")
 		var fs := 84
 		var tw := f.get_string_size("BRASIL BLAST", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var base := Vector2(40, 76)
