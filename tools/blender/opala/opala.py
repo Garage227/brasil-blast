@@ -342,7 +342,9 @@ def window_cutters():
     def ws_outline(yb, yt, xb, xt):
         return [(-xb, yb), (xb, yb), (xt, yt), (-xt, yt)]
     yb = interp(B.BELT, B.Z_WS) + 0.03
-    cut.append(prism_z("ws", ws_outline(yb, 1.315, 0.70, 0.585), -1.2, -0.30, "cut"))
+    # Up to 2 cm under the header (the cut stopped at z -0.30 before, leaving the top 17 cm of
+    # the windscreen as a solid band across the driver's view).
+    cut.append(prism_z("ws", ws_outline(yb, 1.322, 0.70, 0.60), -1.2, -0.155, "cut"))
     ybr = interp(B.TOP, B.Z_RW) + 0.03
     cut.append(prism_z("rw", ws_outline(ybr, 1.325, 0.60, 0.555), 0.95, 2.2, "cut"))
     return cut

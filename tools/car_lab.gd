@@ -411,6 +411,22 @@ static func opala_cockpit(v: Node3D, model: Node3D) -> void:
 				(mk as Node3D).global_transform = Transform3D(Basis.looking_at((eye_g - pg).normalized(), Vector3.UP), pg)
 
 
+## The game's registration plates (VanityArt, placed against the old loft's ends) onto the
+## Opala's plate spots under the bumpers.
+static func opala_plates(v: Node3D, model: Node3D) -> void:
+	var to_g := model.global_transform
+	for c in v.get_children():
+		if not c is MeshInstance3D or (c as MeshInstance3D).mesh == null:
+			continue
+		var mi := c as MeshInstance3D
+		var bb := mi.global_transform * mi.get_aabb()
+		if not (bb.size.x > 0.35 and bb.size.x < 0.5 and bb.size.y > 0.12 and bb.size.y < 0.2 and bb.size.z < 0.04):
+			continue
+		var front := (to_g.affine_inverse() * bb.get_center()).z < 0.0
+		var target := to_g * (Vector3(0.0, 0.335, -1.909 - 0.012) if front else Vector3(0.0, 0.415, 2.614 + 0.012))
+		mi.global_position += target - bb.get_center()
+
+
 static func swap_opala(v: Node3D, path: String, paint_set := "blue") -> void:
 	var set: Dictionary = OPALA_SETS.get(paint_set, OPALA_SETS.blue)
 	var model := v.get_node("Model") as MeshInstance3D
@@ -460,6 +476,8 @@ static func swap_opala(v: Node3D, path: String, paint_set := "blue") -> void:
 			continue
 		if String(n.name) == "FogLamps" and not set.fogs:
 			continue
+		if String(n.name).begins_with("Plate"):      # the game's own registration plates move here instead
+			continue
 		var mi := MeshInstance3D.new()
 		mi.name = n.name
 		mi.mesh = mesh
@@ -480,6 +498,7 @@ static func swap_opala(v: Node3D, path: String, paint_set := "blue") -> void:
 			wm.scale = Vector3(-1 if w.left else 1, 1, 1)
 			vis.add_child(wm)
 	opala_cockpit(v, model)
+	opala_plates(v, model)
 	print("opala: model scale ", model.transform.basis.get_scale(), " children ", model.get_child_count())
 
 

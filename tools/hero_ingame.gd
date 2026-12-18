@@ -63,6 +63,18 @@ func _ready() -> void:
 	rp.cams.set_mode(CarCameras.Mode.COCKPIT)
 	rp.cams.snap()
 	await _frames(20)
+	for hn in OS.get_environment("HI_HIDE").split(",", false):     # debug: hide player parts by name
+		for n in rp.player.find_children(hn, "Node3D", true, false):
+			(n as Node3D).visible = false
+	if OS.get_environment("HI_LIST") == "1":            # debug: meshes in the cockpit camera's view
+		var cam := get_viewport().get_camera_3d() if rp.get_viewport() == null else rp.get_viewport().get_camera_3d()
+		print("cam ", cam.global_position if cam else Vector3.ZERO, " mask ", cam.cull_mask if cam else 0)
+		for n in rp.player.find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if mi.is_visible_in_tree() and mi.mesh and cam and (mi.layers & cam.cull_mask) != 0:
+				var bb := mi.global_transform * mi.get_aabb()
+				var lc: Vector3 = rp.player.global_transform.affine_inverse() * bb.get_center()
+				print("mesh ", rp.player.get_path_to(mi), " local ", lc, " size ", bb.size, " layers ", mi.layers)
 	await _shot("g2_cockpit")
 	# Seen from another car: a driver's eye (1.15 m) 14 m ahead in the next lane, then 9 m off
 	# the front corner, both looking back at the hero. Car physics paused so it holds still.
