@@ -7,6 +7,7 @@ extends RefCounted
 ## each chunk can drop out with distance.
 
 const FOLIAGE := preload("res://art/foliage.gdshader")
+const _TREES := preload("res://art/tree_kit.gd")
 const PALMS := ["res://art/kit/palm_01.res", "res://art/kit/palm_02.res", "res://art/kit/palm_03.res", "res://art/kit/palm_04.res"]
 const CHUNK := 220.0
 const DRAW_RANGE := 520.0
@@ -56,6 +57,21 @@ func add_palm(variant: int, xf: Transform3D, along: float) -> void:
 	_items[variant][c].append(xf)
 
 
+## Broadleaf trees (art/tree_kit.gd, launch review Phase 1): {"species/variant": {Vector2i cell: [Transform3D]}},
+## chunked on a world-space grid because trees are placed off the road as well as along it.
+var _trees := {}
+
+
+func add_tree(species: String, variant: int, xf: Transform3D) -> void:
+	var key := "%s/%d" % [species, variant]
+	var cell := Vector2i(floori(xf.origin.x / CHUNK), floori(xf.origin.z / CHUNK))
+	if not _trees.has(key):
+		_trees[key] = {}
+	if not _trees[key].has(cell):
+		_trees[key][cell] = []
+	_trees[key][cell].append(xf)
+
+
 func count() -> int:
 	var n := 0
 	for v in _items:
@@ -81,4 +97,21 @@ func finish(parent: Node3D) -> void:
 			mmi.visibility_range_end = DRAW_RANGE
 			mmi.visibility_range_end_margin = 40.0
 			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			parent.add_child(mmi)
+	for key in _trees:
+		var parts := String(key).split("/")
+		var tmesh := _TREES.mesh(parts[0], int(parts[1]))
+		for cell in _trees[key]:
+			var arr: Array = _trees[key][cell]
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = tmesh
+			mm.instance_count = arr.size()
+			for i in arr.size():
+				mm.set_instance_transform(i, arr[i])
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "Trees_%s_%d_%d_%d" % [parts[0], int(parts[1]), cell.x, cell.y]
+			mmi.multimesh = mm
+			mmi.visibility_range_end = DRAW_RANGE
+			mmi.visibility_range_end_margin = 40.0
 			parent.add_child(mmi)

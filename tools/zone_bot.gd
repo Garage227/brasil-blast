@@ -73,6 +73,17 @@ static func tick(run: RunController) -> void:
 		a.top_kmh = 140.0
 	elif run.zone_job.kind != "sobrevivencia" and run.zone_job.goal_point != Vector3.INF:
 		a.nav_dest = run.zone_job.goal_point
+	if run.zone_job.kind == "coleta" and run.zone_job.cargo != null:
+		# Staged coleta: slow down for the door, stop in the painted bay until it's loaded.
+		var gp2: Vector3 = run.zone_job.goal_point
+		if gp2 != Vector3.INF:
+			var d2 := Vector2(run.player.global_position.x - gp2.x, run.player.global_position.z - gp2.z).length()
+			a.hold = d2 < 5.5
+			a.top_kmh = 12.0 if d2 < 14.0 else (28.0 if d2 < 40.0 else (55.0 if d2 < 80.0 else 185.0))
+			# Pull over to the bay's kerb (the bay can be across the road from the bot's lane).
+			var ne: Array = run.zone.nearest_edge(gp2)
+			var lat: float = (gp2 - (ne[2] as Vector3)).dot(run.player.global_transform.basis.x)
+			a.lane = clampf(lat * 2.0, -12.0, 12.0) if d2 < 90.0 else 1.75    # race mode drives at lane / 2
 	if run.zone_job.kind == "teste":
 		var zj := run.zone_job
 		var g: Array = zj._gates()

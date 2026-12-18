@@ -98,9 +98,7 @@ func setup(v: BBVehicle, ids: Array) -> void:
 			"size": float(mods.get("size", 1.0)), "dmg_mult": float(mods.get("damage", 1.0))}
 		match id:
 			"mg", "ponto50":
-				var hood: Vector3 = mp.hood
-				if v.model_kind == "furacao":
-					hood.x -= 0.24                    # left of the blower
+				var hood: Vector3 = mp.hood_gun     # off the driver's sight line (GunArt.HOOD_GUN_X)
 				var h := 0.07                      # trunnion over the skin: the receiver sits low on the pedestal
 				_static(GunArt.pedestal(h), hood, "Mount_" + id)
 				w.pivot = _pivot(hood + Vector3(0, h, 0), GunArt.mg(level) if id == "mg" else GunArt.ponto50(level))

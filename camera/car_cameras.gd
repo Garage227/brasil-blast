@@ -20,7 +20,12 @@ var mode := Mode.CHASE
 ## Chase distances, close to far: [distance, height, look height, extra distance at speed].
 ## 2026-12-07: +0.5 m higher and a lower look point, so the bonnet gun shows over the roof
 ## (it was hidden behind the greenhouse at speed). Was [[4.6, 2.0, 1.1, 0.9], [5.8, 2.4, ...], [7.2, 2.9, ...]].
-const CHASE_PRESETS := [[4.6, 2.5, 1.0, 0.9], [5.8, 2.9, 1.0, 1.2], [7.2, 3.3, 1.0, 1.6]]
+## 2026-12-18 launch review Phase 0 (approved): every preset 0.6 m higher and 1.5 m further back,
+## and the camera aims a few metres ahead of the car, so the road ahead fills the frame, not the
+## car. Was [[4.6, 2.5, 1.0, 0.9], [5.8, 2.9, 1.0, 1.2], [7.2, 3.3, 1.0, 1.6]].
+const CHASE_PRESETS := [[6.1, 3.1, 1.0, 0.9], [7.3, 3.5, 1.0, 1.2], [8.7, 3.9, 1.0, 1.6]]
+const CHASE_LOOK_AHEAD := 4.0      ## m in front of the car the chase camera aims at
+const WALL_MASK := 1               ## world statics; the cam pulls in front of a wall it would sit behind
 ## Chase view follows the aim: up to this much swing (rad) left/right, and a little tilt.
 const ORBIT_MAX := 0.61
 var _orbit := Vector2.ZERO
@@ -557,6 +562,30 @@ func _stagger_mirrors() -> void:
 		side_vps.right.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
+## Further back means walls (story/camera review 2026-12-17: the chase cam had no wall check):
+## if a building stands between the car's roof and the camera, the camera comes in front of it.
+var _wall_q: PhysicsRayQueryParameters3D
+func _wall_pull(cam_p: Vector3) -> Vector3:
+	if mode != Mode.CHASE or not is_inside_tree():
+		return cam_p
+	var from := vehicle.global_position + Vector3.UP * 1.4
+	if _wall_q == null:
+		_wall_q = PhysicsRayQueryParameters3D.new()
+		_wall_q.collision_mask = WALL_MASK
+		_wall_q.exclude = [vehicle.get_rid()]
+	# Building lines collide only 2.5 m up, so test flat at roof height toward the camera's
+	# ground spot: a hit means the camera would stand inside or behind a building.
+	var flat := Vector3(cam_p.x, from.y, cam_p.z)
+	_wall_q.from = from
+	_wall_q.to = flat
+	var hit := get_world_3d().direct_space_state.intersect_ray(_wall_q)
+	if hit.is_empty() or hit.collider is BBVehicle:
+		return cam_p
+	var d := from.distance_to(hit.position)
+	var p := from + (flat - from).normalized() * maxf(d - 0.5, 1.5)
+	return Vector3(p.x, cam_p.y, p.z)
+
+
 func _process(delta: float) -> void:
 	_stagger_mirrors()
 	if vehicle == null:
@@ -588,8 +617,9 @@ func _process(delta: float) -> void:
 	# Speed sense: the camera sinks and pulls the FOV wide as the needle climbs; trauma shakes it.
 	var fast := smoothstep(0.35, 1.0, spd)
 	var shake_o := Feel.shake_offset()
-	chase_cam.global_position = _pos + Vector3.DOWN * fast * 0.35 + Basis(Vector3.UP, yaw) * shake_o
-	chase_cam.look_at(vehicle.global_position + Vector3.UP * (chase_look_height + _orbit.y * 3.0), Vector3.UP)
+	chase_cam.global_position = _wall_pull(_pos + Vector3.DOWN * fast * 0.35 + Basis(Vector3.UP, yaw) * shake_o)
+	var ahead := Basis(Vector3.UP, yaw) * Vector3(0, 0, -CHASE_LOOK_AHEAD * (0.0 if look_back else 1.0))
+	chase_cam.look_at(vehicle.global_position + ahead + Vector3.UP * (chase_look_height + _orbit.y * 3.0), Vector3.UP)
 	chase_cam.rotate_object_local(Vector3.BACK, Feel.shake_roll())
 	# Nitro: the FOV opens while it burns and punches wider (and faster) in the tranco.
 	var kick: bool = vehicle.nitro != null and vehicle.nitro.kicking()

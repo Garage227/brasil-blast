@@ -1776,8 +1776,8 @@ func _mirante(s: float) -> void:
 		_obox(Transform3D(fb, stall + Vector3.UP * 0.25 + fb.z * (1.6 + 0.3 * k)), Vector3(0.35, 0.35, 0.35), Color(0.30, 0.55, 0.20))
 	for k in 2:
 		_bench(frame_at(s - 4.0 + k * 9.0, lat0 + out - 3.0, 0.0), 1.0, r)
-	_flamboyant(point_at(s - 18.0, lat0 + 3.0), 8.0, r)
-	_flamboyant(point_at(s + 18.0, lat0 + 3.0), 7.0, r)
+	palms.add_tree("flamboyant", 0, Transform3D(Basis().scaled(Vector3.ONE * 8.8), point_at(s - 18.0, lat0 + 3.0)))
+	palms.add_tree("flamboyant", 1, Transform3D(Basis(Vector3.UP, 1.3).scaled(Vector3.ONE * 7.7), point_at(s + 18.0, lat0 + 3.0)))
 	mirantes.append(c)
 
 
@@ -2540,21 +2540,17 @@ const TREE_MIX := {
 
 func _tree(p: Vector3, h: float, r: RandomNumberGenerator) -> void:
 	var mix: Array = TREE_MIX.get(district_id, ["generic"])
-	var pick: String = mix[absi(hash(Vector2i(roundi(p.x), roundi(p.z)))) % mix.size()]
-	match pick:
-		"amendoeira":
-			_amendoeira(p, h * 1.15, r)
-			return
-		"flamboyant":
-			_flamboyant(p, h * 1.1, r)
-			return
-		"ipe_amarelo":
-			_ipe(p, h * 1.2, r, [Color(0.98, 0.82, 0.16), Color(0.95, 0.74, 0.10), Color(1.0, 0.88, 0.30)])
-			return
-		"ipe_roxo":
-			_ipe(p, h * 1.1, r, [Color(0.78, 0.40, 0.66), Color(0.70, 0.32, 0.60), Color(0.86, 0.52, 0.74)])
-			return
-	_generic_tree(p, h, r)
+	var hh := absi(hash(Vector2i(roundi(p.x), roundi(p.z))))
+	var pick: String = mix[hh % mix.size()]
+	# Launch review Phase 1 (2026-12-18): kit trees (art/tree_kit.gd, leaf cards like the palms)
+	# replace the faceted clump builders below, which stay for reference and for set pieces.
+	var scale: float = {"amendoeira": 1.15, "flamboyant": 1.1, "ipe_amarelo": 1.2, "ipe_roxo": 1.1}.get(pick, 1.0) * h
+	var yaw := float(hh % 360) * PI / 180.0
+	var b := Basis(Vector3.UP, yaw).scaled(Vector3(scale, scale * r.randf_range(0.92, 1.08), scale))
+	palms.add_tree(pick, (hh / 7) % 3, Transform3D(b, p))
+	# Tree pit: a kerbed square of earth in the pavement.
+	_obox(Transform3D(Basis(Vector3.UP, yaw), p + Vector3.UP * 0.06), Vector3(1.2, 0.12, 1.2), Color(0.55, 0.52, 0.47))
+	_obox(Transform3D(Basis(Vector3.UP, yaw), p + Vector3.UP * 0.065), Vector3(0.95, 0.12, 0.95), Color(0.24, 0.19, 0.14))
 
 
 func _trunk(a: Vector3, b: Vector3, w: float, col: Color) -> void:

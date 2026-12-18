@@ -116,6 +116,9 @@ static func explosion(parent: Node, pos: Vector3, scale := 1.0) -> void:
 	# Wreck pass 2 (2026-12-06): banded faceted fireball + ember streaks (was flat glowing balls).
 	fireball(root, pos + Vector3.UP * 0.6 * scale, scale)
 	embers(root, pos + Vector3.UP * 0.5, scale, int(clampf(16.0 * scale, 8.0, 32.0)))
+	shock_ring(root, pos, scale)
+	scorch(parent, pos, scale)
+	billow(root, pos + Vector3.UP * 1.0 * scale, scale * 0.45, true)
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.55, 0.2)
 	light.light_energy = 8.0
@@ -144,7 +147,7 @@ static func explosion(parent: Node, pos: Vector3, scale := 1.0) -> void:
 	p.material_override = smoke_mat(false)
 	p.color = Color(0.2, 0.18, 0.16)
 	root.add_child(p)
-	_free_after(root, 2.0)
+	_free_after(root, 3.5)
 
 
 ## A column of smoke that stays on a wreck: thick and black at the car, thinning to grey as it
@@ -190,9 +193,7 @@ static func engine_fire() -> CPUParticles3D:
 	p.scale_amount_min = 0.4
 	p.scale_amount_max = 0.75
 	p.scale_amount_curve = _curve([[0.0, 1.0], [0.5, 0.85], [1.0, 0.2]])
-	p.color_ramp = bands([[0.0, Color(1.0, 0.72, 0.32, 1.0)], [0.15, Color(0.92, 0.38, 0.08, 1.0)], [0.5, Color(0.66, 0.16, 0.05, 0.95)], [0.8, Color(0.13, 0.09, 0.08, 0.7)]])
-	p.mesh = blob()
-	p.material_override = glow(Color(1, 1, 1, 0.99))
+	flame_cards(p, 1.3)
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.5, 0.15)
@@ -214,7 +215,7 @@ static func big_explosion(parent: Node, pos: Vector3, scale := 1.6) -> void:
 	parent.add_child(root)
 	root.global_position = pos
 	# Smoke burst: lit, faceted, rolling up after the fire (wreck pass 2).
-	billow(root, pos + Vector3.UP * 1.2 * scale, scale * 0.7, false)
+	billow(root, pos + Vector3.UP * 1.2 * scale, scale * 0.9, true)
 	fireball(root, pos + Vector3.UP * 1.0, scale * 0.6)
 	_free_after(root, 3.4)
 
@@ -503,9 +504,15 @@ static func fireball(parent: Node, pos: Vector3, scale := 1.0) -> CPUParticles3D
 	p.scale_amount_min = 0.55 * scale
 	p.scale_amount_max = 1.0 * scale
 	p.scale_amount_curve = _curve([[0.0, 0.6], [0.25, 1.6], [0.7, 1.9], [1.0, 1.2]])
-	p.color_ramp = bands(FIRE_BANDS)
-	p.mesh = blob()
-	p.material_override = glow(Color(1, 1, 1, 0.99))
+	# Flipbook cards (2026-12-18): each puff plays white-hot -> orange -> soot over its life.
+	p.color_ramp = ramp([[0.0, Color(1, 1, 1, 1)], [0.75, Color(1, 1, 1, 0.9)], [1.0, Color(1, 1, 1, 0.0)]])
+	p.mesh = card(Vector2(1.7, 1.7))
+	p.material_override = flip_mat("fireball_atlas")
+	p.anim_speed_min = 1.0
+	p.anim_speed_max = 1.0
+	p.particle_flag_rotate_y = false
+	p.angle_min = 0.0
+	p.angle_max = 360.0
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(p)
 	p.global_position = pos
@@ -622,9 +629,7 @@ static func wreck_fire() -> Node3D:
 	p.scale_amount_min = 0.55
 	p.scale_amount_max = 1.0
 	p.scale_amount_curve = _curve([[0.0, 1.0], [0.6, 0.8], [1.0, 0.25]])
-	p.color_ramp = bands([[0.0, Color(1.0, 0.7, 0.3, 1.0)], [0.12, Color(0.92, 0.36, 0.08, 1.0)], [0.45, Color(0.66, 0.16, 0.05, 0.95)], [0.75, Color(0.13, 0.09, 0.08, 0.75)]])
-	p.mesh = blob()
-	p.material_override = glow(Color(1, 1, 1, 0.99))
+	flame_cards(p, 1.9)
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.emitting = true
 	root.add_child(p)
@@ -652,3 +657,103 @@ static func wreck_fire() -> Node3D:
 			p.emitting = false
 			crackle.stop()))
 	return root
+
+
+## Flipbook fire (launch review Phase 1, 2026-12-18): the banded octagon blobs read as flat
+## sprites at 3440x1440, so fire is now camera-facing cards playing a painted 4x4 page
+## (art/fx/*.png from tools/make_fx_textures.py) over each particle's life.
+const FX_DIR := "res://art/fx/"
+static var _flip_mats := {}
+static var _card_meshes := {}
+
+
+static func flip_mat(page: String) -> StandardMaterial3D:
+	if not _flip_mats.has(page):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_texture = load(FX_DIR + page + ".png")
+		m.vertex_color_use_as_albedo = true
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.billboard_keep_scale = true
+		m.particles_anim_h_frames = 4
+		m.particles_anim_v_frames = 4
+		m.particles_anim_loop = false
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.disable_fog = true
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_flip_mats[page] = m
+	return _flip_mats[page]
+
+
+static func card(size: Vector2) -> QuadMesh:
+	var key := "%.2f/%.2f" % [size.x, size.y]
+	if not _card_meshes.has(key):
+		var q := QuadMesh.new()
+		q.size = size
+		q.center_offset = Vector3(0, size.y * 0.35, 0) if size.y > size.x else Vector3.ZERO
+		_card_meshes[key] = q
+	return _card_meshes[key]
+
+
+## The blast wave: a pale dust ring racing out along the ground, gone in half a second.
+static func shock_ring(parent: Node, pos: Vector3, scale := 1.0) -> void:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(2, 2)
+	mi.mesh = pm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = load(FX_DIR + "shock_ring.png")
+	m.albedo_color = Color(0.92, 0.86, 0.74, 0.7)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	mi.global_position = pos + Vector3.UP * 0.15
+	mi.scale = Vector3.ONE * 0.8 * scale
+	var tw := mi.create_tween().set_parallel()
+	tw.tween_property(mi, "scale", Vector3(7.5, 1, 7.5) * scale, 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.5).set_ease(Tween.EASE_IN)
+	_free_after(mi, 0.55)
+
+
+## A burnt patch left on the road where something blew up (fades after ~20 s, 12 at most).
+const SCORCH_MAX := 12
+static var _scorches: Array = []
+
+
+static func scorch(parent: Node, pos: Vector3, scale := 1.0) -> void:
+	var dc := Decal.new()
+	dc.texture_albedo = load(FX_DIR + "scorch.png")
+	var r := 2.2 * clampf(scale, 0.6, 2.0)
+	dc.size = Vector3(r * 2.0, 2.0, r * 2.0)
+	dc.cull_mask = 1
+	dc.upper_fade = 0.3
+	dc.lower_fade = 0.3
+	parent.add_child(dc)
+	dc.global_position = pos + Vector3.UP * 0.3
+	dc.rotation.y = randf() * TAU
+	_scorches = _scorches.filter(func(d: Variant) -> bool: return is_instance_valid(d))
+	_scorches.append(dc)
+	while _scorches.size() > SCORCH_MAX:
+		(_scorches.pop_front() as Node).queue_free()
+	var tw := dc.create_tween()
+	tw.tween_interval(16.0)
+	tw.tween_property(dc, "modulate:a", 0.0, 5.0)
+	tw.tween_callback(dc.queue_free)
+
+
+## Flame tongues for fires that burn on (wrecks, engines): looping flipbook cards.
+static func flame_cards(p: CPUParticles3D, size: float) -> void:
+	p.mesh = card(Vector2(size, size * 1.35))
+	p.material_override = flip_mat("flame_atlas")
+	p.anim_speed_min = 1.0
+	p.anim_speed_max = 1.0
+	p.anim_offset_min = 0.0
+	p.anim_offset_max = 0.6
+	p.particle_flag_rotate_y = false
+	p.angular_velocity_min = 0.0
+	p.angular_velocity_max = 0.0
+	p.color_ramp = ramp([[0.0, Color(1, 1, 1, 0.0)], [0.12, Color(1, 1, 1, 1.0)], [0.7, Color(1, 0.95, 0.9, 0.85)], [1.0, Color(1, 0.9, 0.85, 0.0)]])

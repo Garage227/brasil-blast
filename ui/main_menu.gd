@@ -93,6 +93,13 @@ func _ready() -> void:
 		# can't be set from here. Say so plainly instead of letting the options look broken.
 		var em := UIStyle.label("   ·   Rodando DENTRO do editor: tela e resolução são do editor. Para 3440×1440 de verdade: aba Game, menu ⋮, desmarque \"Embed Game on Next Play\" (ou rode o .exe).", 13, UIStyle.ORANGE)
 		foot.add_child(em)
+	# CrashGuard: one plain line after a crash, with where the report is (launch review Phase 0).
+	var crash_note: String = CrashGuard.pending_notice()
+	if crash_note != "":
+		var cn := UIStyle.label("   ·   " + crash_note, 13, UIStyle.ORANGE)
+		cn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		foot.add_child(cn)
 	var fsp := Control.new()
 	fsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(fsp)
