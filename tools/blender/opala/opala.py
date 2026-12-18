@@ -684,10 +684,13 @@ def exterior():
         for zd in (zd0, zd1):
             belt = interp(B.BELT, zd)
             slots.append(box("s", (sx * 1.0, (0.24 + belt) / 2, zd), (0.40, belt - 0.24, 0.006), "cut"))
-        slots.append(box("s", (sx * B.HOOD[2], 1.0, (B.HOOD[0] + B.HOOD[1]) / 2), (0.006, 0.40, B.HOOD[1] - B.HOOD[0]), "cut"))
+        # Bonnet side shut lines stop 5 cm short of the lip (they notched the fender front).
+        hz0 = B.HOOD[0] + 0.05
+        slots.append(box("s", (sx * B.HOOD[2], 1.0, (hz0 + B.HOOD[1]) / 2), (0.005, 0.40, B.HOOD[1] - hz0), "cut"))
         slots.append(box("s", (sx * B.BOOT[2], 1.1, (B.BOOT[0] + B.BOOT[1]) / 2 + 0.1), (0.006, 0.40, B.BOOT[1] - B.BOOT[0] + 0.2), "cut"))
     slots.append(box("s", (0.0, 1.0, B.HOOD[1]), (B.HOOD[2] * 2, 0.30, 0.006), "cut"))
-    slots.append(box("s", (0.0, 0.95, B.HOOD[0]), (B.HOOD[2] * 2, 0.40, 0.006), "cut"))
+    # No slot across the bonnet front: the lip over the recessed fascia is that edge, and a cut
+    # there left a thin wavy black sliver above the grille (Daniel 2026-12-18).
     slots.append(box("s", (0.0, 1.1, B.BOOT[0]), (B.BOOT[2] * 2, 0.30, 0.006), "cut"))
     for c in slots:
         boolean(body, c); bpy.data.objects.remove(c)
@@ -793,6 +796,28 @@ def exterior():
     return body, parts
 
 
+def wells():
+    """Arch liners: the inside of each wheel arch, normals toward the wheel (the shell was open
+    to the hollow body behind the tyre)."""
+    obs = []
+    for az, which in zip(B.AXLES, ("front", "rear")):
+        cy, r = B.arch_circle(which)
+        for sx in (1, -1):
+            xin = 0.50 if which == "front" else 0.62      # rear tubs stay outboard of the bench
+            c = cylinder_x("well", az, cy, r + 0.015, sx * xin, sx * 0.90, 48, "well")
+            bm = bmesh.new(); bm.from_mesh(c.data)
+            # keep the inboard end disc (closes the arch), drop the outboard one and the liner
+            # below the sill line
+            drop = [f for f in bm.faces if (len(f.verts) > 4 and abs(f.calc_center_median().x) > 0.75)
+                    or (len(f.verts) == 4 and f.calc_center_median().z < 0.30)]
+            for f in drop:
+                bm.faces.remove(f)
+            bmesh.ops.reverse_faces(bm, faces=bm.faces)
+            bm.to_mesh(c.data); bm.free()
+            obs.append(c)
+    return join(obs, "Wells")
+
+
 def valances(body, y_top=0.465, reach=0.32):
     """Front and rear valances under the bumpers in the lower-band colour (black on the SS,
     body colour on the copper car). The body is cut along y_top first so the edge is straight."""
@@ -873,7 +898,7 @@ def interior():
     for sx in (-1, 1):
         bucket(sx, sx * 0.375, parts)
     # Rear bench and parcel shelf.
-    parts.append(obox("rcush", (0.0, 0.42, 1.18), (1.22, 0.14, 0.48), "seat_side", -0.06, 0.03))
+    parts.append(obox("rcush", (0.0, 0.42, 1.18), (1.18, 0.14, 0.48), "seat_side", -0.06, 0.03))
     for k in range(3):
         parts.append(obox("rroll", (0.0, 0.50, 1.02 + 0.13 * k), (1.16, 0.05, 0.12), "seat", -0.06, 0.022, 3))
     a = 0.42
@@ -885,13 +910,18 @@ def interior():
     # Dash (lartbr interior photo: flat dash, three dials in a pocket ahead of the driver,
     # glovebox right, radio and clock centre). Top pad 0.935 under the windscreen base; the dials
     # (markers, HUD thread) sit at y 0.865, z -0.62, seen through the wheel's upper half.
+    # Dash: flat pad under the windscreen base and a full-width face; the three dials sit in a
+    # raised binnacle on the pad edge so the driver reads them over the wheel hub and under its
+    # rim (Daniel 2026-12-18: "they are covered now"). Dial markers: y 0.97, z -0.553.
     parts.append(obox("dtop", (0.0, 0.925, -0.68), (1.48, 0.02, 0.36), "dash", 0.0, 0.008))
     parts.append(obox("dash", (0.0, 0.7675, -0.75), (1.46, 0.295, 0.22), "dash", 0.0, 0.008))
-    parts.append(obox("dfl", (-0.655, 0.7675, -0.605), (0.19, 0.295, 0.07), "dash", 0.0, 0.008))
-    parts.append(obox("dfr", (0.36, 0.7675, -0.605), (0.74, 0.295, 0.07), "dash", 0.0, 0.008))
-    parts.append(obox("dfb", (-0.375, 0.715, -0.605), (0.38, 0.19, 0.07), "dash", 0.0, 0.008))
-    parts.append(obox("hood", (-0.375, 0.928, -0.585), (0.42, 0.026, 0.09), "dash", 0.0, 0.008))
-    parts.append(obox("pocket", (-0.375, 0.862, -0.636), (0.38, 0.11, 0.01), "gauge_bg"))
+    parts.append(obox("dface", (0.0, 0.7675, -0.605), (1.46, 0.295, 0.07), "dash", 0.0, 0.008))
+    parts.append(obox("pod", (-0.375, 0.97, -0.62), (0.40, 0.125, 0.12), "dash", 0.0, 0.02))
+    parts.append(obox("podbg", (-0.375, 0.97, -0.561), (0.35, 0.10, 0.004), "gauge_bg"))
+    parts.append(obox("brow", (-0.375, 1.036, -0.60), (0.42, 0.018, 0.10), "dash", 0.0, 0.008))
+    for e in (-1, 1):
+        parts.append(obox("cheek", (-0.375 + e * 0.195, 0.97, -0.572), (0.022, 0.12, 0.05), "dash", 0.0, 0.006))
+    parts.append(obox("podrim", (-0.375, 0.911, -0.560), (0.36, 0.006, 0.006), "chrome"))
     parts.append(obox("glove", (0.40, 0.77, -0.568), (0.38, 0.13, 0.008), "dash", 0.0, 0.004))
     parts.append(obox("gline", (0.40, 0.84, -0.566), (0.38, 0.008, 0.006), "chrome"))
     parts.append(obox("radio", (0.0, 0.73, -0.566), (0.19, 0.055, 0.01), "black"))
@@ -1034,7 +1064,7 @@ def main():
     else:
         body, parts = exterior()
         w = wheel()
-        objs = [body] + parts + [w, interior()]
+        objs = [body] + parts + [w, interior(), wells()]
         # Four wheel copies for the Blender views only (Godot uses "Wheel" on its own wheel nodes).
         for az in B.AXLES:
             for sx in (1, -1):

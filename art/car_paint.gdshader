@@ -37,6 +37,7 @@ uniform float matte = 0.0;       // 1 = no gloss at all (flat 1997 paint)
 uniform float sharp_env = 0.0;
 uniform vec3 sun_dir = vec3(0.0);  // per-material override; production uses the bb_sun_dir global
 global uniform vec3 bb_sun_dir;     // world direction toward the sun, set by Atmosphere.apply (zero at night)
+uniform float metal_flake = 0.0; // metallic paint (2026-12-18 look-dev, copper Opala): flop, paint-tinted sheen, fine flake
 uniform float glint = 0.0;       // hybrid: a sun highlight plus only the thin horizon line in the paint   // 1 = showroom reflection: hard horizon line and a bright band     // 90s painted light: top lighter, belt highlight streak, part self-lit
 
 // Colour may be filtered, but the alpha is a material id and must come from one texel.
@@ -352,9 +353,33 @@ void fragment() {
 					float g = smoothstep(0.82, 0.98, max(dot(sr, normalize(sdir)), 0.0));
 					SPECULAR = mix(SPECULAR, 1.0, g * glint);
 					ROUGHNESS = mix(ROUGHNESS, 0.4, g * glint);
-					METALLIC = 0.9 * g * glint;
+					METALLIC = max(METALLIC, 0.9 * g * glint);
 				}
 				ALBEDO *= 1.0 - 0.15 * glint * smoothstep(0.6, 0.0, hy) * step(0.3, abs(on.x));
+			}
+		}
+		if (metal_flake > 0.0 && burnt < 0.5) {
+			// Metallic paint (2026-12-18 look-dev, copper Opala), on top of whichever paint look is
+			// active: brighter face-on and darker at grazing angles (flop), a paint-tinted sky
+			// sheen, a wide warm sun highlight, and flake grain that fades out before it can shimmer.
+			float amb_m = clamp(dot(bb_horizon, vec3(0.3, 0.59, 0.11)) * 1.6, 0.12, 1.0);
+			float facing = clamp(dot(sn, VIEW), 0.0, 1.0);
+			float flop = mix(1.0, mix(0.35, 1.55, pow(facing, 2.0)), metal_flake);
+			vec2 fq = opos.xz * 140.0 + opos.y * 97.0;
+			float faa = 1.0 - smoothstep(0.35, 1.0, length(fwidth(fq)));
+			flop *= 1.0 + (vnoise(vec3(fq, opos.y * 140.0)) - 0.5) * 0.30 * faa * metal_flake;
+			ALBEDO *= flop;
+			EMISSION *= flop;
+			float lumE = dot(env, vec3(0.3, 0.59, 0.11));
+			EMISSION += t.rgb * flop * lumE * 0.35 * metal_flake * amb_m;
+			METALLIC = max(METALLIC, 0.55 * metal_flake);
+			ROUGHNESS = min(ROUGHNESS, 0.3);
+			vec3 sdm = dot(sun_dir, sun_dir) > 0.0 ? sun_dir : bb_sun_dir;
+			if (dot(sdm, sdm) > 0.0) {
+				vec3 mr = reflect(-wv, normalize((INV_VIEW_MATRIX * vec4(sn, 0.0)).xyz));
+				float gm = smoothstep(0.40, 0.97, max(dot(mr, normalize(sdm)), 0.0));
+				vec3 hl = mix(t.rgb, vec3(1.0, 0.86, 0.62) * dot(t.rgb, vec3(0.3, 0.59, 0.11)) * 2.2, 0.4);
+				EMISSION += hl * gm * gm * 1.1 * metal_flake * amb_m;
 			}
 		}
 		if (dust > 0.0) {

@@ -338,14 +338,19 @@ const OPALA_SETS := {
 	"copper": {"paint": Color(0.46, 0.24, 0.12), "stripe": Color(0.02, 0.02, 0.02), "band": Color(0.46, 0.24, 0.12), "stripes": false,
 		"grille": Color(0.70, 0.70, 0.68), "overriders": true, "fogs": false,
 		"seat": Color(0.36, 0.20, 0.10), "seat_side": Color(0.24, 0.13, 0.07), "door": Color(0.30, 0.17, 0.09),
-		"dash": Color(0.10, 0.06, 0.035), "carpet": Color(0.16, 0.09, 0.05), "headliner": Color(0.70, 0.62, 0.50)},
+		"dash": Color(0.10, 0.06, 0.035), "carpet": Color(0.16, 0.09, 0.05), "headliner": Color(0.70, 0.62, 0.50),
+		"metal": 1.0},
 }
 
 
 static func opala_material(name: String, set: Dictionary) -> Material:
 	match name:
 		"paint":
-			return LoftCar.solid(set.paint, PixelPaint.PAINT)
+			var pm := LoftCar.solid(set.paint, PixelPaint.PAINT)
+			if float(set.get("metal", 0.0)) > 0.0:     # own copy: the solid cache is shared
+				pm = pm.duplicate()
+				pm.set_shader_parameter("metal_flake", float(set.metal))
+			return pm
 		"black":
 			return LoftCar.solid(set.band, PixelPaint.PAINT)
 		"stripe":
@@ -384,7 +389,8 @@ static func opala_material(name: String, set: Dictionary) -> Material:
 ## Look-dev: hide the procedural body and its parts, hang the from-scratch GLB under Model (same
 ## spec space), and put its wheel on the car's own wheel nodes. Occupants stay.
 ## Driver's eye drop for the from-scratch Opala (its roof and cowl are the photo's, 5-8 cm lower
-## than the old loft): eye 1.14 m, wheel centre 0.86, dials 0.865, read through the wheel.
+## than the old loft): eye 1.14 m. Wheel centre 0.90 at z -0.46, 8% smaller, so the whole rim
+## fits the cockpit view; dials 0.97 in a raised binnacle, read between the hub and the rim top.
 const OPALA_EYE_DROP := 0.08
 
 
@@ -400,13 +406,13 @@ static func opala_cockpit(v: Node3D, model: Node3D) -> void:
 		var spin: Node3D = ci.wheel_spin
 		if spin:
 			var tilt := spin.get_parent() as Node3D
-			var wc := to_g * Vector3(-0.38, 0.86, -0.33)
-			tilt.global_transform = Transform3D(Basis.looking_at((wc - eye_g).normalized(), Vector3.UP), wc)
+			var wc := to_g * Vector3(-0.38, 0.90, -0.46)
+			tilt.global_transform = Transform3D(Basis.looking_at((wc - eye_g).normalized(), Vector3.UP).scaled(Vector3.ONE * 0.92), wc)
 		for mk in ci.get_children():
 			if mk is Marker3D and String(mk.name).begins_with("gauge_"):
 				var p: Vector3 = to_g.affine_inverse() * (mk as Node3D).global_position
-				p.y = 0.865
-				p.z = -0.62
+				p.y = 0.97
+				p.z = -0.553
 				var pg := to_g * p
 				(mk as Node3D).global_transform = Transform3D(Basis.looking_at((eye_g - pg).normalized(), Vector3.UP), pg)
 
@@ -428,7 +434,9 @@ static func opala_plates(v: Node3D, model: Node3D) -> void:
 
 
 static func swap_opala(v: Node3D, path: String, paint_set := "blue") -> void:
-	var set: Dictionary = OPALA_SETS.get(paint_set, OPALA_SETS.blue)
+	var set: Dictionary = OPALA_SETS.get(paint_set.trim_suffix("_solid"), OPALA_SETS.blue).duplicate()
+	if paint_set.ends_with("_solid"):          # before/after: the same paint without the metallic
+		set.metal = 0.0
 	var model := v.get_node("Model") as MeshInstance3D
 	model.mesh = null
 	for c in model.get_children():
