@@ -270,10 +270,20 @@ static func hero_paint(spec: Dictionary) -> Dictionary:
 	# Top: twin stripes nose to tail, hood scoop opening, vinyl roof, glass.
 	var top := PixelPaint.new(256, 64, paint, PixelPaint.PAINT, 75)
 	top_base(spec, top, paint)
-	for x in top.w():
-		for s in [-0.22, 0.22]:
-			for row in range(xf(spec, top, s - 0.07), xf(spec, top, s + 0.07) + 1):
-				top.px(x, row, BLACK)
+	if geo_trim and CarParts.nose_style == "opala":
+		# Photos: two broad stripes either side of a narrow body-colour centre, each with a
+		# pale pinstripe edge.
+		for x in top.w():
+			for sgn in [-1.0, 1.0]:
+				var r0 := xf(spec, top, sgn * 0.05)
+				var r1 := xf(spec, top, sgn * 0.34)
+				for row in range(mini(r0, r1), maxi(r0, r1) + 1):
+					top.px(x, row, Color(0.92, 0.90, 0.84) if row == r0 or row == r1 else BLACK)
+	else:
+		for x in top.w():
+			for s in [-0.22, 0.22]:
+				for row in range(xf(spec, top, s - 0.07), xf(spec, top, s + 0.07) + 1):
+					top.px(x, row, BLACK)
 	# No vinyl roof (2026-12-07): once the top page rendered, it read as a black square on the
 	# roof. The roof stays body colour until hard points / weapons mount there.
 	top_glass(spec, top, -0.95, -0.46, true)
@@ -295,15 +305,18 @@ static func hero_paint(spec: Dictionary) -> Dictionary:
 		front.px(32, yy(spec, front, 0.64), Color(0.8, 0.1, 0.05))
 		for cx in [7, 56]:
 			front.rect(cx - 3, yy(spec, front, 0.34), cx + 3, yy(spec, front, 0.31), Color(1.0, 0.55, 0.1), PixelPaint.LAMP)
+	if geo_trim and CarParts.nose_style == "opala":
+		front.rect(5, yy(spec, front, 0.375), 58, yy(spec, front, 0.20), BLACK)   # black valance under the bumper
 	front.plate(32, yy(spec, front, 0.30), "VT-1974")
 	# Back: tail panel, four lamps in chrome bezels, plate, fuel filler.
 	var back := PixelPaint.new(64, 80, paint, PixelPaint.PAINT, 77)
-	back.rect(7 if geo_trim else 4, yy(spec, back, 0.74), 57 if geo_trim else 59, yy(spec, back, 0.54), BLACK)
-	for cx in ([14, 24, 40, 50] if geo_trim else [9, 21, 42, 54]):
-		back.rect(cx - 5, yy(spec, back, 0.71), cx + 5, yy(spec, back, 0.57), CHROME_C, PixelPaint.CHROME)
-		back.rect(cx - 4, yy(spec, back, 0.70), cx + 4, yy(spec, back, 0.58), Color(0.78, 0.06, 0.04), PixelPaint.LAMP)
-		back.hline(cx - 4, cx + 4, yy(spec, back, 0.64), Color(0.5, 0.03, 0.02), PixelPaint.LAMP)
-	back.disc(31.5, yy(spec, back, 0.64), 3.0, CHROME_C, PixelPaint.CHROME)
+	if not (geo_trim and CarParts.nose_style == "opala"):     # opala: round lamps are geometry
+		back.rect(7 if geo_trim else 4, yy(spec, back, 0.74), 57 if geo_trim else 59, yy(spec, back, 0.54), BLACK)
+		for cx in ([14, 24, 40, 50] if geo_trim else [9, 21, 42, 54]):
+			back.rect(cx - 5, yy(spec, back, 0.71), cx + 5, yy(spec, back, 0.57), CHROME_C, PixelPaint.CHROME)
+			back.rect(cx - 4, yy(spec, back, 0.70), cx + 4, yy(spec, back, 0.58), Color(0.78, 0.06, 0.04), PixelPaint.LAMP)
+			back.hline(cx - 4, cx + 4, yy(spec, back, 0.64), Color(0.5, 0.03, 0.02), PixelPaint.LAMP)
+		back.disc(31.5, yy(spec, back, 0.64), 3.0, CHROME_C, PixelPaint.CHROME)
 	back.plate(32, yy(spec, back, 0.31), "VT-1974")
 	return {"side": fl.side, "side_r": fl.side_r, "top": top.texture_car(), "front": front.texture_car(), "back": back.texture_car()}
 

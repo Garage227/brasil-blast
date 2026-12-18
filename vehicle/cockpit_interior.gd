@@ -916,10 +916,12 @@ func _ld_wheel() -> Node3D:
 			st.set_smooth_group(grp)
 			sts[id] = [st, col]
 		return sts[id][0]
+	# Opala SS interior photo (Daniel 2026-12-18): a big, thin rim with two spokes dropping a
+	# little either side of a wide horizontal horn bar.
 	var rim_c := Color(0.06, 0.05, 0.05)
 	var alu := Color(0.58, 0.58, 0.55)
-	var R := 0.165
-	var na := 44 if fine else 14
+	var R := 0.178
+	var na := 48 if fine else 14
 	var nb := 10 if fine else 4
 	var rows := []
 	for i in na + 1:
@@ -927,40 +929,31 @@ func _ld_wheel() -> Node3D:
 		var row := PackedVector3Array()
 		for j in nb + 1:
 			var b := TAU * j / nb + (0.0 if fine else PI / nb)
-			var rr := R + 0.014 * cos(b)
-			row.append(Vector3(cos(a) * rr, sin(a) * rr, 0.017 * sin(b)))
+			var rr := R + 0.0105 * cos(b)
+			row.append(Vector3(cos(a) * rr, sin(a) * rr, 0.0125 * sin(b)))
 		rows.append(row)
 	_grid(pick.call(rim_c, 1), rows)
-	# Spokes: flat oval bars dished toward the driver, wider at the boss.
 	var ns := 8 if fine else 4
-	for si in 3:
-		var ang: float = [0.0, PI, -PI * 0.5][si]
+	for si in 2:
+		var ang: float = [-0.13, PI + 0.13][si]
 		var dir := Vector3(cos(ang), sin(ang), 0)
 		var nrm := Vector3(-dir.y, dir.x, 0)
 		var srows := []
 		for k in 5:
 			var t := k / 4.0
-			var r := lerpf(0.045, R - 0.006, t)
-			var w := lerpf(0.022, 0.013, t)
-			var c := dir * r + Vector3(0, 0, lerpf(0.022, 0.0, t))
+			var r := lerpf(0.07, R - 0.006, t)
+			var w := lerpf(0.020, 0.012, t)
+			var c := dir * r + Vector3(0, 0, lerpf(0.026, 0.0, t))
 			var row := PackedVector3Array()
 			for j in ns + 1:
 				var b := TAU * j / ns + (0.0 if fine else PI / ns)
-				row.append(c + nrm * cos(b) * w + Vector3(0, 0, sin(b) * 0.0055))
+				row.append(c + nrm * cos(b) * w + Vector3(0, 0, sin(b) * 0.005))
 			srows.append(row)
 		_grid(pick.call(alu, 2 + si), srows)
-	# Horn boss: a short padded drum, domed toward the driver.
-	var nh := 20 if fine else 8
-	var prof := [Vector2(0.050, -0.012), Vector2(0.054, 0.012), Vector2(0.050, 0.028), Vector2(0.036, 0.038), Vector2(0.0, 0.041)]
-	var hrows := []
-	for p in prof:
-		var row := PackedVector3Array()
-		for i in nh + 1:
-			var a := TAU * i / nh
-			row.append(Vector3(cos(a) * p.x, sin(a) * p.x, p.y))
-		hrows.append(row)
-	_grid(pick.call(Color(0.07, 0.065, 0.06), 9), hrows)
-	_obox(pick.call(Color(0.9, 0.72, 0.2), 10), Transform3D(Basis(), Vector3(0, 0, 0.042)), Vector3(0.03, 0.018, 0.003), Color(0.9, 0.72, 0.2))
+	# Horn bar: a wide padded bar across the hub, a brushed insert along its face.
+	_obox(pick.call(Color(0.07, 0.065, 0.06), 9), Transform3D(Basis(), Vector3(0, -0.006, 0.026)), Vector3(0.16, 0.058, 0.030), Color(0.07, 0.065, 0.06))
+	_obox(pick.call(alu.darkened(0.2), 12), Transform3D(Basis(), Vector3(0, -0.006, 0.0425)), Vector3(0.13, 0.026, 0.003), alu.darkened(0.2))
+	_obox(pick.call(Color(0.9, 0.72, 0.2), 10), Transform3D(Basis(), Vector3(0, -0.006, 0.0445)), Vector3(0.03, 0.014, 0.002), Color(0.9, 0.72, 0.2))
 	_obox(pick.call(Color(0.85, 0.70, 0.15), 11), Transform3D(Basis(), Vector3(0, R, 0.0)), Vector3(0.016, 0.03, 0.036), Color(0.85, 0.70, 0.15))
 	for id in sts:
 		var st := sts[id][0] as SurfaceTool

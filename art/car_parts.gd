@@ -253,15 +253,19 @@ static func lamp(mb: MB, c: Vector3, r: float, lens_col: Color, facing := -1.0, 
 
 
 ## Look-dev v4 nose (Daniel 2026-12-18: "more aero ... Dodge Charger or Firebird"; he picked
-## "charger" 2026-12-18 12:19 UTC, now the default): "" = the v4
+## "charger" 2026-12-18 12:19 UTC, then rejected it on seeing it: "a black radiator exposed").
+## "opala" (default) is built from his Opala SS reference photos: grille with thin chrome bars
+## between round lamps in square recesses, tall amber corner pods, chrome blade bumper. "" = the v4
 ## raked base, "charger" = near-upright full-width grille with hidden lamps, "beak" = raked
 ## pointed prow, body-colour chin, split grille and single lamps. Shapes only, no names or badges.
-static var nose_style := "charger"
+static var nose_style := "opala"
 
 
 ## Nose shaping that the Blender body was built with (same numbers as its extra json).
 static func nose_spec() -> Dictionary:
 	match nose_style:
+		"opala":
+			return {"nose_rake": [0.06, 0.46, 0.30], "tail_lamps": "round"}
 		"charger":
 			return {"nose_rake": [0.10, 0.44, 0.30]}
 		"beak":
@@ -368,7 +372,40 @@ static func _nose_v4(root: Node3D, spec: Dictionary) -> void:
 	var gold := LoftCar.solid(Color(0.9, 0.72, 0.2), PixelPaint.CHROME)
 	var zn: float = float(spec.z.x)
 	var zf := zn + 0.005
-	if nose_style == "charger":
+	if nose_style == "opala":
+		# From the photos, centre out: grille (chrome frame, a stack of thin bright bars on black,
+		# a few fine verticals, small centre badge), a chrome divider, the round lamp in its own
+		# square black recess, another divider, then the tall amber turn pod split in two at the
+		# corner. Chrome rails along the top and bottom of the whole opening tie it together.
+		var y0 := 0.475
+		var y1 := 0.728
+		var yc := (y0 + y1) * 0.5
+		var hh := y1 - y0
+		var xo := 0.752
+		box(mb, black, Vector3(0, yc, zf + 0.045), Vector3(xo * 2.0, hh, 0.05))
+		box(mb, chrome, Vector3(0, y1 + 0.007, zf + 0.004), Vector3(xo * 2.0 + 0.012, 0.014, 0.04))
+		box(mb, chrome, Vector3(0, y0 - 0.006, zf + 0.004), Vector3(xo * 2.0 + 0.012, 0.012, 0.04))
+		var gx := 0.425
+		var bar := LoftCar.solid(Color(0.46, 0.46, 0.44), PixelPaint.CHROME)
+		# 7 bars, 13 mm: at 9-14 m in game (3440x1440) 11 hair-thin bars shimmered into moire.
+		var n := 7
+		for i in n:
+			var y := y0 + 0.024 + (hh - 0.048) * float(i) / float(n - 1)
+			box(mb, bar, Vector3(0, y, zf + 0.018), Vector3(gx * 2.0 - 0.01, 0.013, 0.012))
+		for x in [-0.30, -0.15, 0.15, 0.30]:
+			box(mb, black, Vector3(x, yc, zf + 0.012), Vector3(0.006, hh - 0.02, 0.012))
+		box(mb, chrome, Vector3(0, yc, zf + 0.006), Vector3(0.10, 0.036, 0.016))
+		box(mb, LoftCar.solid(Color(0.75, 0.08, 0.05)), Vector3(0, yc, zf - 0.003), Vector3(0.08, 0.022, 0.004))
+		for sx in [-1.0, 1.0]:
+			box(mb, chrome, Vector3(sx * gx, yc, zf + 0.004), Vector3(0.016, hh + 0.012, 0.04))
+			box(mb, chrome, Vector3(sx * 0.645, yc, zf + 0.004), Vector3(0.014, hh + 0.012, 0.04))
+			lamp(mb, Vector3(sx * 0.535, yc + 0.004, zf + 0.045), 0.080, Color(1.0, 0.95, 0.80), -1.0, 14)
+			# Amber pod: two lenses stacked, chrome edged, flush with the face.
+			var px: float = sx * 0.700
+			box(mb, chrome, Vector3(px, yc, zf + 0.004), Vector3(0.096, hh - 0.01, 0.03))
+			box(mb, amber, Vector3(px, y1 - 0.065, zf - 0.013), Vector3(0.078, 0.105, 0.008))
+			box(mb, amber, Vector3(px, y0 + 0.058, zf - 0.013), Vector3(0.078, 0.090, 0.008))
+	elif nose_style == "charger":
 		# One full-width grille mouth with a thin chrome loop; the lamps hide behind the bars
 		# (dark discs set 5 cm deeper), a fine horizontal bar stack and a small centre badge.
 		var x1 := 0.72
@@ -591,6 +628,18 @@ static func hero_back(root: Node3D, spec: Dictionary) -> void:
 	var red := LoftCar.solid(Color(0.78, 0.06, 0.04), PixelPaint.LAMP)
 	var zt: float = float(spec.z.y) + 0.012
 	var ld := CarSpecs.geo_trim                  # look-dev: lamp panel set into the tail opening
+	if ld and spec.get("tail_lamps", "") == "round":
+		# Opala SS photos: two round lamps each side, chrome rimmed, straight in the flat body-
+		# colour tail panel; a round chrome filler cap in the middle.
+		var zr: float = float(spec.z.y)
+		for x in [-0.67, -0.50, 0.50, 0.67]:
+			lamp(mb, Vector3(x, 0.635, zr - 0.026), 0.066, Color(0.80, 0.06, 0.04), 1.0, 16)
+		lamp(mb, Vector3(0, 0.635, zr - 0.026), 0.036, Color(0.75, 0.75, 0.72), 1.0, 14)
+		var mr := MeshInstance3D.new()
+		mr.name = "Back"
+		mr.mesh = mb.commit()
+		root.add_child(mr)
+		return
 	if ld:
 		zt = float(spec.z.y) - 0.04
 	box(mb, black, Vector3(0, 0.64, zt), Vector3(1.46 if ld else 1.72, 0.20, 0.02))

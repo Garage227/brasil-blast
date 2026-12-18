@@ -77,6 +77,7 @@ class Car:
         self.tail_open = extra.get("tail_open")
         self.nose_round = extra.get("nose_round")  # [plan inset, length]
         self.nose_rake = extra.get("nose_rake")    # [shear dz/dy, pivot y, length]: fascia leans back
+        self.hood_crown = extra.get("hood_crown")  # raised bonnet centre (Opala SS photos, 2026-12-18)
         self.nose_prow = extra.get("nose_prow")    # [pull-back at the corners, length]: plan-view beak
         self.hips = extra.get("hips", 0.012)
         self.panels = extra.get("panels", True)      # bonnet, boot, doors as their own objects
@@ -152,9 +153,16 @@ class Car:
         if smooth:
             pts.append((cw_hi * 0.95, top - 0.012 * (0.3 + cabin_t)))
         pts.append((cw_hi * 0.86, top))
+        # Bonnet: a raised centre (the reference photos' power bulge under the twin stripes),
+        # fading in from the cowl so the shut line has no step.
+        crown, mid = self.crown, 0.8
+        if self.hood_crown and self.bonnet:
+            hw_ = smoothstep(self.bonnet[1] + 0.02, self.bonnet[1] - 0.20, z)
+            crown = self.crown + (self.hood_crown - self.crown) * hw_
+            mid = 0.8 - 0.3 * hw_
         if smooth:
-            pts.append((cw_hi * 0.45, top + self.crown * 0.8))
-        pts.append((0.0, top + self.crown))
+            pts.append((cw_hi * 0.45, top + crown * mid))
+        pts.append((0.0, top + crown))
         for i, (x, y) in enumerate(pts):
             if x > hw * 0.95 and y < belt + 0.005 and y > bot + 0.01:
                 pts[i] = (x + hip, y)
