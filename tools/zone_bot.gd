@@ -83,7 +83,10 @@ static func tick(run: RunController) -> void:
 			# Pull over to the bay's kerb (the bay can be across the road from the bot's lane).
 			var ne: Array = run.zone.nearest_edge(gp2)
 			var lat: float = (gp2 - (ne[2] as Vector3)).dot(run.player.global_transform.basis.x)
-			a.lane = clampf(lat * 2.0, -12.0, 12.0) if d2 < 90.0 else 1.75    # race mode drives at lane / 2
+			# Only on the bay's own street: on a cross street the sideways pull made the bot circle
+			# a junction until the clock ran out (Phase 2 test runs, 2026-12-18).
+			var same_edge: bool = int(run.zone.nearest_edge(run.player.global_position)[0]) == int(ne[0])
+			a.lane = clampf(lat * 2.0, -12.0, 12.0) if d2 < 90.0 and (same_edge or d2 < 30.0) else 1.75    # race mode drives at lane / 2
 	if run.zone_job.kind == "teste":
 		var zj := run.zone_job
 		var g: Array = zj._gates()

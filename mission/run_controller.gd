@@ -133,6 +133,10 @@ var mirror_sun: DirectionalLight3D
 const ENEMY_TYRES := {"van": "runflat", "patrol": "runflat", "blindado": "blindado", "coronel": "runflat"}
 
 
+const _TELEGRAPH := preload("res://mission/telegraph.gd")
+var telegraph: Node = null              ## threat telegraph: every mid-run hostile is heard, mapped and told first
+
+
 func _ready() -> void:
 	held = hold
 	process_mode = Node.PROCESS_MODE_DISABLED if held else Node.PROCESS_MODE_PAUSABLE
@@ -145,6 +149,10 @@ func _ready() -> void:
 	mayhem = _MAYHEM.new()                # pooled flying parts, thrown drivers (full destruction)
 	mayhem.name = "Mayhem"
 	add_child(mayhem)
+	telegraph = _TELEGRAPH.new()          # launch plan Phase 2: threats announced before they arrive
+	telegraph.name = "Telegraph"
+	telegraph.run = self
+	add_child(telegraph)
 	brain = _BRAIN.new()                  # enemy personas, utility tactics and attack turns (AI plan 3-4)
 	brain.run = self
 	add_child(brain)
@@ -343,6 +351,9 @@ func _begin() -> void:
 	var dens: int = traffic.target_count if traffic else 0
 	_rolling_start()
 	radio("start")
+	# Phase 2: on the first try of a zone job, the countdown flies over the objective sites.
+	if state == "countdown" and zone_job and not Game.quick_mode and not embedded:
+		zone_job.flyover(countdown)
 	if def.type == "pega" and not Game.quick_mode:
 		# Engines only off the line (ch1 review v2): the pega cue comes in 6 s after the go.
 		Sfx.music("", -11.0)
@@ -626,6 +637,20 @@ static func paint_jobs(def: MissionDef) -> Array:
 	return jobs
 
 
+## A corridor car that comes for you mid-run, announced first (mission/telegraph.gd): heard, on the
+## map and on the radio `lead` s before it appears at offset `s`; `setup` gets the car.
+func _warned(tel: String, kind: String, s: float, lane: float, role: String, setup: Callable, lead := 3.0) -> void:
+	lane = district.steer_clear(s, lane)
+	var back := -1.0 if s < district.offset_of(player.global_position) else 1.0
+	var route: Array = []
+	for k in [40.0, 80.0, 120.0]:
+		route.append(district.frame_at(maxf(5.0, s + back * k), district.steer_clear(s + back * k, lane), 0.9))
+	telegraph.incoming(tel, district.frame_at(s, lane, 0.9), func(xf: Transform3D) -> BBVehicle:
+		var e := _spawn_enemy(kind, 0.0, lane, role, "", null, xf)
+		setup.call(e)
+		return e, lead, route)
+
+
 func _spawn_enemy(kind: String, offset: float, lane: float, role: String, model := "", colour: Variant = null, xf: Variant = null) -> BBVehicle:
 	var spec: Dictionary = ENEMY[kind].duplicate()
 	if model != "":
@@ -890,13 +915,15 @@ func _tick_ambush(delta: float) -> void:
 		if ai[e].hold and absf(district.offset_of(e.global_position) - ps) < 150.0:
 			ai[e].hold = false
 			e.set_lights(true)
+			# Phase 2: the chase forms where you can see and hear it (lights, tyres, a ring on the map).
+			telegraph.announce("ambush", e.global_position)
 	_ambush_wave -= delta
 	if _ambush_wave <= 0.0 and _alive("chaser").size() < 5 and ps > 200.0 and goal - ps > 500.0:
 		_ambush_wave = 13.0
-		var e := _spawn_enemy(["sedan", "pickup"][_rng.randi() % 2], ps - 110.0, [-5.25, 5.25][_rng.randi() % 2], "chaser")
-		ai[e].hold = false
-		e.set_lights(true)
-		radio("backup")
+		_warned("ambush", ["sedan", "pickup"][_rng.randi() % 2], ps - 110.0, [-5.25, 5.25][_rng.randi() % 2], "chaser", func(e: BBVehicle) -> void:
+			ai[e].hold = false
+			e.set_lights(true)
+			radio("backup"), 2.5)
 	objective = "Fuja dos homens do Major até o túnel"
 	var awake := _alive("chaser").filter(func(e): return not ai[e].hold).size()
 	objective_sub = "Túnel a %d m  ·  %d na tua cola" % [int(maxf(0.0, goal - ps)), awake]
@@ -917,6 +944,7 @@ func _tick_ambush(delta: float) -> void:
 				if district.offset_of(c.global_position) > bs - 80.0:
 					traffic._remove(c)
 		radio("block")
+		telegraph.announce("block", district.point_at(bs), false)
 	if _ambush_block and not _ambush_sprung and ps > goal - 30.0 - _CRASH_LEAD:
 		# Daniel 2026-12-09: the cold open ends in a crash scene, not a car blowing up in place.
 		_ambush_sprung = true
@@ -992,13 +1020,14 @@ func _pace(delta: float) -> void:
 		return
 	_pace_waves += 1
 	var kind := "pickup" if def.tier >= 2 and _rng.randf() < 0.35 else "sedan"
-	var e := _spawn_enemy(kind, maxf(5.0, ps - 120.0), [-5.25, -1.75, 1.75, 5.25][_rng.randi() % 4], "hunter")
-	var a: AIDriver = ai[e]
-	a.hold = false
-	a.target = player
-	e.linear_velocity = district.forward_at(ps) * maxf(25.0, player.linear_velocity.length() + 8.0)
-	e.set_lights(lights_on())
-	radio("backup")
+	_warned("hunter", kind, maxf(5.0, ps - 120.0), [-5.25, -1.75, 1.75, 5.25][_rng.randi() % 4], "hunter", func(e: BBVehicle) -> void:
+		var a: AIDriver = ai[e]
+		a.hold = false
+		a.target = player
+		var s_now := district.offset_of(player.global_position)
+		e.linear_velocity = district.forward_at(s_now) * maxf(25.0, player.linear_velocity.length() + 8.0)
+		e.set_lights(lights_on())
+		radio("backup"))
 
 
 ## A live hostile (not civilian traffic, not `exclude`) within `radius` metres of the player.
@@ -1097,9 +1126,9 @@ func _tick_getaway(delta: float) -> void:
 		var ps := district.offset_of(player.global_position)
 		if heat >= 2 and police.size() < heat and police_timer <= 0.0 and ps > 200.0:
 			police_timer = 14.0
-			var e := _spawn_enemy(_cop_kind(), ps - 170.0, [-5.25, 5.25][_rng.randi() % 2], "police")
-			e.set_lights(true)
-			radio("backup")
+			_warned("police", _cop_kind(), ps - 170.0, [-5.25, 5.25][_rng.randi() % 2], "police", func(e: BBVehicle) -> void:
+				e.set_lights(true)
+				radio("backup"))
 	_tick_roadblocks()
 	var ps2 := district.offset_of(player.global_position)
 	objective = "Chegue ao esconderijo sem polícia na cola"
@@ -1158,6 +1187,7 @@ func _roadblock(bs: float) -> void:
 	var sf := district.frame_at(bs - 10.0, open, 0.0)
 	sp.global_transform = sf
 	district.blocks.append([bs - 90.0, bs + 12.0, open])
+	telegraph.announce("block", district.point_at(bs), true)      # Phase 2: told and mapped 330 m out
 	if traffic:
 		for c in traffic.cars.duplicate():
 			var cs := district.offset_of(c.global_position)
@@ -1383,9 +1413,9 @@ func _cop_down() -> void:
 	var ps := district.offset_of(player.global_position)
 	var n := mini(2, MAX_POLICE - _alive("police").size())
 	for i in n:
-		var e := _spawn_enemy(_cop_kind(), maxf(5.0, ps - 150.0 - i * 30.0), [-5.25, 5.25][i % 2], "police")
-		e.set_lights(true)
 		cop_spawns += 1
+		_warned("police", _cop_kind(), maxf(5.0, ps - 150.0 - i * 30.0), [-5.25, 5.25][i % 2], "police", func(e: BBVehicle) -> void:
+			e.set_lights(true), 2.5 + i * 1.5)
 	police_timer = 10.0
 
 

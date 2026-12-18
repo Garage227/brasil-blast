@@ -504,7 +504,7 @@ func _draw_hud() -> void:
 	# --- Enemy markers: a small chevron over the roof, kept light so the car itself reads.
 	# Health bar only once it's been hit; distance only for far targets; fades up close.
 	for e in run.enemies:
-		if not is_instance_valid(e) or e.is_wrecked:
+		if not is_instance_valid(e) or e.is_wrecked or e.get_meta("unseen", false):
 			continue
 		var d := e.global_position.distance_to(v.global_position)
 		if d > 300.0:
@@ -1018,11 +1018,12 @@ func _draw_map(rect: Rect2, k: float) -> void:
 		var gp := run.district.point_at(run.goal)
 		_goal_mark(to.call(Vector2(gp.x, gp.z)), k)
 	for e in run.enemies:
-		if is_instance_valid(e) and not e.is_wrecked:
+		if is_instance_valid(e) and not e.is_wrecked and not e.get_meta("unseen", false):
 			var ep: Vector2 = to.call(Vector2(e.global_position.x, e.global_position.z))
 			canvas.draw_circle(ep, 4.0 * k, Letreiro.TINTA)
 			canvas.draw_circle(ep, 3.0 * k, _enemy_col(e))
 	_draw_patrol_cones(to, sc)
+	_draw_pings(to, k)
 	# You: an orange arrow pointing along the car.
 	var pp := run.player.global_position
 	var pc: Vector2 = to.call(Vector2(pp.x, pp.z))
@@ -1066,6 +1067,19 @@ func _dashed(pts: PackedVector2Array, col: Color, w: float, dash: float) -> void
 ## A quiet rádio-patrulha's sight on the map (launch review, telegraphed patrol): a soft wedge
 ## ahead of its dot, gone once it has seen you. `to` maps world x/z to map pixels, `sc` px per m.
 ## Kept in its own function so the Letreiro map (Guia de Ruas) can call it as it is.
+## Threats on their way (mission/telegraph.gd): a pulsing ring where the car will come from,
+## red for the Major's men and gangs, blue for police. Phase 2, 2026-12-18.
+func _draw_pings(to: Callable, k: float) -> void:
+	if run.telegraph == null:
+		return
+	for p in run.telegraph.pings():
+		var o: Vector2 = to.call(Vector2(p.pos.x, p.pos.z))
+		var col := Color(0.45, 0.65, 1.0) if String(p.kind) == "police" else Letreiro.VERMELHO
+		var pulse: float = p.pulse
+		canvas.draw_arc(o, (5.0 + 9.0 * pulse) * k, 0.0, TAU, 20, Color(col, 1.0 - pulse), 2.0 * k)
+		canvas.draw_circle(o, 3.2 * k, col)
+
+
 func _draw_patrol_cones(to: Callable, sc: float) -> void:
 	if run.zone_job == null or not run.zone_job.has_method("patrol_cones"):
 		return

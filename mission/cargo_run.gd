@@ -156,7 +156,7 @@ func _lean() -> void:
 func _seat_spot(i: int) -> Vector3:
 	var mp := GunArt.mounts(run.player)
 	var rz := float((mp.roof as Vector3).z) + 0.35
-	var y := float(mp.belt_y) - 0.32
+	var y := float(mp.belt_y) - 0.18      # Opala (PR 25): higher, so the load shows through the rear glass
 	var spots := [Vector3(-0.32, y, rz), Vector3(0.32, y, rz), Vector3(0.36, y + 0.04, rz - 0.95), Vector3(-0.32, y, rz + 0.1)]
 	return spots[clampi(i, 0, spots.size() - 1)]
 
@@ -318,14 +318,17 @@ func _pincer() -> void:
 				break
 	if xf == Transform3D.IDENTITY:
 		return
-	var e: BBVehicle = run._spawn_enemy(run._cop_kind(), 0.0, 1.75, "police", "", null, xf)
-	e.set_lights(true)
-	var a: AIDriver = run.ai[e]
-	a.mode = "pursue"
-	a.can_shoot = job.def.tier >= 2
-	job._patrols.append(e)
 	run.hud.toast("Outra viatura vindo pela frente!", 3.0)
 	run.radio("pincer")
+	# Phase 2: the second car goes through the telegraph too (siren ahead, ring on the map).
+	run.telegraph.incoming("police", xf, func(f: Transform3D) -> BBVehicle:
+		var e: BBVehicle = run._spawn_enemy(run._cop_kind(), 0.0, 1.75, "police", "", null, f)
+		e.set_lights(true)
+		var a: AIDriver = run.ai[e]
+		a.mode = "pursue"
+		a.can_shoot = job.def.tier >= 2
+		job._patrols.append(e)
+		return e, 2.5)
 
 
 func _in_view(p: Vector3) -> bool:
