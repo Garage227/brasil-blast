@@ -78,7 +78,9 @@ func _ready() -> void:
 	_check("plain takedown scores low (<1)", dir.last_spectacle < 1.0)
 	await _frames(400)
 
-	# 3. Three cars down together inside the gap: always a cam.
+	# 3. Three cars down together inside the gap: always a cam. Forced cams past the gap are a
+	# Pancadaria feature since 2026-12-18 (C1: one full cam per 45 s elsewhere), so run it with that gap.
+	Feel.full_gap = Feel.FULL_GAP_PANCADARIA
 	Feel._full_next = Feel._t + 30.0
 	Feel._full_last = Feel._t - 6.0
 	var vs := [_victim(20.0, 5.25), _victim(24.0, -5.25), _victim(28.0, 5.25)]

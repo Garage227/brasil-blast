@@ -17,7 +17,7 @@ Seu Dito: Para de choramingar e entra no carro. O Ademar não espera.
 
 === cap2_cartao
 on: chapter 2
-title: Capítulo 2 — Lapa e Santa Teresa
+title: Capítulo 2 — A Queda
 [shot: stage district=lapa tod=night weather=rain at=500 cam=skyline move=pan cars=hero_coupe]
 [music: velha_roupa]
 Juca: O Tião falou demais. O rastro do Chico sobe a ladeira de Santa Teresa.

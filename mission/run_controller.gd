@@ -245,6 +245,7 @@ func _ready() -> void:
 	recorder.name = "ReplayLog"
 	add_child(recorder)
 	Feel.cut_blocker = func(focus: Node) -> bool: return hostile_near(Feel.CUT_HOSTILE_M, focus)
+	Feel.full_gap = Feel.FULL_GAP_PANCADARIA if def and def.type == "pancadaria" else Feel.FULL_GAP
 	feel_log = FeelLog.new()
 	feel_log.name = "FeelLog"
 	feel_log.run = self
@@ -1813,6 +1814,7 @@ func abandon() -> void:
 
 func _exit_tree() -> void:
 	Feel.cut_blocker = Callable()
+	Feel.full_gap = Feel.FULL_GAP
 	Sfx.end_scope()          # every job sound stops here, beds included (audio rebuild 2026-12-10)
 	Sfx.set_state("hub")
 	_horn_next = -1.0
