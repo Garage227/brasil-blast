@@ -358,6 +358,13 @@ static func fit_cockpit(ci: Node3D, v: BBVehicle, eye: Vector3) -> void:
 		tilt.transform = Transform3D(Basis.looking_at((wc - eye).normalized(), Vector3.UP), wc)
 		for m in tilt.find_children("*", "GeometryInstance3D", true, false):
 			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The Letreiro switch box (armour, ammo, nitro: the only cockpit readout) sits right of centre on
+	# the dash face, where the old armament panel was; under the dash it fell below the view.
+	var sb := ci.get_node_or_null("switchbox") as Node3D
+	if sb:
+		var g := -v.tuning.com_height
+		var sp := Vector3(0.30, g + 0.905, -0.568)
+		sb.transform = Transform3D(Basis.looking_at((eye - sp).normalized(), Vector3.UP), sp)   # -Z to the driver, as cockpit_interior sets it
 	var from_v := to_v.affine_inverse()
 	for mk in ci.get_children():
 		if mk is Marker3D and String(mk.name).begins_with("gauge_"):
