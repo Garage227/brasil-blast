@@ -31,11 +31,16 @@ const CUT_GAP := 60.0
 const CUT_HOSTILE_M := 60.0
 ## Full crash cams (takedowns, rolls, blow-ups; Daniel 2026-12-05) play through to the end of the
 ## crash. They ignore the hostile rule because the run holds the player's car (autopilot, shield)
-## and the threats hold fire while one plays; one every FULL_GAP real seconds.
-const FULL_GAP := 12.0
+## and the threats hold fire while one plays; one every `full_gap` real seconds.
+## Daniel 2026-12-18 (story/camera review, call C1): at most one full cam per 45 s, so the feel
+## target (about one cut a minute) holds; Pancadaria jobs, which are built on takedowns, keep 12 s.
+## The run sets full_gap per job (RunController).
+const FULL_GAP := 45.0
+const FULL_GAP_PANCADARIA := 12.0
+var full_gap := FULL_GAP
 var _full_next := 0.0
 ## Spectacle (Daniel 2026-12-09): a big multi-car pile-up or a wild single crash may pass `force`
-## to skip FULL_GAP, but never closer than FORCE_MIN_GAP to the last full cam's start.
+## to skip the gap, but only where full_gap is the short Pancadaria one, and never closer than FORCE_MIN_GAP to the last full cam's start.
 const FORCE_MIN_GAP := 5.0
 var _full_last := -100.0
 ## True while a full crash cam holds the player's car (RunController sets it each frame).
@@ -175,8 +180,8 @@ func slowmo(seconds: float, scale := 0.3) -> void:
 func cinema(focus: Node3D, seconds := 1.0, scale := 0.3, cut := true, full := false, force := false) -> bool:
 	if not Game.settings.get("cinema", true) or focus == null:
 		return false
-	if full and cut and not holding and (_t >= _full_next or (force and _t >= _full_last + FORCE_MIN_GAP)):
-		_full_next = _t + FULL_GAP
+	if full and cut and not holding and (_t >= _full_next or (force and full_gap < FULL_GAP and _t >= _full_last + FORCE_MIN_GAP)):
+		_full_next = _t + full_gap
 		_full_last = _t
 		_ramp_t = -1.0
 		_stop_left = 0.0
