@@ -21,6 +21,8 @@ func _ready() -> void:
 		elif a.begins_with("--style="):
 			UIStyle.apply_style(a.substr(8))
 	DirAccess.make_dir_recursive_absolute(out_dir)
+	Game.settings["auto_res"] = false       # full native frames (the res governor would drop them in a slow cloud render)
+	Game.settings["render_scale"] = 1.0
 	Game.save_path = "user://save_ui_shots.json"
 	Game.reset_new_game()
 	Game.cash = 9800

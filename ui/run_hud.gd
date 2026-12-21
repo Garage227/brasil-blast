@@ -51,14 +51,14 @@ func _in_grace() -> bool:
 
 func _ready() -> void:
 	add_to_group("run_hud")          # F2 bug-report toast (GameInput)
-	add_to_group("restyle")          # UI style picker (F10 / Options)
+	add_to_group("restyle")          # fonts / text size changes (Options)
 	_born_ms = Time.get_ticks_msec()
 	_born_frame = Engine.get_process_frames()
 	layer = 5
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	font = UIStyle.font("head")
 	canvas = Control.new()
-	canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
 	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.draw.connect(_draw_hud)
@@ -124,6 +124,9 @@ func _process(delta: float) -> void:
 		for p in _map_pts:
 			r = r.expand(p)
 		_map_rect = r.grow(30.0)
+	if run.director:
+		LetreiroDash.nitro_level = run.director.nitro
+		LetreiroDash.nitro_car = run.player
 	_flash = maxf(0.0, _flash - delta * 1.6)
 	for side in _flash_side:
 		_flash_side[side] = maxf(0.0, _flash_side[side] - delta * 1.8)
@@ -202,11 +205,12 @@ func _draw_callout(vs: Vector2, k: float) -> void:
 			_plate(Rect2((vs.x - stw) * 0.5 - 10 * k, y + 10 * k, stw + 20 * k, 22 * k), Color(0.07, 0.07, 0.08, 0.8 * a), 0)
 		_text(Vector2(0, y + 26 * k), _callout.sub, sfs, Color(UIStyle.TEXT, a), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
 		return
-	var sh := Color(0, 0, 0, 0.8 * a)
-	for o in [Vector2(4, 4), Vector2(-2, 3), Vector2(3, -2)]:
-		canvas.draw_string(_cf, Vector2(0, y) + o * k, _callout.title, HORIZONTAL_ALIGNMENT_CENTER, vs.x, size, sh)
-	canvas.draw_string(_cf, Vector2(0, y), _callout.title, HORIZONTAL_ALIGNMENT_CENTER, vs.x, size, col)
-	_text(Vector2(0, y + 26 * k), _callout.sub, int(16 * k), Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+	# Letreiro: painted slab lettering with the sign-painter's ink drop; the sub-line on a Dymo strip.
+	Letreiro.painted(canvas, Vector2(0, y), _callout.title, size, Color(col, a), HORIZONTAL_ALIGNMENT_CENTER, vs.x, Color(Letreiro.TINTA, 0.95))
+	if _callout.sub != "":
+		var sfs := int(15 * k)
+		var sw := Letreiro.width_of(String(_callout.sub).to_upper(), sfs, "semi") * 1.08 + sfs * 1.2
+		Letreiro.dymo(canvas, Vector2((vs.x - sw) * 0.5, y + 10 * k), _callout.sub, sfs, k, Letreiro.FITA, a)
 
 
 ## Feel target: no callout over the aim point or the lane ahead. Each frame the HUD works out
@@ -261,8 +265,14 @@ func _radio_rect(vs: Vector2, k: float) -> Rect2:
 	var tw := bf.get_string_size(rd.text, HORIZONTAL_ALIGNMENT_LEFT, -1, bfs).x
 	var w := minf(vs.x * 0.56, maxf(tw + 40 * k, 360 * k))
 	var lines := ceili(tw / (w - 40 * k))
-	var bh := (26 + 22 * lines) * k
-	return Rect2(Vector2((vs.x - w) * 0.5, vs.y - 168 * k - bh), Vector2(w, bh + 10 * k))
+	var bh := (30 + 22 * lines) * k
+	if run and run.cams and run.cams.mode == CarCameras.Mode.COCKPIT and not run.cams.in_cinematic():
+		# Cockpit: the strip is pinned over the driver's door, clear of the dials and the road.
+		w = minf(w, vs.x * 0.24)
+		lines = ceili(tw / (w - 40 * k))
+		bh = (30 + 22 * lines) * k
+		return Rect2(Vector2(28 * k, vs.y - 60 * k - bh), Vector2(w, bh + 14 * k))
+	return Rect2(Vector2((vs.x - w) * 0.5, vs.y - 168 * k - bh), Vector2(w, bh + 14 * k))
 
 
 func _band(y: float, h_up: float, h_down: float, vs: Vector2) -> Rect2:
@@ -347,22 +357,31 @@ func radio_panel(info: Dictionary, life := 4.5) -> void:
 func _draw_deck(vs: Vector2, k: float) -> void:
 	if _deck.is_empty():
 		return
+	# Letreiro: the car radio's own face, bakelite with a cream glass dial, chrome knobs.
 	var a := clampf(_deck.life * 2.0, 0.0, 1.0)
-	var w := 360.0 * k
-	var h := 62.0 * k
-	var box := Rect2(Vector2(vs.x - w - 18 * k, 56 * k), Vector2(w, h))
-	canvas.draw_rect(box, Color(0.05, 0.04, 0.03, 0.78 * a))
-	canvas.draw_rect(box, Color(0.55, 0.45, 0.30, 0.6 * a), false, maxf(1.0, k))
+	var w := 380.0 * k
+	var h := 78.0 * k
+	var box := Rect2(Vector2(vs.x - w - 22 * k, 70 * k), Vector2(w, h))
+	Letreiro.tin(canvas, box, Color(Letreiro.BAQUELITE, a), k, false)
+	var glass := Rect2(box.position + Vector2(40 * k, 9 * k), Vector2(w - 80 * k, 24 * k))
+	canvas.draw_rect(glass, Color(0.93, 0.86, 0.66, 0.95 * a))
+	canvas.draw_rect(glass, Color(0.1, 0.08, 0.06, a), false, maxf(1.0, k))
+	for kx in [box.position.x + 20 * k, box.end.x - 20 * k]:
+		canvas.draw_circle(Vector2(kx, glass.get_center().y), 12 * k, Color(Letreiro.CROMO.darkened(0.25), a))
+		canvas.draw_circle(Vector2(kx, glass.get_center().y) - Vector2(2, 2) * k, 8 * k, Color(Letreiro.CROMO.lightened(0.1), a))
 	var band: String = _deck.get("band", "fm")
 	var src: String = _deck.get("source", "")
-	# Dial scale: FM 88-108 or AM 530-1600, a needle at the frequency in the station name.
-	var sx := box.position.x + 10 * k
-	var sw := w - 20 * k
-	var sy := box.position.y + 10 * k
-	canvas.draw_line(Vector2(sx, sy), Vector2(sx + sw, sy), Color(1.0, 0.65, 0.2, 0.5 * a), maxf(1.0, k))
+	var sx := glass.position.x + 8 * k
+	var sw := glass.size.x - 16 * k
+	var sy := glass.end.y - 6 * k
 	for i in 11:
 		var x := sx + sw * i / 10.0
-		canvas.draw_line(Vector2(x, sy - 3 * k), Vector2(x, sy + 3 * k), Color(1.0, 0.65, 0.2, 0.6 * a), maxf(1.0, k))
+		canvas.draw_line(Vector2(x, sy - (6 if i % 5 == 0 else 3) * k), Vector2(x, sy), Color(0.15, 0.12, 0.1, a), maxf(1.0, k))
+	var fs := int(10 * k)
+	var marks: Array = ["88", "92", "96", "100", "104", "108"] if band != "am" else ["53", "70", "90", "110", "130", "160"]
+	for i in marks.size():
+		var x := sx + sw * i / float(marks.size() - 1)
+		canvas.draw_string(UIStyle.font("semi"), Vector2(x - 10 * k, glass.position.y + 11 * k), marks[i], HORIZONTAL_ALIGNMENT_CENTER, 20 * k, fs, Color(0.15, 0.12, 0.1, a))
 	var l1: String = _deck.get("line1", "")
 	var f := -1.0
 	var m := RegEx.create_from_string("([0-9]+),?([0-9]*) (FM|AM)").search(l1)
@@ -371,14 +390,15 @@ func _draw_deck(vs: Vector2, k: float) -> void:
 		f = (v - 88.0) / 20.0 if m.get_string(3) == "FM" else (v - 530.0) / 1070.0
 	if f >= 0.0:
 		var nx := sx + sw * clampf(f, 0.0, 1.0)
-		canvas.draw_line(Vector2(nx, sy - 7 * k), Vector2(nx, sy + 7 * k), Color(1.0, 0.25, 0.15, a), maxf(2.0, 2 * k))
+		canvas.draw_line(Vector2(nx, glass.position.y + 2 * k), Vector2(nx, glass.end.y - 2 * k), Color(Letreiro.VERMELHO, a), maxf(2.0, 2 * k))
 	var tag: String = {"fm": "FM", "am": "AM", "tape": "K7"}.get(band, "")
 	if src in ["trilha", "off"]:
 		tag = ""
-	_text(box.position + Vector2(10 * k, 34 * k), l1, int(16 * k), Color(1.0, 0.72, 0.25, a), HORIZONTAL_ALIGNMENT_LEFT, w - 60 * k)
+	var hf := UIStyle.font("head")
+	canvas.draw_string(hf, box.position + Vector2(14 * k, 52 * k), l1.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, w - 74 * k, int(15 * k), Color(UIStyle.YELLOW, a))
 	if tag != "":
-		_text(box.position + Vector2(w - 44 * k, 34 * k), tag, int(14 * k), Color(0.9, 0.9, 0.8, 0.8 * a))
-	_text(box.position + Vector2(10 * k, 54 * k), _deck.get("line2", ""), int(13 * k), Color(0.95, 0.93, 0.85, a), HORIZONTAL_ALIGNMENT_LEFT, w - 20 * k)
+		Letreiro.dymo(canvas, Vector2(box.end.x - 50 * k, box.position.y + 39 * k), tag, int(11 * k), k, Letreiro.FITA, a)
+	canvas.draw_string(UIStyle.font("body"), box.position + Vector2(14 * k, 70 * k), _deck.get("line2", ""), HORIZONTAL_ALIGNMENT_LEFT, w - 28 * k, int(13 * k), Color(Letreiro.CREME, a))
 
 
 func toast(text: String, life := 2.8) -> void:
@@ -574,14 +594,16 @@ func _draw_hud() -> void:
 		if ap != null:
 			var p: Vector2 = ap
 			var hv: BBVehicle = WeaponSystem.vehicle_of(run.gunner.aim_hit)
-			var col := WHITE
+			var col := Letreiro.CREME
 			if hv != null and not hv.is_wrecked:
-				col = CIVIL if hv.team == 4 else RED
-			var g := 5.0 * k
-			var l := 12.0 * k
+				col = CIVIL if hv.team == 4 else Letreiro.VERMELHO
+			var g := 6.0 * k
+			var l := 10.0 * k
 			for dir in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
-				canvas.draw_line(p + dir * g + Vector2(1, 1), p + dir * (g + l) + Vector2(1, 1), SHADOW, 3.0 * k)
-				canvas.draw_line(p + dir * g, p + dir * (g + l), col, 2.0 * k)
+				canvas.draw_line(p + dir * g + Vector2(1, 1.5) * k, p + dir * (g + l) + Vector2(1, 1.5) * k, Color(Letreiro.TINTA, 0.75), 3.4 * k)
+				canvas.draw_line(p + dir * g, p + dir * (g + l), col, 2.4 * k)
+			canvas.draw_circle(p + Vector2(0.8, 1.2) * k, 2.8 * k, Color(Letreiro.TINTA, 0.75))
+			canvas.draw_circle(p, 2.3 * k, UIStyle.ORANGE)
 			if _hitm > 0.0 and _hitm_tyre:
 				canvas.draw_arc(p, (13.0 if _hitm_big else 9.0) * k, 0, TAU, 16, _hitm_col, (3.0 if _hitm_big else 2.0) * k)
 			elif _hitm > 0.0:
@@ -617,146 +639,124 @@ func _draw_hud() -> void:
 	_xf = Transform2D(0.0, Vector2(fr.position.x, 0.0))
 	canvas.draw_set_transform_matrix(_xf)
 	vs = fr.size
-	# --- Objective: a slanted plate at the top with the stripe under it; the sub-line under that.
+	# --- Objective: the bus destination blind (Letreiro). A count ("2 restantes") rides in the
+	# yellow number box at its right end; any other sub-line hangs under it on a cream tin.
 	var hf := UIStyle.font("head")
-	var ofs := int(20 * k)
-	var otw := hf.get_string_size(run.objective, HORIZONTAL_ALIGNMENT_LEFT, -1, ofs).x
-	var ow := maxf(otw + 70 * k, 300 * k)
-	var orr := Rect2((vs.x - ow) * 0.5, obj_y - 24 * k, ow, 34 * k)
+	var ofs := int(30 * k)
+	var obj := run.objective.to_upper()
+	var sub := run.objective_sub
+	var cnt := RegEx.create_from_string("^(\\d+) ([^\\d·]+)$").search(sub.strip_edges()) if sub != "" else null
+	var otw := hf.get_string_size(obj, HORIZONTAL_ALIGNMENT_LEFT, -1, ofs).x
+	var nb := 64.0 * k if cnt else 0.0
+	var ow := clampf(otw + 56 * k + nb, 300 * k, vs.x * 0.5)
+	var orr := Rect2((vs.x - ow) * 0.5, obj_y - 30 * k, ow, 48 * k)
 	if run.objective != "":
-		_plate(orr, Color(0.07, 0.07, 0.08, 0.82), 10 * k)
-		_stripe_band(orr.position.x - 2 * k, orr.end.x + 2 * k, orr.end.y, 2.2 * k)
-		_text(Vector2(0, orr.position.y + 24 * k), run.objective.to_upper(), ofs, UIStyle.TEXT, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
-	if run.objective_sub != "":
-		var sfs := int(16 * k)
-		var stw := hf.get_string_size(run.objective_sub.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x
-		var sr := Rect2((vs.x - stw - 40 * k) * 0.5, orr.end.y + 10 * k, stw + 40 * k, 24 * k)
-		_plate(sr, Color(0.07, 0.07, 0.08, 0.75), 8 * k)
-		_text(Vector2(0, sr.position.y + 18 * k), run.objective_sub.to_upper(), sfs, UIStyle.YELLOW, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
-	# Guide arrow on zone jobs (Ch1 polish phase 3): which way to turn for the next objective,
-	# along the streets, not as the crow flies. A badge left of the objective plate.
+		Letreiro.blind(canvas, orr, k)
+		var tx := orr.position.x + 22 * k
+		canvas.draw_string(hf, Vector2(tx, orr.position.y + 34 * k), obj, HORIZONTAL_ALIGNMENT_CENTER, ow - 44 * k - nb, ofs, Letreiro.CREME)
+		if cnt:
+			var nr := Rect2(orr.end.x - nb - 6 * k, orr.position.y + 6 * k, nb, orr.size.y - 12 * k)
+			canvas.draw_rect(nr, UIStyle.YELLOW)
+			canvas.draw_string(hf, Vector2(nr.position.x, nr.position.y + 22 * k), cnt.get_string(1), HORIZONTAL_ALIGNMENT_CENTER, nr.size.x, int(24 * k), Letreiro.TINTA)
+			canvas.draw_string(hf, Vector2(nr.position.x, nr.end.y - 3 * k), cnt.get_string(2).strip_edges().to_upper(), HORIZONTAL_ALIGNMENT_CENTER, nr.size.x, int(10 * k), Letreiro.TINTA)
+	if sub != "" and not cnt:
+		var sfs := int(17 * k)
+		var stw := hf.get_string_size(sub.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x
+		var sr := Rect2((vs.x - stw - 36 * k) * 0.5, orr.end.y + 4 * k, stw + 36 * k, 28 * k)
+		# two hanging links from the blind
+		for lx in [sr.position.x + 14 * k, sr.end.x - 14 * k]:
+			canvas.draw_line(Vector2(lx, orr.end.y - 2 * k), Vector2(lx, sr.position.y + 4 * k), Letreiro.CROMO, 2.0 * k)
+		Letreiro.tin(canvas, sr, Letreiro.CREME, k, false)
+		canvas.draw_string(hf, Vector2(sr.position.x, sr.position.y + 21 * k), sub.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, sr.size.x, sfs, Letreiro.TINTA)
+	# Guide arrow on zone jobs: an enamel disc left of the blind, ink arrow along the streets.
 	if _guide_on and run.objective != "":
-		var gc := Vector2(orr.position.x - 30 * k, orr.get_center().y)
-		canvas.draw_circle(gc, 21 * k, Color(0.07, 0.07, 0.08, 0.85))
-		canvas.draw_arc(gc, 21 * k, 0.0, TAU, 32, UIStyle.GOOD, 2.0 * k)
+		var gc := Vector2(orr.position.x - 34 * k, orr.get_center().y)
+		canvas.draw_circle(gc + Vector2(2, 3) * k, 23 * k, Color(0, 0, 0, 0.4))
+		canvas.draw_circle(gc, 23 * k, Letreiro.CROMO)
+		canvas.draw_circle(gc, 20 * k, UIStyle.YELLOW)
 		var d := Vector2(sin(_guide_ang), -cos(_guide_ang))
 		var sd := Vector2(-d.y, d.x)
-		canvas.draw_colored_polygon(PackedVector2Array([gc + d * 15 * k, gc - d * 9 * k + sd * 11 * k, gc - d * 4 * k, gc - d * 9 * k - sd * 11 * k]), UIStyle.GOOD)
-	# Mini-boss bar under the objective.
-	var by := obj_y + 56 * k
+		canvas.draw_colored_polygon(PackedVector2Array([gc + d * 15 * k, gc - d * 9 * k + sd * 11 * k, gc - d * 4 * k, gc - d * 9 * k - sd * 11 * k]), Letreiro.TINTA)
+	# Mini-boss: his name painted on a red tin, the plate's paint chipping away with his health.
+	var by := obj_y + 60 * k + (32 * k if sub != "" and not cnt else 0.0)
 	for e in run.enemies:
 		if e.has_meta("boss") and not e.is_wrecked:
 			var bw := 360.0 * k
-			var bx := (vs.x - bw) * 0.5
-			_text(Vector2(0, by), str(e.get_meta("boss")).to_upper(), int(14 * k), UIStyle.ORANGE, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
-			_plate(Rect2(bx, by + 8 * k, bw, 10 * k), Color(0, 0, 0, 0.6), 4 * k)
-			_plate(Rect2(bx, by + 8 * k, bw * e.health_fraction(), 10 * k), UIStyle.RED, 4 * k)
-			by += 40 * k
-	# --- Speed, gear, rpm and nitro. Chase: the round dial; cockpit: a small readout, the car's
-	# own gauges do the rest.
-	if run.cams and run.cams.mode == CarCameras.Mode.COCKPIT:
-		_draw_speed_compact(Vector2(vs.x - 40 * k, vs.y - 34 * k), k, v)
-	else:
-		_draw_speed_dial(Vector2(vs.x - 120 * k, vs.y - 104 * k), k, v)
-	# --- Flair: small stunt lines (raspão, drift, voo) under the big callout.
+			var br := Rect2((vs.x - bw) * 0.5, by, bw, 30 * k)
+			Letreiro.tin(canvas, br, Color(0.16, 0.15, 0.14), k, true)
+			canvas.draw_rect(Rect2(br.position + Vector2(4, 4) * k, Vector2((bw - 8 * k) * e.health_fraction(), br.size.y - 8 * k)), Letreiro.VERMELHO)
+			Letreiro.painted(canvas, Vector2(br.position.x, br.position.y + 22 * k), str(e.get_meta("boss")).to_upper(), int(17 * k), Letreiro.CREME, HORIZONTAL_ALIGNMENT_CENTER, bw)
+			by += 38 * k
+	# --- Chase view: the bakelite cluster (bottom left) and the switch box (bottom right).
+	# Cockpit: nothing here, the car's own Arauto dials and switch box show it (LetreiroDash).
+	var cockpit := run.cams and run.cams.mode == CarCameras.Mode.COCKPIT
+	if not cockpit:
+		_draw_cluster(Rect2(22 * k, vs.y - 196 * k, 340 * k, 176 * k), k, v)
+		_draw_switch_box(vs, k, v)
+	# --- Flair: small painted stunt lines (raspão, drift, voo) under the big callout.
 	var fy := _flair_y(vs, k)
 	for f in _flair:
 		var fa := clampf(float(f.life) / 0.3, 0.0, 1.0)
 		var rise: float = (FLAIR_LIFE - float(f.life)) * 18.0 * k
-		_text(Vector2(0, fy - rise), str(f.text).to_upper(), int(22 * k), Color(UIStyle.YELLOW, fa), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
-		fy += 26 * k
-	# --- Armour diagram on its plate, bottom left.
-	var ap0 := Vector2(30 * k, vs.y - 150 * k)
-	_plate(Rect2(ap0 - Vector2(20 * k, 26 * k), Vector2(220 * k, 140 * k)), Color(0.07, 0.07, 0.08, 0.72), 10 * k)
-	_draw_armour(ap0, k)
-	# --- Weapons: one plate each, right of the armour. Primary guns are yellow; the armed rear
-	# device / heavy weapon is bright; the rest dim. The pad button or key sits at the end.
-	if run.gunner and run.gunner.weapons:
-		var wsys := run.gunner.weapons
-		var wh := 26.0 * k
-		var ww := 230.0 * k
-		var wx := 236.0 * k
-		var y := vs.y - 24 * k - (wh + 5 * k) * wsys.weapons.size()
-		for id in wsys.weapons:
-			var spec: Dictionary = WeaponSystem.SPECS[id]
-			var am: int = wsys.ammo(id)
-			var rear: bool = id in WeaponSystem.REAR
-			var heavy: bool = id in WeaponSystem.HEAVY
-			var armed: bool = not (rear or heavy) or id == wsys.rear_sel or id == wsys.heavy_sel
-			var primary := not (rear or heavy)
-			var r := Rect2(wx, y, ww, wh)
-			var bg := UIStyle.YELLOW if primary and am != 0 else (Color(0.15, 0.15, 0.17, 0.88) if armed else Color(0.07, 0.07, 0.08, 0.6))
-			_plate(r, bg, 8 * k)
-			if armed and not primary:
-				_plate(Rect2(wx, y, 5 * k, wh), UIStyle.YELLOW, 2 * k)
-			var tc: Color = UIStyle.INK if primary and am != 0 else (UIStyle.TEXT if armed and am != 0 else UIStyle.DIM)
-			var wfs := int(16 * k)
-			_text_flat(Vector2(wx + 14 * k, y + wh * 0.5 + wfs * 0.36), String(spec.name).to_upper(), wfs, tc)
-			var amt := "∞" if am < 0 else (str(am) if primary else "×%d" % am)
-			_text_flat(Vector2(wx, y + wh * 0.5 + wfs * 0.36), amt, wfs, tc, HORIZONTAL_ALIGNMENT_RIGHT, ww - 52 * k)
-			var act := "fire_secondary" if rear else ("fire_heavy" if heavy else "fire_primary")
-			UIGlyph.paint(canvas, Vector2(wx + ww - 40 * k, y + 3 * k), act, int(wh - 6 * k), _xf)
-			y += wh + 5 * k
-	elif run.def and not run.def.weapons_allowed:
-		var nr := Rect2(236 * k, vs.y - 60 * k, 230 * k, 26 * k)
-		_plate(nr, Color(0.07, 0.07, 0.08, 0.72), 8 * k)
-		_text_flat(nr.position + Vector2(14 * k, 19 * k), ("Sem armas: no muque" if run.def.type == "pancadaria" else "Sem armas: é pega").to_upper(), int(15 * k), UIStyle.DIM)
-	# --- Heat: three police lights on a plate, top right.
+		Letreiro.painted(canvas, Vector2(0, fy - rise), str(f.text).to_upper(), int(20 * k), Color(UIStyle.YELLOW, fa), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+		fy += 28 * k
+	# --- Heat: three police lamps on a chrome strip, top right, Dymo "CALOR".
 	if run.def and run.def.type == "getaway":
-		var hp := Vector2(vs.x - 220 * k, 22 * k)
-		_plate(Rect2(hp, Vector2(196 * k, 30 * k)), Color(0.07, 0.07, 0.08, 0.78), 8 * k)
-		_text_flat(hp + Vector2(14 * k, 22 * k), "CALOR", int(15 * k), UIStyle.TEXT)
+		var hp := Vector2(vs.x - 236 * k, 20 * k)
+		var hr := Rect2(hp, Vector2(212 * k, 40 * k))
+		Letreiro.tin(canvas, hr, Letreiro.MARTELADO, k, false)
+		Letreiro.dymo(canvas, hp + Vector2(10 * k, 10 * k), "CALOR", int(13 * k), k)
 		for i in 3:
 			var on := i < run.heat
-			var c := (Color(0.95, 0.15, 0.1) if i % 2 == 0 else Color(0.2, 0.4, 1.0)) if on else Color(0.25, 0.25, 0.28, 0.7)
-			if on and fmod(Time.get_ticks_msec() / 250.0 + i, 2.0) < 1.0:
-				c = c.lightened(0.4)
-			_plate(Rect2(hp + Vector2(80 * k + i * 36 * k, 7 * k), Vector2(30 * k, 16 * k)), c, 5 * k)
-	# --- Minimap on a slanted plate, top left.
-	_draw_map(Rect2(26 * k, 20 * k, 150 * k, 150 * k), k)
-	# --- Radio subtitles: speaker in yellow caps over the line, on a dark band above the weapons.
+			var c := Color(0.95, 0.15, 0.1) if i % 2 == 0 else Color(0.25, 0.45, 1.0)
+			var blink := on and fmod(Time.get_ticks_msec() / 250.0 + i, 2.0) < 1.0
+			Letreiro.lamp(canvas, hp + Vector2(108 * k + i * 36 * k, 20 * k), 9 * k, c.lightened(0.3) if blink else c, on)
+	# --- Map: a Guia de Ruas page, top left.
+	_draw_map(Rect2(30 * k, 44 * k, 160 * k, 150 * k), k)
+	# --- Radio: a torn paper strip, the caller and his PX channel painted in red over the line.
 	if _radio.size() > 0:
 		var rd: Dictionary = _radio[0]
 		var bfs := int(17 * k)
 		var bf := UIStyle.font("body")
 		var box := _radio_rect(vs, k)
 		var w := box.size.x
-		if _dz:
-			_plate(box, Color(0.05, 0.05, 0.06, 0.78), 0)
-		else:
-			canvas.draw_rect(box, Color(0.05, 0.05, 0.06, 0.78))
-		canvas.draw_string(hf, box.position + Vector2(20 * k, 20 * k), String(rd.who).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * k), UIStyle.P_STAMP if _dz else UIStyle.YELLOW)
-		canvas.draw_multiline_string(bf, box.position + Vector2(20 * k, 42 * k), rd.text, HORIZONTAL_ALIGNMENT_LEFT, w - 40 * k, bfs, -1, UIStyle.P_INK if _dz else UIStyle.TEXT)
-	# --- Toasts: right side, yellow caps.
+		Letreiro.paper(canvas, box, Letreiro.PAPEL, k, true, hash(rd.who) & 0xffff)
+		var who := "%s · PX %d" % [String(rd.who).to_upper(), 3 + absi(hash(String(rd.who))) % 37]
+		Letreiro.painted(canvas, box.position + Vector2(20 * k, 24 * k), who, int(14 * k), Letreiro.VERMELHO, HORIZONTAL_ALIGNMENT_LEFT, -1, Color(0, 0, 0, 0.0))
+		canvas.draw_multiline_string(bf, box.position + Vector2(20 * k, 46 * k), rd.text, HORIZONTAL_ALIGNMENT_LEFT, w - 40 * k, bfs, -1, Letreiro.TINTA)
+	# --- Toasts: Dymo tape strips stuck down the right side.
 	var ty := vs.y * 0.36
 	for tt in _toasts:
 		var ta := clampf(tt.life, 0.0, 1.0)
-		var tfs := int(16 * k)
-		var tw := font.get_string_size(tt.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tfs).x + 24 * k
-		_plate(Rect2(vs.x - 30 * k - tw, ty - 17 * k, tw, 23 * k), Color(0.06, 0.06, 0.07, 0.72 * ta), 6 * k)
-		_text_flat(Vector2(vs.x - 30 * k - tw, ty), tt.text, tfs, Color(UIStyle.YELLOW, ta), HORIZONTAL_ALIGNMENT_CENTER, tw)
-		ty += 27 * k
+		var tfs := int(15 * k)
+		var tw := Letreiro.width_of(String(tt.text).to_upper(), tfs, "semi") * 1.08 + tfs * 1.2
+		Letreiro.dymo(canvas, Vector2(vs.x - 30 * k - tw, ty - 18 * k), tt.text, tfs, k, Letreiro.FITA, ta)
+		ty += 30 * k
 	_draw_callout(vs, k)
 	_draw_deck(vs, k)
-	# --- Countdown and banner.
+	# --- Countdown: painted numerals on a yellow enamel disc; "VAI!" painted big, no disc.
 	if run.state == "countdown":
 		var n := ceili(run.countdown - 0.5)
-		var df := UIStyle.font("display")
-		var cs := int(110 * k)
 		var ct := str(n) if n > 0 else "VAI!"
-		canvas.draw_string(df, Vector2(5 * k, vs.y * 0.44 + 5 * k), ct, HORIZONTAL_ALIGNMENT_CENTER, vs.x, cs, Color(0, 0, 0, 0.7))
-		canvas.draw_string(df, Vector2(0, vs.y * 0.44), ct, HORIZONTAL_ALIGNMENT_CENTER, vs.x, cs, UIStyle.YELLOW if n > 0 else UIStyle.TEXT)
+		var cy := vs.y * 0.44
+		if n > 0:
+			var dc := Vector2(vs.x * 0.5, cy - 34 * k)
+			canvas.draw_circle(dc + Vector2(3, 5) * k, 64 * k, Color(0, 0, 0, 0.45))
+			canvas.draw_circle(dc, 64 * k, Letreiro.CROMO)
+			canvas.draw_circle(dc, 58 * k, UIStyle.YELLOW)
+			Letreiro.painted(canvas, Vector2(0, cy + 2 * k), ct, int(84 * k), Letreiro.TINTA, HORIZONTAL_ALIGNMENT_CENTER, vs.x, Color(0, 0, 0, 0.0))
+		else:
+			Letreiro.painted(canvas, Vector2(0, cy), ct, int(96 * k), Letreiro.CREME, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+	# --- End banner: a full-width tin band (yellow done, red failed), painted slab title.
 	if not _banner.is_empty():
 		var bt := vs.y * 0.38
-		var df2 := UIStyle.font("display")
-		if _dz:
-			_plate(Rect2(vs.x * 0.18, bt, vs.x * 0.64, 118 * k), Color(0.05, 0.05, 0.06, 0.9), 0)
-			_stamp(Vector2(vs.x * 0.5, bt + 46 * k), String(_banner.title).to_upper(), int(46 * k), -3.0, UIStyle.P_GOOD if _banner.good else UIStyle.P_STAMP)
-		else:
-			canvas.draw_rect(Rect2(-fr.position.x, bt, fr.position.x * 2 + vs.x, 118 * k), Color(0.05, 0.05, 0.06, 0.82))
-			_stripe_band(-fr.position.x, fr.position.x + vs.x, bt + 118 * k, 3 * k)
-			canvas.draw_string(df2, Vector2(0, bt + 64 * k), String(_banner.title).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, vs.x, int(54 * k), UIStyle.YELLOW if _banner.good else UIStyle.BAD)
-		_text(Vector2(0, bt + 98 * k), _banner.sub, int(18 * k), UIStyle.TEXT, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+		var good: bool = _banner.good
+		var band := Rect2(-fr.position.x - 8 * k, bt, fr.position.x * 2 + vs.x + 16 * k, 118 * k)
+		Letreiro.tin(canvas, band, UIStyle.YELLOW if good else Letreiro.VERMELHO, k, false)
+		Letreiro.painted(canvas, Vector2(0, bt + 66 * k), String(_banner.title).to_upper(), int(50 * k),
+			Letreiro.TINTA if good else Letreiro.CREME, HORIZONTAL_ALIGNMENT_CENTER, vs.x, Color(0, 0, 0, 0.25) if good else Letreiro.TINTA)
+		canvas.draw_string(UIStyle.font("semi"), Vector2(0, bt + 100 * k), _banner.sub, HORIZONTAL_ALIGNMENT_CENTER, vs.x, int(19 * k),
+			Letreiro.TINTA if good else Letreiro.CREME)
 	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 	_xf = Transform2D.IDENTITY
 
@@ -801,16 +801,18 @@ func _draw_tags(vs: Vector2, k: float) -> void:
 			guard += 1
 		placed.append(r)
 		var a: float = g.col.a * (0.8 if far else 1.0)
-		var paper := _dz
-		canvas.draw_rect(r, Color(UIStyle.P_PAPER, 0.88 * a) if paper else Color(0.06, 0.06, 0.07, 0.8 * a))
-		canvas.draw_rect(Rect2(r.position, Vector2((3.0 if paper else 2.0) * k, r.size.y)), Color(g.col, a))
-		canvas.draw_string(font, r.position + Vector2(2.0 * k, fs + 2.0 * k), txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 2.0 * k, fs, Color(UIStyle.P_INK if paper else UIStyle.TEXT, maxf(a, 0.92)))
+		# Letreiro: a small tin plate, police red with cream letters, the rest yellow with ink.
+		var police: bool = g.role in ["police", "hunter"]
+		var tcol := Color(Letreiro.VERMELHO if police else UIStyle.YELLOW, maxf(a, 0.85))
+		Letreiro.tin(canvas, r.grow_individual(2 * k, 1 * k, 2 * k, 1 * k), tcol, k, false)
+		canvas.draw_string(font, r.position + Vector2(0, fs + 2.5 * k), txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, Letreiro.CREME if police else Letreiro.TINTA)
 
 
-## The HUD frame for the "hud_width" setting: 16:9 / 21:9 centred, or the whole screen.
+## The HUD frame for the "hud_width" setting: 16:9 / 21:9 centred, or the whole screen. "auto"
+## (default, Letreiro 2026-12-18) uses 21:9 on ultrawide screens and the full width below that.
 func _frame(vs: Vector2) -> Rect2:
-	var mode := str(Game.settings.get("hud_width", "16:9"))
-	var ar := 16.0 / 9.0 if mode == "16:9" else (21.0 / 9.0 if mode == "21:9" else 99.0)
+	var mode := str(Game.settings.get("hud_width", "auto"))
+	var ar := 16.0 / 9.0 if mode == "16:9" else (21.0 / 9.0 if mode in ["21:9", "auto"] else 99.0)
 	var w := minf(vs.x, vs.y * ar)
 	return Rect2((vs.x - w) * 0.5, 0.0, w, vs.y)
 
@@ -878,90 +880,63 @@ func _gear_text(v: BBVehicle) -> String:
 	return "R" if v.gear == -1 else ("N" if v.gear == 0 else "%dª" % v.gear)
 
 
-## Nitro as slanted segments; pulses when full, glows orange while burning. Under it, the heat
-## line (nitro v2): it climbs while the bottle burns, goes red near the boil, and FERVEU blinks
-## while it's locked out.
-func _draw_nitro(o: Vector2, w: float, h: float, k: float, v: BBVehicle) -> void:
-	if run.director == null:
-		return
-	var nf := clampf(run.director.nitro, 0.0, 1.0)
-	var b: Nitro = v.nitro
-	var heat := b.heat if b else 0.0
-	var boiled := b != null and b.boiled()
-	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
-	var col := UIStyle.YELLOW
-	if boiled:
-		col = RED.lerp(UIStyle.DIM, pulse)
-	elif v.boosting:
-		col = UIStyle.ORANGE.lerp(UIStyle.TEXT, pulse * 0.5)
-	elif nf >= 0.999:
-		col = col.lerp(UIStyle.TEXT, pulse * 0.6)
-	elif nf < Nitro.MIN_LIGHT:
-		col = UIStyle.DIM
-	var n := 10
-	var gap := 3.0 * k
-	var sw := (w - gap * (n - 1)) / n
-	for i in n:
-		var on := nf >= (i + 0.5) / n
-		_plate(Rect2(o.x + i * (sw + gap), o.y, sw, h), col if on else Color(1, 1, 1, 0.14), h * 0.35)
-	if heat > 0.02:
-		var hc := UIStyle.ORANGE.lerp(RED, smoothstep(0.55, 0.85, heat))
-		if heat > 0.8 and not boiled:
-			hc = hc.lerp(UIStyle.TEXT, pulse * 0.6)
-		_plate(Rect2(o.x, o.y + h + 3.0 * k, w * clampf(heat, 0.0, 1.0), 3.0 * k), hc, 0)
-	var label := "FERVEU" if boiled else "NITRO"
-	_text_flat(o + Vector2(0, -6 * k), label, int(13 * k), RED if boiled else (UIStyle.TEXT if nf > 0.05 else UIStyle.DIM))
-	if nf > 0.05:
-		UIGlyph.paint(canvas, o + Vector2(52 * k, -22 * k), "boost", int(18 * k), _xf)
+## Chase-view cluster (Letreiro): a bakelite fascia with a wood strip, the Arauto speedo and the
+## tach (gear on a drum in its face), the same dials the cockpit shows.
+func _draw_cluster(r: Rect2, k: float, v: BBVehicle) -> void:
+	var cv := canvas
+	cv.draw_rect(Rect2(r.position + Vector2(4, 6) * k, r.size), Color(0, 0, 0, 0.35))
+	Letreiro.tin(cv, r, Letreiro.BAQUELITE, k, false, false)
+	var wood := Rect2(r.position.x + 6 * k, r.end.y - 22 * k, r.size.x - 12 * k, 14 * k)
+	cv.draw_rect(wood, Color(0.36, 0.20, 0.10))
+	for i in 5:
+		var y := wood.position.y + 2 * k + i * 2.4 * k
+		cv.draw_line(Vector2(wood.position.x, y), Vector2(wood.end.x, y + 1.0 * k), Color(0.20, 0.10, 0.04, 0.5), 1.0)
+	var sr := 70.0 * k
+	var trr := 54.0 * k
+	var sc := Vector2(r.position.x + 98 * k, r.position.y + 82 * k)
+	var tc := Vector2(r.position.x + 248 * k, r.position.y + 90 * k)
+	Letreiro.dial(cv, sc, sr, _spec_speed, absf(v.kmh()) / _spec_speed.max)
+	Letreiro.dial(cv, tc, trr, _spec_tach(v), v.engine_rpm / float(_spec_tach(v).max), false)
+	Letreiro.drum(cv, Rect2(tc + Vector2(-11 * k, trr * 0.22), Vector2(22 * k, 20 * k)), _gear_drum(v), k, Letreiro.CREME)
+	Letreiro.dial_needle(cv, tc, trr, v.engine_rpm / float(_spec_tach(v).max))
+	Letreiro.drum(cv, Rect2(sc + Vector2(-21 * k, -sr * 0.36), Vector2(42 * k, 11 * k)), "%06d" % int(_odo_km(v)), k, Color(0.12, 0.12, 0.12), Letreiro.CREME)
 
 
-func _draw_speed_compact(br: Vector2, k: float, v: BBVehicle) -> void:
-	var df := UIStyle.font("display")
-	var sp := "%d" % absi(int(v.kmh()))
-	var fs := int(44 * k)
-	var tw := df.get_string_size(sp, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var x0 := br.x - 70 * k - tw
-	if _dz:
-		var pr := Rect2(x0 - 14 * k, br.y - fs * 0.85, br.x - x0 + 18 * k, fs * 1.1)
-		_plate(pr, Color(0.07, 0.07, 0.08, 0.8), 0)
-		canvas.draw_string(df, Vector2(x0, br.y), sp, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UIStyle.P_INK)
-		_text_flat(Vector2(br.x - 58 * k, br.y), _gear_text(v), int(26 * k), UIStyle.P_STAMP)
-		_draw_nitro(Vector2(br.x - 230 * k, br.y - 62 * k), 200 * k, 10 * k, k, v)
-		return
-	canvas.draw_string(df, Vector2(x0 + 3 * k, br.y + 3 * k), sp, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.7))
-	canvas.draw_string(df, Vector2(x0, br.y), sp, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UIStyle.TEXT)
-	_text(Vector2(br.x - 58 * k, br.y), _gear_text(v), int(26 * k), UIStyle.YELLOW)
-	_draw_nitro(Vector2(br.x - 230 * k, br.y - 62 * k), 200 * k, 10 * k, k, v)
+var _spec_speed := Letreiro.spec_speed(200.0)
+var _spec_tach_cache := {}
+func _spec_tach(v: BBVehicle) -> Dictionary:
+	if _spec_tach_cache.is_empty():
+		_spec_tach_cache = Letreiro.spec_tach(v.tuning.redline_rpm, CockpitInterior.TACHO_MAX)
+	return _spec_tach_cache
 
 
-func _draw_speed_dial(c: Vector2, k: float, v: BBVehicle) -> void:
-	var r := 76.0 * k
-	if _dz:
-		canvas.draw_circle(c + Vector2(2, 3) * k, r, Color(0, 0, 0, 0.35))
-		canvas.draw_circle(c, r, Color(UIStyle.P_PAPER, 0.94))
-		canvas.draw_arc(c, r - 4 * k, 0, TAU, 48, Color(UIStyle.P_SOFT, 0.7), 1.0 * k)
-	else:
-		canvas.draw_circle(c, r, Color(0.07, 0.07, 0.08, 0.85))
-	# Rev arc: segments from 7 o'clock round to 2 o'clock; red past 92%.
-	var rpm_f := clampf(v.engine_rpm / v.tuning.redline_rpm, 0.0, 1.0)
-	var n := 18
-	var a0 := deg_to_rad(140.0)
-	var span := deg_to_rad(250.0)
-	for i in n:
-		var t0 := float(i) / n
-		var on := rpm_f >= t0 + 0.5 / n
-		var col: Color = (UIStyle.RED if t0 > 0.85 else UIStyle.YELLOW) if on else Color(1, 1, 1, 0.12)
-		var aa := a0 + span * t0
-		var ab := aa + span / n * 0.72
-		canvas.draw_arc(c, r + 10 * k, aa, ab, 4, col, 10 * k)
-	var df := UIStyle.font("display")
-	var sp := "%d" % absi(int(v.kmh()))
-	var fs := int(48 * k)
-	canvas.draw_string(df, Vector2(c.x - r, c.y + 14 * k), sp, HORIZONTAL_ALIGNMENT_CENTER, r * 2, fs, UIStyle.P_INK if _dz else UIStyle.TEXT)
-	canvas.draw_string(font, Vector2(c.x - r, c.y + 38 * k), "KM/H", HORIZONTAL_ALIGNMENT_CENTER, r * 2, int(13 * k), UIStyle.P_SOFT if _dz else UIStyle.DIM)
-	var df2 := UIStyle.font("display")
-	canvas.draw_string(df2, Vector2(c.x - r, c.y - 30 * k), _gear_text(v), HORIZONTAL_ALIGNMENT_CENTER, r * 2, int(24 * k), UIStyle.P_STAMP if _dz else UIStyle.YELLOW)
-	_draw_nitro(Vector2(c.x - r - 160 * k, c.y + r - 4 * k), 140 * k, 10 * k, k, v)
+func _gear_drum(v: BBVehicle) -> String:
+	return "R" if v.gear == -1 else ("N" if v.gear == 0 else str(v.gear))
+
+
+var _odo := 0.0
+var _odo_base := -1.0
+func _odo_km(v: BBVehicle) -> float:
+	if _odo_base < 0.0:
+		_odo_base = 48000.0 + float(absi(hash(v.model_kind)) % 90000)
+	_odo += absf(v.kmh()) / 3600.0 * get_process_delta_time()
+	return _odo_base + _odo
+
+
+## Chase-view switch box, bottom right: armour plate, a toggle + Dymo + ammo drum per weapon,
+## nitro under its red flip cover. The pad button / key sits by each toggle.
+func _draw_switch_box(vs: Vector2, k: float, v: BBVehicle) -> void:
+	var ws: WeaponSystem = run.gunner.weapons if run.gunner else null
+	var nw := ""
+	if ws == null and run.def and not run.def.weapons_allowed:
+		nw = "Sem armas: no muque" if run.def.type == "pancadaria" else "Sem armas: é pega"
+	var nf := clampf(run.director.nitro, 0.0, 1.0) if run.director else -1.0
+	var data := Letreiro.switch_data(v, ws, nf, nw)
+	var h := 150.0 * k
+	var n: int = data.weapons.size()
+	var w := 20 * k + h * 0.62 + 16 * k + maxf(n, 2.4) * 86 * k + (110 * k if data.has("nitro") else 20 * k)
+	var r := Rect2(vs.x - w - 22 * k, vs.y - h - 20 * k, w, h)
+	Letreiro.switch_box(canvas, r, data, k, true, _xf)
 
 
 ## One mirror pane: the view flipped left-right, plus a chevron over each enemy in it so a
@@ -988,95 +963,106 @@ func _mirror_panel(tex: Texture2D, mc: Camera3D, size: Vector2i, r: Rect2, k: fl
 		_poly(PackedVector2Array([q + Vector2(-cs, -cs * 2.2), q + Vector2(cs, -cs * 2.2), q + Vector2(0, -cs * 0.8)]), ecol)
 
 
-func _armour_col(f: float) -> Color:
-	if f <= 0.0:
-		return Color(0.25, 0.25, 0.25)
-	return Color(0.9, 0.15, 0.1).lerp(Color(0.3, 0.9, 0.3), clampf(f / 100.0, 0.0, 1.0))
-
-
-func _draw_armour(o: Vector2, k: float) -> void:
-	var c: Dictionary = run.player.condition
-	var w := 54.0 * k
-	var h := 100.0 * k
-	var t := 7.0 * k
-	_text_flat(o + Vector2(0, -8 * k), "BLINDAGEM", int(12 * k), UIStyle.DIM)
-	canvas.draw_rect(Rect2(o + Vector2(t, t), Vector2(w - 2 * t, h - 2 * t)), Color(0, 0, 0, 0.5))
-	canvas.draw_rect(Rect2(o, Vector2(w, t)), _armour_col(c.armour_front))
-	canvas.draw_rect(Rect2(o + Vector2(0, h - t), Vector2(w, t)), _armour_col(c.armour_rear))
-	canvas.draw_rect(Rect2(o + Vector2(0, t), Vector2(t, h - 2 * t)), _armour_col(c.armour_left))
-	canvas.draw_rect(Rect2(o + Vector2(w - t, t), Vector2(t, h - 2 * t)), _armour_col(c.armour_right))
-	canvas.draw_rect(Rect2(o + Vector2(w * 0.3, h * 0.3), Vector2(w * 0.4, h * 0.3)), _armour_col(c.armour_top))
-	# Tyres at the four corners: green to red, blinking red on the rim.
-	var tw := 9.0 * k
-	var th := 17.0 * k
-	for id in BBVehicle.WHEEL_IDS:
-		var tc: float = c["tyre_" + id]
-		var tx: float = o.x - tw - 3.0 * k if id.ends_with("l") else o.x + w + 3.0 * k
-		var ty: float = o.y + 8.0 * k if id.begins_with("f") else o.y + h - th - 8.0 * k
-		var tcol := _armour_col(maxf(tc, 1.0))
-		if tc <= 0.0:
-			tcol = RED if fmod(Time.get_ticks_msec() / 200.0, 2.0) < 1.0 else Color(0.3, 0.05, 0.05)
-		elif tc < Tyres.LEAK:
-			tcol = Color(1.0, 0.55, 0.15)
-		canvas.draw_rect(Rect2(tx, ty, tw, th), Color(0.05, 0.05, 0.05, 0.85))
-		canvas.draw_rect(Rect2(tx + 1.5 * k, ty + 1.5 * k, tw - 3 * k, th - 3 * k), tcol)
-	# Chassis and key components.
-	var x := o.x + w + 18 * k
-	var rows := [["Chassi", c.chassis], ["Motor", c.engine], ["Freios", c.brakes],
-		["Pneus", minf(minf(c.tyre_fl, c.tyre_fr), minf(c.tyre_rl, c.tyre_rr))]]
-	var y := o.y + 10 * k
-	for r in rows:
-		_text(Vector2(x, y), r[0], int(12 * k), WHITE)
-		canvas.draw_rect(Rect2(Vector2(x + 52 * k, y - 9 * k), Vector2(60 * k, 7 * k)), Color(0, 0, 0, 0.6))
-		canvas.draw_rect(Rect2(Vector2(x + 52 * k, y - 9 * k), Vector2(60 * k * r[1] / 100.0, 7 * k)), _armour_col(r[1]))
-		y += 22 * k
-
-
+## The map as a page of the Guia de Ruas: cream paper with a block grid, a dark header strip,
+## a chrome binder clip; the route in yellow highlighter, the way to the goal as a red dashed line.
 func _draw_map(rect: Rect2, k: float) -> void:
 	if _map_pts.size() < 2:
 		return
-	_plate(rect.grow(6 * k), Color(0.07, 0.07, 0.08, 0.78), 14 * k)
+	var page := Rect2(rect.position - Vector2(10, 30) * k, rect.size + Vector2(20, 40) * k)
+	Letreiro.paper(canvas, page, Letreiro.PAPEL, k, false, 14)
+	var gstep := 18.0 * k
+	var gx := page.position.x + gstep
+	while gx < page.end.x:
+		canvas.draw_line(Vector2(gx, page.position.y + 22 * k), Vector2(gx, page.end.y), Color(0.55, 0.47, 0.32, 0.18), 1.0)
+		gx += gstep
+	var gy := page.position.y + 22 * k + gstep
+	while gy < page.end.y:
+		canvas.draw_line(Vector2(page.position.x, gy), Vector2(page.end.x, gy), Color(0.55, 0.47, 0.32, 0.18), 1.0)
+		gy += gstep
+	var head := Rect2(page.position, Vector2(page.size.x, 20 * k))
+	canvas.draw_rect(head, Color(0.12, 0.11, 0.10))
+	var folha := 1 + absi(hash(str(run.district.district_id))) % 40 if run.district else 14
+	canvas.draw_string(UIStyle.font("head"), head.position + Vector2(8 * k, 15 * k), "GUIA DE RUAS · RIO · FOLHA %d" % folha,
+		HORIZONTAL_ALIGNMENT_LEFT, head.size.x - 12 * k, int(11 * k), UIStyle.YELLOW)
+	var clip := Rect2(Vector2(page.get_center().x - 22 * k, page.position.y - 7 * k), Vector2(44 * k, 12 * k))
+	canvas.draw_rect(clip, Letreiro.CROMO.darkened(0.2))
+	canvas.draw_rect(Rect2(clip.position, Vector2(clip.size.x, clip.size.y * 0.45)), Letreiro.CROMO.lightened(0.2))
 	var sc := minf(rect.size.x / _map_rect.size.x, rect.size.y / _map_rect.size.y)
 	var off := rect.position + (rect.size - _map_rect.size * sc) * 0.5
 	var to := func(p: Vector2) -> Vector2: return off + (p - _map_rect.position) * sc
 	var pl := PackedVector2Array()
 	for p in _map_pts:
 		pl.append(to.call(p))
+	var hl := Color(UIStyle.YELLOW, 0.75)
+	var ink := Color(0.22, 0.19, 0.15, 0.85)
 	if run.get("zone") != null:
-		# Mission zone (2026-12-07): every street, and the current objective. Radar spec for the UI thread.
 		var seg: PackedVector2Array = run.zone.map_segments()
 		var sp := PackedVector2Array()
 		for p in seg:
 			sp.append(to.call(p))
-		canvas.draw_multiline(sp, Color(0, 0, 0, 0.25 if _dz else 0.6), 5.0 * k)
-		canvas.draw_multiline(sp, UIStyle.P_SOFT if _dz else UIStyle.YELLOW, 2.5 * k)
+		canvas.draw_multiline(sp, ink, 2.2 * k)
 		var zg: Vector3 = run.zone_job.goal_point if run.zone_job else Vector3.INF
 		if _guide_on and _guide_pts.size() >= 2:
 			var gl := PackedVector2Array()
 			for q in _guide_pts:
 				gl.append(to.call(Vector2(q.x, q.z)))
-			canvas.draw_polyline(gl, Color(0, 0, 0, 0.7), 5.0 * k)
-			canvas.draw_polyline(gl, UIStyle.GOOD, 2.5 * k)
+			canvas.draw_polyline(gl, hl, 9.0 * k)
+			_dashed(gl, Letreiro.VERMELHO, 2.6 * k, 7 * k)
 		if zg != Vector3.INF:
-			canvas.draw_circle(to.call(Vector2(zg.x, zg.z)), 5.5 * k, UIStyle.GOOD)
+			_goal_mark(to.call(Vector2(zg.x, zg.z)), k)
 	else:
-		canvas.draw_polyline(pl, Color(0, 0, 0, 0.25 if _dz else 0.6), 6.0 * k)
-		canvas.draw_polyline(pl, UIStyle.P_STAMP if _dz else UIStyle.YELLOW, 3.0 * k)
+		canvas.draw_polyline(pl, hl, 10.0 * k)
+		canvas.draw_polyline(pl, ink, 2.0 * k)
 		var gp := run.district.point_at(run.goal)
-		canvas.draw_circle(to.call(Vector2(gp.x, gp.z)), 4.5 * k, UIStyle.GOOD)
+		_goal_mark(to.call(Vector2(gp.x, gp.z)), k)
 	for e in run.enemies:
 		if is_instance_valid(e) and not e.is_wrecked:
-			var col: Color = _enemy_col(e)
-			canvas.draw_circle(to.call(Vector2(e.global_position.x, e.global_position.z)), 3.5 * k, col)
+			var ep: Vector2 = to.call(Vector2(e.global_position.x, e.global_position.z))
+			canvas.draw_circle(ep, 4.0 * k, Letreiro.TINTA)
+			canvas.draw_circle(ep, 3.0 * k, _enemy_col(e))
+	# You: an orange arrow pointing along the car.
 	var pp := run.player.global_position
 	var pc: Vector2 = to.call(Vector2(pp.x, pp.z))
-	canvas.draw_circle(pc, 6.0 * k, UIStyle.INK)
-	canvas.draw_circle(pc, 4.5 * k, UIStyle.ORANGE)
+	var f3 := -run.player.global_transform.basis.z
+	var fd := Vector2(f3.x, f3.z).normalized() if Vector2(f3.x, f3.z).length() > 0.01 else Vector2.UP
+	var sd := Vector2(-fd.y, fd.x)
+	var tri := PackedVector2Array([pc + fd * 9 * k, pc - fd * 6 * k + sd * 6 * k, pc - fd * 3 * k, pc - fd * 6 * k - sd * 6 * k])
+	var tri_s := PackedVector2Array()
+	for q in tri:
+		tri_s.append(q + Vector2(1.2, 1.6) * k)
+	canvas.draw_colored_polygon(tri_s, Letreiro.TINTA)
+	canvas.draw_colored_polygon(tri, UIStyle.ORANGE)
+
+
+func _goal_mark(p: Vector2, k: float) -> void:
+	# a red ink circle drawn twice by hand, slightly off
+	canvas.draw_arc(p, 6.5 * k, 0.0, TAU, 20, Letreiro.VERMELHO, 2.0 * k, true)
+	canvas.draw_arc(p + Vector2(0.8, -0.6) * k, 7.5 * k, 0.4, TAU - 0.3, 20, Color(Letreiro.VERMELHO, 0.6), 1.4 * k, true)
+	canvas.draw_circle(p, 2.2 * k, Letreiro.VERMELHO)
+
+
+func _dashed(pts: PackedVector2Array, col: Color, w: float, dash: float) -> void:
+	var on := true
+	var left := dash
+	for i in pts.size() - 1:
+		var a := pts[i]
+		var b := pts[i + 1]
+		var seg := b.distance_to(a)
+		var t := 0.0
+		while t < seg:
+			var step := minf(left, seg - t)
+			if on:
+				canvas.draw_line(a.lerp(b, t / seg), a.lerp(b, (t + step) / seg), col, w)
+			t += step
+			left -= step
+			if left <= 0.0:
+				on = not on
+				left = dash
 
 
 # ---------------------------------------------------------------- pause
 
-## UI style picker (F10 / Options): the HUD reads UIStyle every frame; fonts and the pause card
+## Options (text size): the HUD reads UIStyle every frame; fonts and the pause card
 ## are rebuilt here (the card only while it is closed).
 func restyle() -> void:
 	font = UIStyle.font("head")
