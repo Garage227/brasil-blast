@@ -1661,6 +1661,17 @@ func _on_show(tw: Tween) -> void:
 		_held_tweens.append(tw)
 
 
+## A freeze-frame stops the acting too: the cast, and the driver in the cabin car.
+func freeze_people() -> void:
+	for p in _people:
+		if is_instance_valid(p):
+			p.process_mode = Node.PROCESS_MODE_DISABLED
+	if _cockpit and is_instance_valid(_cockpit):
+		for c in _cockpit.get_children():
+			if c.has_meta("cine_driver"):
+				c.process_mode = Node.PROCESS_MODE_DISABLED
+
+
 func board_show() -> void:
 	visible_in_board = true
 	if root and is_instance_valid(root):

@@ -7,7 +7,7 @@ extends Node
 ## --fixed-fps 15) and --from= / --to= (s) draw only that part, so several runs can share a cut.
 ## With Godot's movie writer (--write-movie out.avi --fixed-fps 30) it records the whole cut.
 
-var beat := "abertura_montagem"
+var beat := "abertura_akira"
 var step := 0.0
 var from := 0.0
 var to := 1e9

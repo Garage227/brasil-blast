@@ -348,13 +348,23 @@ def abertura_segments(path=STORY, beat="abertura_akira"):
             mus = kv.get("mus", "groove")
             segs.append({"kind": "card" if mus == "card" else "shot", "bars": int(float(kv.get("bars", 2))), "mus": mus, "cam": ""})
         elif line.startswith("[shot:"):
-            segs.append({"kind": "shot", "bars": int(float(kv.get("bars", 2))), "mus": kv.get("mus", "groove"),
+            segs.append({"kind": "shot", "bars": float(kv.get("bars", 2)), "mus": kv.get("mus", "groove"),
                          "cam": kv.get("cam", "")})
         elif line.startswith("[card:"):
             segs.append({"kind": "card", "bars": int(float(kv.get("bars", 1))), "mus": "card"})
         elif line.startswith("[logo:") and segs:
             segs[-1]["mus"] = "hit"
-    return segs
+    # Inserts shorter than a bar come in groups that fill one: the band plays the whole bar.
+    out = []
+    for sg in segs:
+        if out and out[-1]["bars"] % 1 and sg["kind"] == "shot":
+            out[-1]["bars"] += sg["bars"]
+        else:
+            out.append(sg)
+    for sg in out:
+        assert sg["bars"] % 1 == 0, "short shots must add up to whole bars: %s" % sg
+        sg["bars"] = int(sg["bars"])
+    return out
 
 
 def compose_abertura(beat="abertura_akira"):

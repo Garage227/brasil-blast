@@ -135,12 +135,19 @@ func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionar
 			c.beacon = _beacon(node, i)
 		cars.append(c)
 	# The driver seen through the windscreen on the hood rig (a seated cast figure).
+	# The cabin car is kept from shot to shot: last shot's driver gets out first.
+	if not cars.is_empty() and share == null:
+		for old in (cars[0].node as Node3D).get_children():
+			if old.has_meta("cine_driver"):
+				old.visible = false
+				old.queue_free()
 	var drv := str(kv.get("driver", ""))
 	if drv != "" and not cars.is_empty() and rig != "cockpit":
 		var spec := PeopleCast.by_id(drv)
 		if not spec.is_empty():
 			var fig := PeopleKit.build(spec, "D", "drive")
 			var host: Node3D = cars[0].node
+			fig.set_meta("cine_driver", true)
 			host.add_child(fig)
 			var base := Vector3(-0.38, float(kv.get("seat_y", 0.36)), float(kv.get("seat_z", 0.32)))
 			if host is BBVehicle:
@@ -156,6 +163,7 @@ func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionar
 				glow.omni_range = 1.6
 				glow.omni_attenuation = 0.7
 				glow.light_cull_mask = DRIVER_LAYER
+				glow.set_meta("cine_driver", true)
 				host.add_child(glow)
 				glow.position = base + Vector3(0.32, 0.62, -0.62)
 			# Hands on the wheel, glances, breathing (idle_motion plays "drive" for a seated figure).

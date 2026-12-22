@@ -33,6 +33,7 @@ var _vo_done := false
 var _bg: ColorRect
 var _stage: StoryStage
 const _BG := preload("res://core/bg_build.gd")
+const _GPU := preload("res://art/people/people_gpu.gd")
 const _BOARD := preload("res://ui/panel_board.gd")
 var _board: Control = null         ## the split screen of a beat with [panels: ...] (ui/panel_board.gd)
 var _bg_live := false        ## this opening started background builds (core/bg_build.gd)
@@ -214,14 +215,15 @@ func _gate() -> bool:
 func _prebuild_live(list: String) -> void:
 	await get_tree().process_frame
 	var items := list.split(",", false)
-	var now := 1
+	var now := int(beat.steps.filter(func(x): return x.op == "cine")[0].kv.get("now", 1))
 	if _board:
-		now = int(beat.steps.filter(func(x): return x.op == "cine")[0].kv.get("now", 1))
 		if step_clock > 0.0:
 			now = items.size()         # frame-by-frame review: nothing races the clock
 		_board.build_hosts(items, now)
 	elif is_instance_valid(_stage) and not items.is_empty():
-		_stage.prebuild(items[0])
+		if step_clock > 0.0:
+			now = items.size()
+		_stage.prebuild(",".join(items.slice(0, now)))
 	var q := []
 	for i in range(now, items.size()):
 		var did := items[i].get_slice(":", 0)
@@ -233,9 +235,9 @@ func _prebuild_live(list: String) -> void:
 		if def and def.layout == "":
 			run_key = "run:" + def.district
 			q.append([run_key, def.district])
-		# First in line: it needs one long still, the paints fit in what is left.
+		# First in line: it needs one long still (the Major's card), the paints fit in the short ones.
 		var tree := get_tree()
-		_BG.job(func(): LC.build_held(tree), 1.6, func(): return run_key == "" or not _BG.pending(run_key))
+		_BG.job(func(): LC.build_held(tree), 2.6, func(): return run_key == "" or not _BG.pending(run_key))
 		if def:
 			for j in RunController.paint_jobs(def):
 				var model: String = j[0]
@@ -417,10 +419,18 @@ func _exec(st: Dictionary) -> bool:
 						_waiting = "bg"
 						_bg_wait_stage(bg_key)
 						return true
+					# The cast is built on this thread: never while the worker is building a crowd.
+					if _bg_live and not _GPU.main_enter():
+						_pc -= 1
+						_wait_until = 0.0
+						_waiting = "cine"
+						return true
 					var len_s := float(st.kv.get("bars", 2.0)) * _bar
 					st.kv["dur"] = len_s
 					_overlay_clear()
 					_shot(st)
+					if _bg_live:
+						_GPU.main_leave()
 					if _stage:
 						_stage.visible = true
 					_segment(float(st.kv.get("bars", 2.0)))
@@ -457,6 +467,7 @@ func _exec(st: Dictionary) -> bool:
 				return true
 			if _stage:
 				_stage.frozen = true
+				_stage.freeze_people()
 				if _stage.rig:
 					_stage.rig.stop_audio()
 			if not _skipping:
@@ -470,7 +481,7 @@ func _exec(st: Dictionary) -> bool:
 				_card(st)
 				_waiting = ""
 				_segment(float(st.kv.get("bars", 1.0)))
-				_bg_window()
+				_bg_window(0.25)         # the flash and the name land first
 				return false
 			_card(st)
 			return true
@@ -539,6 +550,8 @@ func _process(delta: float) -> void:
 			dip.z_index = 6
 			add_child(dip)
 			create_tween().tween_property(dip, "color:a", 1.0, 0.4)
+		if _bg_live and _waiting == "cine" and _seg_end - _now() < 0.8 and _pc < beat.steps.size() and beat.steps[_pc].op == "shot" and not _BG.is_idle():
+			_GPU.main_waits = true       # the worker finishes the person it is on, then lets the cut through
 		if _waiting in ["cine", "cine_end"] and _now() >= _wait_until:
 			if _waiting == "cine_end":
 				_finish()
@@ -599,6 +612,7 @@ func _advance() -> void:
 func _skip() -> void:
 	if _waiting == "choice":
 		return
+	_GPU.main_waits = false
 	_vo.stop()
 	_overlay_clear()
 	_skipping = true
@@ -615,6 +629,7 @@ func _finish() -> void:
 	if not is_inside_tree() or _waiting == "done":
 		return
 	_waiting = "done"
+	_GPU.main_waits = false
 	if _board:
 		_board.stop_audio()
 	if _stage and is_instance_valid(_stage) and _stage.rig and is_instance_valid(_stage.rig):
@@ -1042,6 +1057,8 @@ func _card(st: Dictionary) -> void:
 	t.add_theme_font_override("font", UIStyle.font("display"))
 	t.add_theme_color_override("font_outline_color", Color.BLACK)
 	t.add_theme_constant_override("outline_size", 12)
+	if str(st.kv.get("pos", "")).ends_with("r"):
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	vb.add_child(t)
 	if st.sub != "":
 		# The dry line on a strip of typed paper, Dossiê style.

@@ -101,7 +101,7 @@ into whatever job comes next).
 
 ## Split-screen cutscenes (panels)
 
-Used by the opening (`abertura_montagem`). Only in a cine beat (`[cine: bpm=120 now=2 prebuild=...]`).
+Switched off in the game (Daniel 2026-12-22: the boxes don't work); `abertura_montagem` keeps the only example, on `manual`. Only in a cine beat (`[cine: bpm=120 now=2 prebuild=...]`).
 Rule: panels show things happening at the same time, the full frame belongs to Chico.
 
 | Directive | What it does |
@@ -115,14 +115,13 @@ Rule: panels show things happening at the same time, the full frame belongs to C
 | `[close: id t=8]`, `[close: all t=0]` | Closes panels |
 | `[sfx: shift t=4 db=-8]`, `[credit: ... \| t=4 x=60 y=12]` | On the beat; a credit's place in % of the picture |
 
-Shots made for panels: `cam=portrait who= dist= deg= eye= look= lens= key=1`, `cam=walk` (the lens backs away from
+Shots made for it that work full frame (the opening uses them): `cam=portrait who= dist= deg= eye= look= lens= key=1`, `cam=walk` (the lens backs away from
 someone walking; `faixa="TEXT@metres"` hangs a banner, `muro="TEXT@metres"` paints a hoarding, `tail=car` follows them),
 `cam=insert on=tape|plate|gun|mask`, `campos=right/up/forward camlook=...` for an exact camera,
 `acts=who:clip@seconds,who:turn-40@3`, `lamps=seconds` (headlamps come on).
 
 If segments change, render the score again: `python3 tools/make_music.py SF2 montagem`. To see it frame by frame:
-`tools/cine_shots.tscn` with `--step=24 --from= --to=`. To go back to the previous opening, delete the `replaces:` line of
-`abertura_montagem` and set its `on:` to `manual`.
+`tools/cine_shots.tscn` with `--step=24 --from= --to=`.
 
 ## Radio and DJ beats
 
