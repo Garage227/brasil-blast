@@ -14,6 +14,7 @@ const KIND_NAMES := {"paint": "Pintura", "plate": "Placa", "charm": "Retrovisor"
 ## {"tier": n}; {"career_done": true}; {"owned": n} weapons owned.
 const ITEMS := {
 	# Paint (the hero Opala only, 2026-12-18): the SS in blue with black stripes, the Standard in copper.
+	"paint_laranja": {"kind": "paint", "name": "Laranja Ventania, faixas pretas", "unlock": {}},
 	"paint_azul": {"kind": "paint", "name": "Azul SS, faixas pretas", "unlock": {}},
 	"paint_cobre": {"kind": "paint", "name": "Cobre (Standard)", "unlock": {}},
 	"paint_cobre_metal": {"kind": "paint", "name": "Cobre metálico", "unlock": {}},
@@ -69,7 +70,7 @@ const ITEMS := {
 ## Kinds only the hero car offers.
 const HERO_ONLY := ["paint"]
 
-const DEFAULTS := {"paint": "paint_azul", "plate": "plate_stock", "charm": "charm_figa", "mascot": "mascot_none", "decal": "decal_none",
+const DEFAULTS := {"paint": "paint_laranja", "plate": "plate_stock", "charm": "charm_figa", "mascot": "mascot_none", "decal": "decal_none",
 	"aero_front": "front_none", "aero_rear": "rear_none", "aero_hood": "hood_none", "aero_window": "window_none"}
 
 const STAT_LINES := {"jobs": "Termine %d trampos", "pegas": "Ganhe %d pega(s)", "side_jobs": "Termine %d bicos (Pancadaria)",

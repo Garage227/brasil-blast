@@ -29,6 +29,35 @@ static var _cache := {}
 ## A merged, skinned person with its clips baked. Cached by spec name, pose, detail and clip set.
 ## The mesh's meta "clips" maps clip -> Vector3(first row, frames, loop 1/0).
 static func mesh(spec: Dictionary, pose := "stand", lite := true, clips := CROWD) -> ArrayMesh:
+	if OS.get_thread_caller_id() == OS.get_main_thread_id():
+		return _mesh(spec, pose, lite, clips)
+	# A district building on the worker (core/bg_build.gd): one person at a time, and never while the
+	# main thread is dressing a cutscene (the kit's detail switch and caches are shared).
+	while main_waits and not District.abort_detached:
+		OS.delay_msec(2)
+	gate.lock()
+	var m := _mesh(spec, pose, lite, clips)
+	gate.unlock()
+	return m
+
+
+## Held while people are built off the main thread. The main thread only ever try_lock()s it: a
+## worker's rendering calls wait for the main thread's frame, so blocking there would deadlock.
+static var gate := Mutex.new()
+static var main_waits := false
+
+
+## Main thread, before building people while a worker may be: false means try again next frame.
+static func main_enter() -> bool:
+	main_waits = not gate.try_lock()
+	return not main_waits
+
+
+static func main_leave() -> void:
+	gate.unlock()
+
+
+static func _mesh(spec: Dictionary, pose: String, lite: bool, clips: Dictionary) -> ArrayMesh:
 	var key := "%s|%s|%s|%s|%s" % [spec.get("name", "?"), pose, lite, clips.keys(), str(spec.get("top_col", ""))]
 	if _cache.has(key):
 		return _cache[key]

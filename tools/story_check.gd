@@ -13,14 +13,15 @@ const EVENTS := ["wait", "wait_half", "alarm_early", "escape", "crew_hit", "stag
 	"pickup", "loaded", "alarm", "crane", "reveal", "surprise"]   # zone jobs (mission/zone_job.gd)
 const SHOT_KEYS := ["district", "tod", "weather", "at", "cam", "move", "cars", "burn", "people", "landmark", "fov", "time", "img", "left", "right", "wear",
 	"chase", "speed", "gap", "on", "driver", "park", "bars", "mus", "shake", "pass", "seat_y", "seat_z",
-	"lens", "zoom", "cover", "who", "single", "block", "spot", "hold", "car", "from", "to", "face", "gun_h", "prop", "focus"]   # 2026-12-08 coverage/lens kit
+	"lens", "zoom", "campos", "camlook", "cover", "who", "single", "block", "spot", "hold", "car", "from", "to", "face", "gun_h", "prop", "focus",
+	"t", "r", "open", "with", "main", "dist", "deg", "eye", "look", "acts", "poses", "lamps", "tail", "tail_in", "tail_gap", "walk", "lat", "faixa", "muro", "cabin", "weave", "aim", "key", "in"]   # 2026-12-08 coverage/lens kit
 const TODS := ["noon", "dusk", "night", "dawn", "sunrise", "day"]
 const WEATHERS := ["clear", "overcast", "rain", "storm"]
 const CAMS := ["wide", "low", "side", "front", "sky", "skyline", "cockpit", "close",
 	"heli", "bumper", "track", "chase", "hood", "passby", "across", "ground",
-	"single", "insert", "phone", "behind"]   # the last row: chase= rigs (ui/cine_rig.gd)
+	"single", "insert", "phone", "behind", "portrait", "walk", "passenger", "orelhao", "orelhao_wide"]   # the last row: chase= rigs (ui/cine_rig.gd)
 const MOVES := ["none", "push", "pull", "pan", "orbit", "rise", "zoom", "zoomout"]
-const ENEMY_KINDS := ["sedan", "pickup", "van", "blindado", "patrol", "wagon", "rival", "coupe", "besouro", "police"]
+const ENEMY_KINDS := ["sedan", "pickup", "van", "blindado", "patrol", "wagon", "rival", "coupe", "besouro", "police", "police_sedan"]
 const LINE_MAX := 220
 
 var errors: Array = []
@@ -84,6 +85,7 @@ func check() -> Dictionary:
 		if b.kind == "dj":
 			if b.station != "" and not CarRadio.stations.has(b.station):
 				errors.append("%s: estação '%s' não existe (use: %s)" % [at, b.station, ", ".join(CarRadio.stations.keys())])
+		var pan_bars := -1.0
 		for st in b.steps:
 			var sat := "%s:%d (%s)" % [b.file, st.get("line", b.line), id]
 			if b.kind in ["radio", "dj"] and not st.op in ["line", "wait", "set", "clear", "music", "tape"]:
@@ -120,6 +122,10 @@ func check() -> Dictionary:
 						errors.append("%s: música '%s' não está em data/story/music.json" % [sat, st.cue])
 				"shot":
 					_check_shot(st, sat)
+				"panels":
+					pan_bars = float(st.kv.get("bars", 2.0))
+				"panel", "move", "close", "hold", "name":
+					_check_panel(st, sat, b, pan_bars)
 				"sfx":
 					if Sfx.stream(st.name) == null:
 						errors.append("%s: som '%s' não existe em audio/" % [sat, st.name])
@@ -154,6 +160,29 @@ func _read_term(t: String, into: Dictionary) -> void:
 	if t in ["playtest", "quick"]:
 		return
 	into[t] = true
+
+
+## Split screen: every panel command names a panel that exists, on a beat its segment has, on screen.
+func _check_panel(st: Dictionary, at: String, b: Dictionary, bars: float) -> void:
+	if bars < 0.0:
+		errors.append("%s: [%s] antes do primeiro [panels: bars=N]" % [at, st.op])
+	var t := float(st.kv.get("t", 0.0))
+	if t < 0.0 or t > bars * 4.0:
+		errors.append("%s: [%s] t=%s fora do trecho (0 a %d tempos)" % [at, st.op, t, int(bars * 4.0)])
+	var ids: Array = b.steps.filter(func(x): return x.op == "panel").map(func(x): return x.args[0])
+	var id: String = str(st.kv.get("in", "")) if st.op == "name" else str(st.args[0])
+	if not id in ids and not (st.op == "close" and id == "all"):
+		errors.append("%s: [%s] painel '%s' não existe neste beat" % [at, st.op, id])
+	if st.op == "panel" and ids.count(id) > 1:
+		errors.append("%s: painel '%s' repetido" % [at, id])
+	if st.op == "panel" and st.kv.has("with") and not st.kv.with in ids:
+		errors.append("%s: with=%s não existe" % [at, st.kv.with])
+	if st.op in ["panel", "move"]:
+		var r := str(st.kv.get("r", "")).split_floats(",")
+		if r.size() != 4 or r[0] < 0 or r[1] < 0 or r[2] <= 0 or r[3] <= 0 or r[0] + r[2] > 100.1 or r[1] + r[3] > 100.1:
+			errors.append("%s: [%s] r=x,y,largura,altura em %% do quadro" % [at, st.op])
+	if st.op == "panel":
+		_check_shot({"mode": "stage", "kv": st.kv}, at)
 
 
 func _check_shot(st: Dictionary, at: String) -> void:

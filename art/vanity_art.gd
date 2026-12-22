@@ -239,20 +239,30 @@ static func _plates(v: BBVehicle, model: MeshInstance3D, spec: Dictionary, body:
 			pw = maxf(float(r.w) * model.scale.x + 0.02, 0.40)
 			ph = maxf(float(r.h) + 0.02, 0.13)
 			c = (hit[0] as Vector3) + n * 0.012
-		var mb := CarParts.MB.new()
-		var x := Vector3.RIGHT
-		var up := Vector3.UP
-		_slab(mb, LoftCar.solid(Color(0.10, 0.10, 0.09)), c - n * 0.004, x, up, n, pw + 0.012, ph + 0.012, 0.008)
-		_slab(mb, LoftCar.solid(PLATE_YELLOW.lightened(0.05)), c, x, up, n, pw, ph, 0.006)
-		_slab(mb, LoftCar.solid(Color(0.10, 0.10, 0.09)), c + up * (ph * 0.5 - 0.024) + n * 0.0035, x, up, n, pw - 0.02, 0.003, 0.001)   # strip rule
-		for sx: float in [-1.0, 1.0]:
-			GunArt.tube(mb, LoftCar.solid(Color(0.75, 0.75, 0.72), PixelPaint.CHROME), c + x * sx * (pw * 0.5 - 0.025) + up * (ph * 0.5 - 0.012), c + x * sx * (pw * 0.5 - 0.025) + up * (ph * 0.5 - 0.012) + n * 0.006, 0.006, 0.006, 6)
-		var pm := GunArt.node(mb, "Plate")
-		v.add_child(pm)
-		var ink := Color(0.06, 0.06, 0.06)
-		var face := c + n * 0.0035
-		_text(pm, reg, face - up * 0.012, n, ph * 0.56, ink, "head")
-		_text(pm, "RIO DE JANEIRO", face + up * (ph * 0.5 - 0.013), n, ph * 0.13, ink, "semi")
+		_plate(v, reg, c, n, pw, ph)
+
+
+## One plate, facing n.
+static func _plate(v: Node3D, reg: String, c: Vector3, n: Vector3, pw := 0.40, ph := 0.13) -> void:
+	var mb := CarParts.MB.new()
+	var x := Vector3.RIGHT
+	var up := Vector3.UP
+	_slab(mb, LoftCar.solid(Color(0.10, 0.10, 0.09)), c - n * 0.004, x, up, n, pw + 0.012, ph + 0.012, 0.008)
+	_slab(mb, LoftCar.solid(PLATE_YELLOW.lightened(0.05)), c, x, up, n, pw, ph, 0.006)
+	_slab(mb, LoftCar.solid(Color(0.10, 0.10, 0.09)), c + up * (ph * 0.5 - 0.024) + n * 0.0035, x, up, n, pw - 0.02, 0.003, 0.001)   # strip rule
+	for sx: float in [-1.0, 1.0]:
+		GunArt.tube(mb, LoftCar.solid(Color(0.75, 0.75, 0.72), PixelPaint.CHROME), c + x * sx * (pw * 0.5 - 0.025) + up * (ph * 0.5 - 0.012), c + x * sx * (pw * 0.5 - 0.025) + up * (ph * 0.5 - 0.012) + n * 0.006, 0.006, 0.006, 6)
+	var pm := GunArt.node(mb, "Plate")
+	v.add_child(pm)
+	var ink := Color(0.06, 0.06, 0.06)
+	var face := c + n * 0.0035
+	_text(pm, reg, face - up * 0.012, n, ph * 0.56, ink, "head")
+	_text(pm, "RIO DE JANEIRO", face + up * (ph * 0.5 - 0.013), n, ph * 0.13, ink, "semi")
+
+
+## The hero Opala's rear plate on a display car (cutscenes: display cars carry no vanity kit).
+static func display_plate(car: Node3D, model: Node3D, reg: String) -> void:
+	_plate(car, reg, model.transform * _OPALA.PLATE_REAR, Vector3.BACK)
 
 
 ## A thin box centred on `c`, spanned by x and up, `d` deep along n.
