@@ -12,28 +12,45 @@ on: prologue
 replaces: abertura_aterro
 title: Rio de Janeiro, 1974
 note: Akira. A abertura apresenta a cidade e as facções enquanto o Chico corre. Uma linha por dono de território. Cor de noite: sódio laranja, neon, farol. Narra o Juca, em retrospecto (Cidade de Deus).
-note: Créditos de abertura de filme brasileiro dos anos 70 (Daniel 2026-12-09, substituem os créditos de piada): um por plano, no canto longe de rosto e do carro. Elenco inventado; o crédito de ator cai no plano do personagem quando ele aparece.
-note: Montagem v2 (2026-12-08): perseguição de verdade, cortada no compasso da trilha "abertura" (120 bpm, 1 compasso = 2 s). Bullitt (câmera de lado, no para-choque), Vanishing Point (helicóptero), Drive e Baby Driver (passagem com chicote, câmera de lado, cockpit), Cidade de Deus (congela e apresenta). bars= é a duração de cada plano; tools/make_music.py lê esta lista e escreve a trilha em cima dela.
-[cine: bpm=120 prebuild=aterro:night:clear:hero_coupe,lapa:night,porto:night]
+note: Montagem v3 (Daniel 2026-12-22: a abertura antiga com os planos novos do Chico, no espírito de Baby Driver, sem quadros). Primeiro quem ele é, no passo da música: o passeio, a placa, a metralhadora, a fita. A fita entra e a banda explode: a perseguição antiga começa. No fim, silêncio do Major, a cara do Chico, e a cabine vira o jogo.
+note: Créditos de abertura de filme brasileiro dos anos 70: um por plano, no canto longe de rosto e do carro, e no passeio pintados na rua. Elenco inventado; o crédito de ator cai no plano do personagem quando ele aparece.
+note: 120 bpm, 1 compasso = 2 s. Bullitt (câmera de lado, no para-choque), Vanishing Point (helicóptero), Drive e Baby Driver (passagem com chicote, cockpit, passo no compasso), Cidade de Deus (congela e apresenta). bars= é a duração de cada plano (0.5 = meio compasso, sempre aos pares); tools/make_music.py lê esta lista e escreve a trilha em cima dela.
+[cine: bpm=120 now=2 prebuild=lapa:night,oficina:night,aterro:night:clear:hero_coupe,porto:night]
 [letterbox: on]
 [music: abertura]
-[shot: stage district=aterro tod=night cam=heli chase=hero_coupe,viuva_negra,police_sedan,police_sedan at=200 speed=125 bars=4 mus=intro]
-[credit: Um filme de | Daniel Monastero | bars=4 pos=tl]
-> Rio de Janeiro, 1974. Asfalto novo, ponte nova, túnel novo. E cada pedaço de rua com dono.
-[shot: stage district=aterro tod=night cam=ground chase=hero_coupe,viuva_negra,police_sedan,police_sedan at=478 speed=130 bars=1 mus=intro]
-[credit: Estrelando | Celso Varanda | bars=1 pos=tr]
-[shot: stage district=aterro tod=night cam=bumper chase=hero_coupe,viuva_negra,police_sedan,police_sedan at=550 speed=130 bars=1 mus=intro]
-[credit: Com | Dalva Moreno | bars=1 pos=tl]
+
+# 1. Quem ele é (0:00)
+[shot: stage district=lapa tod=night at=228 people=chico cam=walk walk=1.45 lat=-9 lens=35 faixa="ESTRELANDO/CELSO VARANDA@-3" bars=3 mus=fita]
+[credit: Um filme de | Daniel Monastero | bars=2 pos=tl]
+Juca: Esse aí é o meu irmão. Na rua ele era uma brasa. Em casa ele era o que comia primeiro.
+[shot: stage district=lapa tod=night at=410 people=sonia cars=besouro cam=portrait dist=2.4 deg=25 eye=1.5 look=1.45 acts=sonia:wave bars=1 mus=passeio]
+[credit: Com | Dalva Moreno | bars=1 pos=tr]
+[shot: stage district=lapa tod=night at=238 people=chico cam=walk walk=1.45 lat=-9 lens=40 tail=viuva_negra tail_in=-4 tail_gap=10 muro="COM  RICARDO ALENCAR@4" bars=2 mus=passeio]
+[shot: stage district=oficina tod=night cam=wide campos=0.4/1.5/-5.0 camlook=-0.5/1.2/-1.2 lens=35 face=cam cover=off cars=hero_coupe people=seu_dito,chico,lia poses=stand,stand,lean acts=seu_dito:point_at,chico:shrug@0.2 time=4 bars=1 mus=passeio]
+[shot: stage district=oficina tod=night cam=insert on=plate cars=hero_coupe time=2.5 bars=0.5 mus=passeio]
+[shot: stage district=oficina tod=night cam=insert on=gun cars=hero_coupe time=2.5 bars=0.5 mus=passeio]
+[shot: stage district=oficina tod=night cam=insert on=tape in=0.7 time=2.5 bars=1 mus=apaga]
+[sfx: tape_in db=-2]
+[shot: stage district=aterro tod=night cam=passenger fov=34 aim=0.63 chase=hero_coupe,viuva_negra,police_sedan,police_sedan at=560 speed=130 driver=chico bars=1 mus=drop]
+[freeze]
+[card: Chico Ventania. | bars=1 pos=br]
+
+# 2. O Rio numa perseguição (0:22)
 [shot: stage district=aterro tod=night cam=track chase=hero_coupe,viuva_negra,police_sedan,police_sedan at=622 speed=130 bars=2 mus=hit]
 [logo: Brasil Blast | bars=2]
-[shot: stage district=lapa tod=night cam=across chase=hero_coupe,viuva_negra,police_sedan at=250 speed=115 people=bigode park=sedan:#1e8a4a,wagon:#e0609a prop=banca pass=0.3 bars=3]
+[shot: stage district=aterro tod=night cam=heli chase=hero_coupe,viuva_negra,police_sedan,police_sedan at=268 speed=125 bars=3 mus=drop]
+> Rio de Janeiro, 1974. Asfalto novo, ponte nova, túnel novo. E cada pedaço de rua com dono.
+[shot: stage district=aterro tod=night cam=ground chase=hero_coupe,viuva_negra,police_sedan,police_sedan at=478 speed=130 bars=1 mus=drop]
+[shot: stage district=lapa tod=night cam=across chase=hero_coupe,viuva_negra,police_sedan at=250 speed=115 people=bigode park=sedan:#1e8a4a,wagon:#e0609a prop=banca pass=0.4 bars=2]
 [credit: Participação especial | Wilson Grilo | bars=2 pos=tr]
 Juca: O bicho é do Bigode. Ele paga por cabeça e nunca esquece um rosto. O que é um problema pra quem tem um gêmeo.
+[shot: stage district=lapa tod=night at=254 people=bigode cars=sedan:#1e8a4a cam=portrait dist=2.4 deg=25 eye=1.5 look=1.42 acts=bigode:smoke bars=1]
 [freeze]
 [card: O Bigode. | bars=1]
-[shot: stage district=lapa tod=night cam=passby chase=hero_coupe,viuva_negra,police_sedan at=520 speed=120 people=mestre_surdo park=truck:#1a1a1c prop=paredao pass=0.35 bars=3]
+[shot: stage district=lapa tod=night cam=passby chase=hero_coupe,viuva_negra,police_sedan at=520 speed=120 people=mestre_surdo park=truck:#1a1a1c prop=paredao pass=0.65 acts=mestre_surdo:dance bars=2]
 [credit: Com | Edson Batuque | bars=2 pos=tr]
 Juca: O sábado é do Trovão Black. Quando a equipe liga as caixas de som, a Lapa inteira treme e a polícia finge que é trovoada.
+[shot: stage district=lapa tod=night at=524 people=mestre_surdo cam=portrait dist=2.3 deg=-15 eye=1.2 look=1.5 lens=60 acts=mestre_surdo:dance bars=1]
 [freeze]
 [card: Trovão Black. | bars=1]
 [shot: stage district=porto tod=night cam=track chase=hero_coupe,viuva_negra,police_sedan,police_sedan,police_sedan at=300 speed=125 on=2 bars=2]
@@ -41,33 +58,33 @@ Juca: O sábado é do Trovão Black. Quando a equipe liga as caixas de som, a La
 Juca: A madrugada é da Rádio PX. Cana de farda e cana sem placa. As sem placa são as que tu tem que temer.
 [shot: stage district=porto tod=night cam=heli chase=hero_coupe,viuva_negra,police_sedan,police_sedan,police_sedan at=439 speed=125 bars=1]
 [credit: Com | Teresa Amaral | bars=1 pos=tl]
+
+# 3. O dono do resto (0:56)
 [shot: stage district=porto tod=night cam=across chase=hero_coupe,viuva_negra,police_sedan,police_sedan at=508 speed=120 people=major_sousa park=blindado pass=0.3 bars=2 mus=break]
 [credit: e, como o Major Sousa | Hugo Monteverde | bars=2 pos=tl]
 Juca: E o resto é do Major. Ninguém nunca viu ele gritar. Ninguém nunca viu ele perder.
-[shot: stage district=porto tod=night cam=single who=major_sousa lens=85 at=549 cars=blindado people=major_sousa bars=1]
+[shot: stage district=porto tod=night at=640 cars=blindado people=major_sousa cam=portrait dist=2.4 deg=15 eye=1.35 look=1.5 lens=85 bars=1 mus=break]
 [freeze]
 [card: Este é o Major Sousa. | Segunda Seção do Comando Militar do Leste. Prende a muamba do porto de manhã e revende de noite. A Viúva Negra é o único carro preto que a polícia não para. | who=major_sousa | bars=3]
-[shot: stage district=aterro tod=night cam=bumper chase=hero_coupe,viuva_negra,police_sedan at=900 speed=125 bars=3]
+
+# 4. Pé na tábua (1:08): a cabine vira o jogo
+[shot: stage district=aterro tod=night cam=passenger fov=40 aim=0.63 chase=hero_coupe,viuva_negra,police_sedan at=900 speed=125 driver=chico bars=2 mus=break]
 [credit: Com | Iolanda Prates e Nelson Bastos | bars=2 pos=tr]
-Juca: E esse aí é o meu irmão. Chico Ventania. Na rua ele era uma brasa. Em casa ele era o que comia primeiro.
-[freeze]
-[card: Chico Ventania. | bars=1]
-[shot: stage district=aterro tod=night cam=cockpit chase=hero_coupe,viuva_negra,police_sedan at=1108 speed=125 bars=3 mus=drop]
-[credit: Com | Ricardo Alencar e Didi Ramalho | bars=3 pos=tr]
-Chico Ventania: Motor envenenado, blindagem, foguete e mina. Ganhei o pega do Major, e o homem não paga aposta: manda buscar.
-[shot: stage district=aterro tod=night cam=chase chase=hero_coupe,viuva_negra,police_sedan at=1316 speed=135 bars=2 mus=drop]
+[shot: stage district=aterro tod=night cam=chase chase=hero_coupe,viuva_negra,police_sedan at=970 speed=135 bars=2 mus=drop]
 [credit: Escrito e dirigido por | Daniel Monastero | bars=2 pos=tl]
+Chico Ventania: Motor envenenado, blindagem, foguete e mina. Ganhei o pega do Major, e o homem não paga aposta: manda buscar.
+[shot: stage district=aterro tod=night cam=cockpit chase=hero_coupe,viuva_negra,police_sedan at=1108 speed=125 bars=3 mus=drop]
 Chico Ventania: Até o túnel ninguém me pega. Pé na tábua, Ventania.
 [letterbox: off]
 
 # ================================================================ a abertura em tela dividida (2026-12-22)
 
 === abertura_montagem
-on: prologue
-replaces: abertura_akira
+on: manual
+note: DESLIGADA (Daniel 2026-12-22: os quadros não funcionam). Fica no arquivo; os planos novos do Chico foram para abertura_akira.
 title: Rio de Janeiro, 1974
 note: Tela dividida no estilo de The Invite, sentimento e apresentação de personagem de Baby Driver (Daniel 2026-12-21, aprovado 2026-12-22). Plano: "Brasil Blast: split-screen opening plan". Regra: painel é ação paralela, quadro inteiro é o Chico. Cinco movimentos: a fita, o passeio, o cerco, a corrida, a entrega.
-note: PROVISÓRIO: falas, nomes e créditos. O Daniel escreve o texto final. Para voltar à abertura anterior, apague a linha replaces acima e mude o on: deste beat para manual.
+note: PROVISÓRIO: falas, nomes e créditos. O Daniel escreve o texto final. 
 note: t= conta em tempos do trecho (120 bpm: 4 tempos = 1 compasso = 2 s); r= é esquerda,topo,largura,altura em % do quadro. A trilha sai desta lista: python3 tools/make_music.py SF2 montagem.
 [cine: bpm=120 now=2 prebuild=lapa:night,oficina:night,porto:night,aterro:night:clear:hero_coupe]
 [letterbox: on]

@@ -14,7 +14,7 @@ Gerado por tools/story_check.tscn. Um beat por linha: gatilho, tipo, condições
 | debt_missed:1 | conta_atrasada_1 | phone |  | campanha/00_abertura.story:24 | Seu Dito: Juca, a parcela venceu e eu não vi a cor do dinheiro. Juros de dez por |
 | debt_missed:2 | conta_atrasada_2 | phone |  | campanha/00_abertura.story:31 | Seu Dito: Outra parcela, garoto? O teu irmão pelo menos pagava atrasado. Tá na p |
 | debt_missed:3 | conta_atrasada_3 | phone |  | campanha/00_abertura.story:38 | Seu Dito: Eu não tomo carro de ninguém, Juca. Mas não respondo pelo Tonhão. Paga |
-| debt_paid | conta_zerada_major | phone |  | roteiro/01_abertura.story:249 | Seu Dito: Conta zerada, papo firme. Quem diria, o gêmeo gordinho do Ventania hon |
+| debt_paid | conta_zerada_major | phone |  | roteiro/01_abertura.story:266 | Seu Dito: Conta zerada, papo firme. Quem diria, o gêmeo gordinho do Ventania hon |
 | hub | o_plano | scene | plano_comecou !grande_fuga_feita | roteiro/08_o_resgate.story:20 | Narrador: O Seu Dito desenhou o Galpão Sete com giz no chão queimado, com as mão |
 | hub | major_telefone_v3 | phone | done:aterro_noturno !done:aterro_pega_marcao | roteiro/08_o_resgate.story:189 | Major Sousa: Boa noite. É da oficina do senhor Benedito? Ah, é verdade, a oficina n |
 | hub | luto_ademar | scene | morto_ademar !luto_ademar | roteiro/10_equipe.story:154 | Seu Dito: O bar do Caju vai ficar fechado uma semana. Depois abre, que o Ademar  |
@@ -223,10 +223,10 @@ Gerado por tools/story_check.tscn. Um beat por linha: gatilho, tipo, condições
 | job_event:porto_pedra_sal:hurry | porto_pedra_sal_r_hurry | radio |  | campanha/05_extras.story:525 | Zé Agulha: Último refrão, ouvinte! Corre! |
 | job_event:porto_pedra_sal:lose | porto_pedra_sal_r_lose | radio |  | campanha/05_extras.story:537 | Zé Agulha: O disco acabou primeiro. Fica pra próxima, ouvinte. |
 | job_event:porto_pedra_sal:win | porto_pedra_sal_r_win | radio |  | campanha/05_extras.story:531 | Zé Agulha: Fechou antes do disco! É uma brasa, mora! A Pedra do Sal te saúda! |
-| job_event:prologo_chico:backup | prologo_chico_r_backup_major | radio |  | roteiro/01_abertura.story:229 | Rádio PX: QAP, todas as viaturas. Ordem do Major: fechem o fastback laranja ante |
-| job_event:prologo_chico:block | prologo_chico_r_block_major | radio |  | roteiro/01_abertura.story:235 | Chico Ventania: Viatura sem placa na boca do túnel... isso não é polícia, é gente do M |
+| job_event:prologo_chico:backup | prologo_chico_r_backup_major | radio |  | roteiro/01_abertura.story:246 | Rádio PX: QAP, todas as viaturas. Ordem do Major: fechem o fastback laranja ante |
+| job_event:prologo_chico:block | prologo_chico_r_block_major | radio |  | roteiro/01_abertura.story:252 | Chico Ventania: Viatura sem placa na boca do túnel... isso não é polícia, é gente do M |
 | job_event:prologo_chico:half | prologo_chico_r_half | radio |  | campanha/00b_noite_do_ventania.story:19 | Chico Ventania: Metade do Aterro. Foguete neles, mina na traseira. Vem! |
-| job_event:prologo_chico:lose | prologo_chico_r_lose_major | radio |  | roteiro/01_abertura.story:241 | Rádio PX: Elemento contido. A lata vai pro ferro-velho, o motorista vai pro Majo |
+| job_event:prologo_chico:lose | prologo_chico_r_lose_major | radio |  | roteiro/01_abertura.story:258 | Rádio PX: Elemento contido. A lata vai pro ferro-velho, o motorista vai pro Majo |
 | job_event:prologo_entrega:alarm | prologo_entrega_r_alarm | radio |  | campanha/01_capitulo_1.story:42 | Seu Dito: Encostou na cana? Tá maluco? Se manda daí, garoto! |
 | job_event:prologo_entrega:hurry | prologo_entrega_r_hurry | radio |  | campanha/01_capitulo_1.story:48 | Seu Dito: Tá em cima da hora, garoto! Costura esse trânsito! |
 | job_event:prologo_entrega:loaded | prologo_entrega_r_loaded | radio |  | campanha/01_capitulo_1.story:36 | Seu Dito: Tudo carregado. Agora desce pro cais, porta do Ademar. |
@@ -321,7 +321,8 @@ Gerado por tools/story_check.tscn. Um beat por linha: gatilho, tipo, condições
 | job_won:santa_corcovado | santa_corcovado_outro | scene |  | roteiro/03_capitulo_2.story:81 | Dona Zezé: O fotógrafo chegou antes do sol. Disse que fotografou o teu carro subi |
 | job_won:santa_escolta | santa_escolta_outro | scene |  | campanha/02_capitulo_2.story:69 | Dona Zezé: Viva. E com a maquiagem no lugar. O Chico tinha razão sobre ti. |
 | manual | grande_fuga_cena | scene | !grande_fuga_feita | roteiro/08_o_resgate.story:60 | Seu Dito: Não deu tempo de desenhar bonito, então escuta: o Tião e tu no portão, |
-| new_career | abertura_oficina | scene |  | roteiro/01_abertura.story:200 | Narrador: Na boca do túnel, uma viatura sem placa fechou a pista. Ninguém viu o  |
-| prologue | abertura_montagem | scene |  | roteiro/01_abertura.story:65 | Narrador: Rio de Janeiro, 1974. Asfalto novo, ponte nova, túnel novo. E cada ped |
+| manual | abertura_montagem | scene |  | roteiro/01_abertura.story:82 | Narrador: Rio de Janeiro, 1974. Asfalto novo, ponte nova, túnel novo. E cada ped |
+| new_career | abertura_oficina | scene |  | roteiro/01_abertura.story:217 | Narrador: Na boca do túnel, uma viatura sem placa fechou a pista. Ninguém viu o  |
+| prologue | abertura_akira | scene |  | roteiro/01_abertura.story:10 | Juca: Esse aí é o meu irmão. Na rua ele era uma brasa. Em casa ele era o que |
 | tier:2 | dj_laranjinha | dj |  | roteiro/02_capitulo_1.story:102 | Zé Agulha: Alô, alô, rapaziada! Suingue noventa e quatro e um. A escuta da políci |
 | tier:3 | cinzas_oficina | scene | queda_feita | roteiro/07_a_queda.story:99 | Narrador: De manhã sobrou o esqueleto do galpão, o cheiro de óleo queimado e o V |

@@ -27,5 +27,6 @@ art/fx/*.png -filter -diff -merge binary
 art/kit/trees/*.png -filter -diff -merge binary
 # Blender car models built by tools/blender (2026-12-18): plain git, like the splash renders
 art/cars/**/*.glb -filter -diff -merge binary
-# The split-screen opening's track (tools/make_music.py, 2026-12-22): plain git, cloud-made
+# The openings' tracks (tools/make_music.py, 2026-12-22): plain git, cloud-made
+audio/music_abertura.ogg -filter -diff -merge binary
 audio/music_montagem.ogg -filter -diff -merge binary
