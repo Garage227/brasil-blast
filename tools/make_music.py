@@ -239,7 +239,7 @@ def compose(name, cue):
 
 
 def render(name, cue, sf2):
-    s, length = compose_abertura() if name == "abertura" else compose(name, cue)
+    s, length = compose_abertura(SCORED[name]) if name in SCORED else compose(name, cue)
     syn = tinysoundfont.Synth(samplerate=SR, gain=-4)
     sf = syn.sfload(sf2)
     syn.program_select(BASS, sf, 0, 36 if cue["slap"] else 33)
@@ -278,7 +278,7 @@ def render(name, cue, sf2):
     n = int(length * SR)
     loop = out[:n].copy()
     loop[: total - n] += out[n:]
-    if name == "abertura":
+    if name in SCORED:
         loop = out                      # scored to picture: keep the ring-out, no loop
     
     # The room echo, compressor and loudnorm run on three copies of the loop end to end and the
@@ -286,13 +286,13 @@ def render(name, cue, sf2):
     # (that tail used to make every cue 89 ms too long, a hiccup at each loop) and no seam.
     # tools/fix_loops.py checks the result (audio rebuild 2026-12-10).
     raw = os.path.join("/tmp", f"bb_{name}.f32")
-    src = loop if name == "abertura" else np.concatenate([loop, loop, loop])
+    src = loop if name in SCORED else np.concatenate([loop, loop, loop])
     src.astype(np.float32).tofile(raw)
     dst = os.path.join(OUT, f"music_{name}{'_calm' if STEM == 'calm' else ''}.ogg")
     flt = ("aecho=0.9:0.55:31|53|89:0.22|0.16|0.11,"          # small studio room, 70s dry-ish
            "acompressor=threshold=-18dB:ratio=2.5:attack=15:release=180,"
            "loudnorm=I=-16:TP=-1.5:LRA=9:linear=true")
-    if name == "abertura":
+    if name in SCORED:
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", raw,
                         "-af", flt, "-ar", str(SR), "-c:a", "libvorbis", "-q:a", "5", dst], check=True)
     else:
@@ -323,6 +323,14 @@ ABERTURA = dict(bpm=120, swing=0.54, seed=11, prog=["Em9", "Em9", "A13", "A13", 
 STORY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "story", "roteiro", "01_abertura.story")
 
 
+# The two openings: cue name -> the beat it is scored to. "montagem" is the split-screen cut
+# (2026-12-22): its segments are the [panels: bars=N mus=...] lines. Its own sections: fita (the tape
+# has just gone in: bass and hats, one layer more per bar), passeio (the walk: the band without the
+# brass), cerco (the Major has no groove: heartbeat, low organ, the walk's clavinet far away) and
+# apaga (the panels going dark on the half beats).
+SCORED = {"abertura": "abertura_akira", "montagem": "abertura_montagem"}
+
+
 def abertura_segments(path=STORY, beat="abertura_akira"):
     import re
     segs, inside = [], False
@@ -336,6 +344,9 @@ def abertura_segments(path=STORY, beat="abertura_akira"):
         kv = dict(re.findall(r"(\w+)=([^\s\]|]+)", line))
         if line.startswith("[cine:"):
             ABERTURA["bpm"] = int(float(kv.get("bpm", 120)))
+        elif line.startswith("[panels:"):
+            mus = kv.get("mus", "groove")
+            segs.append({"kind": "card" if mus == "card" else "shot", "bars": int(float(kv.get("bars", 2))), "mus": mus, "cam": ""})
         elif line.startswith("[shot:"):
             segs.append({"kind": "shot", "bars": int(float(kv.get("bars", 2))), "mus": kv.get("mus", "groove"),
                          "cam": kv.get("cam", "")})
@@ -346,9 +357,9 @@ def abertura_segments(path=STORY, beat="abertura_akira"):
     return segs
 
 
-def compose_abertura():
+def compose_abertura(beat="abertura_akira"):
     cue = ABERTURA
-    segs = abertura_segments()
+    segs = abertura_segments(beat=beat)
     s = Score(cue)
     st = lambda bar, i: s.step_time(bar, i)
     six = s.beat / 4.0
@@ -418,6 +429,62 @@ def compose_abertura():
                     for i in range(16):                       # snare roll into the title hit
                         s.note(st(b, i), DRUMS, SNARE, 40 + 4 * i, 0.05)
                 continue
+            if mus == "fita":
+                # Tape hiss is the deck's own sound; the band walks in one by one.
+                pat = cue["bass"]
+                for i, ch in enumerate(pat):
+                    if ch == "." or (k == 0 and i < 4):
+                        continue
+                    key = {"R": 28, "5": 35, "o": 40, "b": 38, "3": 31, "-": 28}[ch]
+                    s.note(st(b, i), BASS, key, 100 if i == 0 else (38 if ch == "-" else 84), six * (1.5 if ch != "-" else 0.4), 0.004)
+                for i in range(0, 16, 2):
+                    if k >= 1 or i >= 8:
+                        s.note(st(b, i), DRUMS, HAT, 70 if i % 4 == 0 else 46, 0.05, 0.004)
+                if k >= 1:
+                    for i, ch in enumerate(cue["clav"]):
+                        if ch == "x":
+                            for n_ in voicing(em_root, [em[1], em[-1]], 67):
+                                s.note(st(b, i), CLAV, n_, 74 if i % 4 == 0 else 54, six * 0.6, 0.004)
+                if k >= 2:
+                    for i, ch in enumerate(cue["kick"]):
+                        if ch == "x":
+                            s.note(st(b, i), DRUMS, KICK, 100, 0.1, 0.003)
+                    s.note(st(b, 4), DRUMS, SNARE, 92, 0.1)
+                    if not last:
+                        s.note(st(b, 12), DRUMS, SNARE, 96, 0.1)
+                if last:
+                    s.note(st(b, 6), DRUMS, CUICA_OPEN, 84, 0.25)
+                    for i, tom in zip(range(10, 16), [SNARE, SNARE, TOM_HI, TOM_HI, TOM_MID, TOM_LO]):
+                        s.note(st(b, i), DRUMS, tom, 82 + 4 * (i - 10), 0.1)
+                continue
+            if mus in ("cerco", "apaga"):
+                if mus == "apaga":
+                    # One panel dark per half beat: a side stick each, then nothing under the last one.
+                    s.note(st(b, 0), BASS, 28, 104, s.beat * 1.8)
+                    for i in range(2, 12, 2):
+                        s.note(st(b, i), DRUMS, SIDE, 104 - 4 * i, 0.05)
+                        s.note(st(b, i), DRUMS, KICK, 84, 0.1)
+                    for i in range(12, 16):
+                        s.note(st(b, i), DRUMS, SNARE, 40 + 16 * (i - 12), 0.05)
+                    continue
+                low = [28, 28, 27, 26][k % 4]
+                for i in (0, 3, 8, 11):
+                    s.note(st(b, i), DRUMS, KICK, 96 if i in (0, 8) else 66, 0.1)
+                s.note(st(b, 0), BASS, low, 104, s.beat * 1.6)
+                s.note(st(b, 8), BASS, low, 84, s.beat * 1.4)
+                for n_ in voicing(em_root + (low - 28), [0, 3, 6 if k % 4 == 3 else 7], 50):
+                    s.note(st(b, 0), PAD, n_, 46 + min(k, 5) * 4, s.beat * 3.9, 0.0)
+                for i in range(0, 16, 4):
+                    s.note(st(b, i), DRUMS, SIDE, 40, 0.05)
+                if first:
+                    s.note(st(b, 0), DRUMS, CRASH, 74, 1.6)
+                    s.note(st(b, 0), KEYS, 28 + 12, 88, s.beat * 3.0)
+                # Chico's tape, two rooms away.
+                for i, ch in enumerate(cue["clav"]):
+                    if ch == "x" and n > 1:
+                        for n_ in voicing(em_root, [em[1], em[-1]], 67):
+                            s.note(st(b, i), CLAV, n_, max(18, 40 - 4 * k), six * 0.5, 0.004)
+                continue
             # ---- the band
             if first:
                 s.note(st(b, 0), DRUMS, CRASH, 108 if mus in ("hit", "drop") or (prev and prev["kind"] == "card") else 84, 1.4)
@@ -483,7 +550,7 @@ def compose_abertura():
                 for i in (0, 3, 6, 8, 11, 14):
                     s.note(st(b, i), GTR + 3, root + 40 - 12 * ((root + 40) > 52), 96, six * 1.5, 0.003)
                     s.note(st(b, i), GTR + 3, root + 47 - 12 * ((root + 40) > 52), 90, six * 1.5, 0.003)
-            if not half and (mus in ("hit", "drop") or k % 2 == 1):
+            if not half and mus != "passeio" and (mus in ("hit", "drop") or k % 2 == 1):
                 for i in (6, 12) if mus in ("hit", "drop") else (12,):
                     for n_ in voicing(root, ints[1:4], 70):
                         s.note(st(b, i), BRASS, n_, 106, six * 1.4, 0.004)
@@ -503,12 +570,13 @@ def compose_abertura():
     # The last hit: the band stops dead on the downbeat after the last shot; the engine takes over.
     stab(bar, 0, 124)
     total = bar + 1
-    print("abertura: %d segments, %d bars + end hit, %.1f s" % (len(segs), bar, bar * 4 * s.beat))
+    print("%s: %d segments, %d bars + end hit, %.1f s" % (beat, len(segs), bar, bar * 4 * s.beat))
     return s, total * 4 * s.beat
 
 if __name__ == "__main__":
-    if "abertura" in ONLY:
-        render("abertura", ABERTURA, SF2)
+    for scored in SCORED:
+        if scored in ONLY:
+            render(scored, ABERTURA, SF2)
     for name, cue in CUES.items():
         if ONLY and name not in ONLY:
             continue

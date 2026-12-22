@@ -34,7 +34,7 @@ const CAST_PERSONA := {
 	"Surfista": "ginga", "Operário": "heroi", "Vendedor de mate": "eletrico", "Banhista": "diva", "Gang driver": "ginga",
 }
 const LOOP := {"idle": true, "talk": true, "walk": true, "run": true, "phone": true, "dial": true, "smoke": true,
-	"cower": true, "cheer": true, "dance": true, "drive": true, "ride": true, "gunner": true, "wave": true, "point_at": true,
+	"cower": true, "cheer": true, "dance": true, "drive": true, "ride": true, "gunner": true, "wave": true, "point_at": true, "shrug": true,
 	"dive": false, "knocked": false, "getup": false}
 const LENGTH := {"dive": 2.9, "knocked": 1.6, "getup": 1.1}     ## one-shot clip lengths (s)
 const SEATED := ["drive", "ride"]
@@ -113,6 +113,8 @@ static func sample(clip: String, t: float, p: Dictionary, o: Dictionary, extra :
 		"talk":
 			_idle(t, p, o)
 			_talk(t, p, o, "R")
+		"shrug":
+			_shrug(t, p, o)
 		"walk":
 			_walk(t, p, o, false)
 		"run":
@@ -524,6 +526,16 @@ static func _gunner(t: float, p: Dictionary, o: Dictionary, fire: float) -> void
 	o["sh_R"] = Vector3(62 + kick * 1.3 + 2.0 * _s(t, 1.0, 0.4) * idle, 0, -14)
 	o["el_R"] = Vector3(30 - kick * 0.8, 0, 0)
 	o["drop"] = 0.03 + 0.015 * fire + 0.012 * (bob * 0.5 + 0.5)
+
+
+## "And what do you want me to do about it?": shoulders and open palms up, a tilt of the head,
+## down again, every three seconds (Chico and the unpaid tab, opening montage).
+static func _shrug(t: float, p: Dictionary, o: Dictionary) -> void:
+	_idle(t, p, o)
+	var u := fmod(t, 3.0)
+	var w := _ease(u / 0.3) * (1.0 - _ease((u - 1.5) / 0.45))
+	_mix(o, {"sh_L": Vector3(14, 0, -38), "sh_R": Vector3(14, 0, 38), "el_L": Vector3(82, 42, 0), "el_R": Vector3(82, -42, 0),
+		"head": Vector3(-4, 0, 13), "neck": Vector3(-6, 0, 4)}, w)
 
 
 static func _wave(t: float, p: Dictionary, o: Dictionary) -> void:

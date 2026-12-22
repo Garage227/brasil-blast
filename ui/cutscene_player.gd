@@ -33,6 +33,8 @@ var _vo_done := false
 var _bg: ColorRect
 var _stage: StoryStage
 const _BG := preload("res://core/bg_build.gd")
+const _BOARD := preload("res://ui/panel_board.gd")
+var _board: Control = null         ## the split screen of a beat with [panels: ...] (ui/panel_board.gd)
 var _bg_live := false        ## this opening started background builds (core/bg_build.gd)
 var _still: TextureRect
 var _bars: Array[ColorRect] = []
@@ -179,7 +181,15 @@ func _run() -> void:
 	_finish()
 
 
+## Review tools only (tools/cine_shots.gd --step=): the edit's clock counts frames, so a slow
+## renderer still plays every frame of the cut. 0 = the real clock.
+static var step_clock := 0.0
+var _stepped := 0.0
+
+
 func _now() -> float:
+	if step_clock > 0.0:
+		return _stepped if _clock0 >= 0 else 0.0
 	return float(Time.get_ticks_usec() - _clock0) / 1e6 if _clock0 >= 0 else 0.0
 
 
@@ -204,10 +214,16 @@ func _gate() -> bool:
 func _prebuild_live(list: String) -> void:
 	await get_tree().process_frame
 	var items := list.split(",", false)
-	if is_instance_valid(_stage) and not items.is_empty():
+	var now := 1
+	if _board:
+		now = int(beat.steps.filter(func(x): return x.op == "cine")[0].kv.get("now", 1))
+		if step_clock > 0.0:
+			now = items.size()         # frame-by-frame review: nothing races the clock
+		_board.build_hosts(items, now)
+	elif is_instance_valid(_stage) and not items.is_empty():
 		_stage.prebuild(items[0])
 	var q := []
-	for i in range(1, items.size()):
+	for i in range(now, items.size()):
 		var did := items[i].get_slice(":", 0)
 		q.append(["stage:" + did, did])
 	var LC: GDScript = load("res://ui/loading_card.gd")
@@ -217,16 +233,19 @@ func _prebuild_live(list: String) -> void:
 		if def and def.layout == "":
 			run_key = "run:" + def.district
 			q.append([run_key, def.district])
+		# First in line: it needs one long still, the paints fit in what is left.
+		var tree := get_tree()
+		_BG.job(func(): LC.build_held(tree), 1.6, func(): return run_key == "" or not _BG.pending(run_key))
 		if def:
 			for j in RunController.paint_jobs(def):
 				var model: String = j[0]
 				var col: Color = j[2]
 				_BG.job(func(): CarArt.build(model, col, 0.0, Vector3(1.8, 1.4, 4.6), Vector2(-1.3, 1.4)).free(), 0.22)
-		var tree := get_tree()
-		_BG.job(func(): LC.build_held(tree), 1.6, func(): return run_key == "" or not _BG.pending(run_key))
 	_bg_live = true
 	_BG.districts(q)
-	if is_instance_valid(_stage):
+	if _board:
+		_board.hosts.values()[0].prewarm_shots(beat.steps.slice(_pc))
+	elif is_instance_valid(_stage):
 		_stage.prewarm_shots(beat.steps.slice(_pc))
 	if _waiting == "prebuild":
 		_run()
@@ -234,9 +253,11 @@ func _prebuild_live(list: String) -> void:
 
 ## A card holds a still frame for its bars: once it has drawn, the main-thread jobs that fit run
 ## there, and a stall shows nothing (the music plays on in the audio thread, the edit keeps its clock).
-func _bg_window() -> void:
+func _bg_window(settle := 0.0) -> void:
 	if not _bg_live or _BG.jobs_left() == 0:
 		return
+	if settle > 0.0:
+		await get_tree().create_timer(settle).timeout     # the flash and the name land first
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if _waiting == "done" or _skipping:
@@ -263,7 +284,7 @@ func _segment(bars: float) -> void:
 
 ## Runs one step; returns true when it blocks (waits for time or input).
 func _exec(st: Dictionary) -> bool:
-	if st.op in ["shot", "logo", "card", "freeze"] and not (_cine and _clock0 >= 0 and not _skipping and _now() < _seg_end):
+	if st.op in ["shot", "logo", "card", "freeze", "panels"] and not (_cine and _clock0 >= 0 and not _skipping and _now() < _seg_end):
 		_kill_credit()                     # a credit belongs to its shot: the cut takes it away
 	match st.op:
 		"cine":
@@ -272,7 +293,18 @@ func _exec(st: Dictionary) -> bool:
 			_hint.visible = false
 			if not _skipping:
 				_cine_grain()
+			if not _skipping and _board == null and _BOARD.wanted(beat.steps):
+				_board = _BOARD.new()
+				_board.player = self
+				add_child(_board)
+				move_child(_board, _bg.get_index() + 1)
+				_board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				_board.compile(beat.steps.slice(_pc), _bar)
 			if str(st.kv.get("prebuild", "")) != "" and not _skipping:
+				if _board:
+					_waiting = "prebuild"
+					_prebuild_live(str(st.kv.prebuild))
+					return true
 				if _stage == null:
 					_stage = StoryStage.new()
 					add_child(_stage)
@@ -281,12 +313,33 @@ func _exec(st: Dictionary) -> bool:
 				_waiting = "prebuild"
 				_prebuild_live(str(st.kv.prebuild))
 				return true
+		"panels":
+			if _skipping or _board == null:
+				return false
+			if _gate():
+				return true
+			_kill_credit()
+			_overlay_clear()
+			_bg.color = Color.BLACK
+			if _mode != "stage":
+				_set_mode("stage")
+			_segment(float(st.kv.get("bars", 2.0)))
+			_board.start_segment(st, _now())
+		"panel", "move", "close", "hold", "name":
+			pass                         # the board read them all at the start and plays them on their beats
 		"logo":
 			if not _skipping:
 				_logo(st)
 		"credit":
 			if not _skipping:
-				_credit(st)
+				if st.kv.has("t") and _cine:
+					# Beats into the segment, on the music's clock.
+					var cseg := _seg_end
+					get_tree().create_timer(float(st.kv.t) * _bar / 4.0).timeout.connect(func():
+						if not _skipping and _waiting != "done" and _seg_end == cseg:
+							_credit(st))
+				else:
+					_credit(st)
 		"line":
 			if _skipping:
 				return false
@@ -342,7 +395,7 @@ func _exec(st: Dictionary) -> bool:
 					_music_tag.text = "▶ fita  " + lab.trim_prefix("♪ ")
 				_now_playing()
 		"sfx":
-			if not _skipping:
+			if not _skipping and not (_board and st.kv.has("t")):
 				Sfx.ui(st.name, float(st.kv.get("db", -6.0)))
 		"ring":
 			if not _skipping:
@@ -461,6 +514,8 @@ func _jump(label: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if step_clock > 0.0 and _clock0 >= 0:
+		_stepped += step_clock
 	if _cine:
 		if _cur and _cur.visible_characters >= 0 and _cur.visible_characters < _cur.text.length():
 			_chars += delta * 70.0
@@ -547,6 +602,8 @@ func _skip() -> void:
 	_vo.stop()
 	_overlay_clear()
 	_skipping = true
+	if _board:
+		_board.stop_audio()
 	if _bg_live:
 		_BG.cancel()      # the run loads the normal way (go_run waits for the worker to stop)
 	if _stage and is_instance_valid(_stage) and _stage.rig and is_instance_valid(_stage.rig):
@@ -558,6 +615,8 @@ func _finish() -> void:
 	if not is_inside_tree() or _waiting == "done":
 		return
 	_waiting = "done"
+	if _board:
+		_board.stop_audio()
 	if _stage and is_instance_valid(_stage) and _stage.rig and is_instance_valid(_stage.rig):
 		_stage.rig.stop_audio()
 	_vo.stop()
@@ -1221,6 +1280,13 @@ func _credit(st: Dictionary) -> void:
 	box.anchor_right = 0.955 if right else 0.45
 	box.anchor_top = hb + 0.045 if top else 1.0 - hb - 0.20
 	box.anchor_bottom = box.anchor_top + 0.155
+	if st.kv.has("x"):
+		# Split screen: a credit sits in a gap, x and y in % of the picture.
+		var ph := 1.0 - 2.0 * hb
+		box.anchor_left = float(st.kv.x) * 0.01
+		box.anchor_right = box.anchor_left + 0.4
+		box.anchor_top = hb + float(st.kv.get("y", 10.0)) * 0.01 * ph
+		box.anchor_bottom = box.anchor_top + 0.155
 	box.alignment = BoxContainer.ALIGNMENT_BEGIN if top else BoxContainer.ALIGNMENT_END
 	add_child(box)
 	var align := HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT

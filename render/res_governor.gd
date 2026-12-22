@@ -12,6 +12,7 @@ const CLIMB_HOLD := 2.0
 const STEP_DOWN := 0.07
 const STEP_UP := 0.03
 const MIN_SCALE := 0.6
+const EXTRA_SHARE := 0.4     ## a 24 fps panel costs this much of its frame at 60
 
 var vp: SubViewport
 var scale := 1.0
@@ -20,6 +21,7 @@ var _cool := 0.0
 var _calm := 0.0
 var _scan := 0.0
 var _vps: Array[SubViewport] = []
+var extra: Array = []        ## split screen: the other panels' viewports, drawn every other frame or so
 
 
 static func attach(target: SubViewport) -> Node:
@@ -59,6 +61,9 @@ func gpu_ms() -> float:
 	for v in _vps:
 		if is_instance_valid(v):
 			t += RenderingServer.viewport_get_measured_render_time_gpu(v.get_viewport_rid())
+	for v in extra:
+		if is_instance_valid(v):
+			t += EXTRA_SHARE * RenderingServer.viewport_get_measured_render_time_gpu(v.get_viewport_rid())
 	return t
 
 

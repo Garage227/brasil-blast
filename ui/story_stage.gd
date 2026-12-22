@@ -23,6 +23,19 @@ extends SubViewportContainer
 ## A car id can carry a colour: cars=hero_coupe,sedan:#121214
 ## cars: Game.CARS ids or enemy kinds (sedan, pickup, van, blindado, patrol), comma list; first is the hero
 ## burn: car ids shown burnt out                          people: cast ids standing by the first car
+##
+## Split-screen kit (opening montage 2026-12-22, ui/panel_board.gd; works in a full shot too):
+## cam=portrait a chest-up of one person (who=, default the first): dist= metres, deg= degrees round
+##   from the face, eye= lens height, look= height looked at, lens= mm
+## cam=walk     the first of people= walks down the pavement (walk= m/s, lat= metres from the crown,
+##   steps on the beat) and the lens dollies ahead of him, easing round to his side
+## cam=insert on=tape  a hand pushes a cassette into the car's tape deck
+## acts: what people do and when, "who:clip@seconds,..." (clips of art/people/idle_motion.gd, and
+##   turn+50 / turn-50 to turn that many degrees); poses: held poses for people= in the oficina
+## lamps: seconds until the parked cars' headlamps come on (0 = on from the start)
+## tail: a car that crawls after the walker (tail_in= seconds, tail_gap= metres)
+## faixa: cloth banners over the pavement on the walk, "text@metres;text@metres" (/ breaks a line)
+## muro: the same text painted on the walls he passes
 ## Cast members are placeholders (coloured figures with a name) until art/characters/<id>.tscn exists.
 
 const _IDLE := preload("res://art/people/idle_motion.gd")
@@ -31,9 +44,25 @@ const _GOV := preload("res://render/res_governor.gd")      ## Resolução dinâm
 const _STREET := preload("res://art/street_props_art.gd")   ## orelhão set + bancas (2026-12-08)
 const _BG := preload("res://core/bg_build.gd")
 const _OPALA := preload("res://art/opala_art.gd")          ## hero Opala (2026-12-18)
+const LAMP_ON := 0.12              ## s a lamp takes to warm up
 const TOD_ALIAS := {"dawn": "dusk", "sunrise": "dusk", "day": "noon", "": "dusk"}
 const KIND_COLOURS := {"sedan": Color(0.62, 0.10, 0.08), "pickup": Color(0.10, 0.10, 0.10), "van": Color(0.30, 0.36, 0.26),
 	"blindado": Color(0.22, 0.24, 0.20), "patrol": Color(0.06, 0.06, 0.07), "wagon": Color(0.30, 0.42, 0.26)}
+
+## Panels (ui/panel_board.gd): a guest films a place another stage built (host), with its own lens and
+## its own cast and cars; a mate's cast and cars are filmed by this one too (same moment, other lens).
+var board := false                ## an off-screen stage: the board sizes, updates and shows its viewport
+var host: StoryStage = null
+var mate: StoryStage = null
+var beat := -1.0                  ## the music's clock in beats, for what moves on it (-1 = no clock)
+var clock := 0.0                  ## seconds this shot has been on screen
+var _walk_s := 0.0
+var _held_tweens: Array = []
+var _acts: Array = []             ## [seconds, person, clip]
+var _lamp_nodes: Array = []       ## [seconds, light, energy]
+var _pulse: Array = []            ## [node, kind]: speaker cones and bulbs on the beat
+var _tail_car: Node3D = null
+var visible_in_board := false     ## the board has this shot on screen (or a mate of it)
 
 var viewport: SubViewport
 var governor: Node
@@ -75,10 +104,11 @@ var _orelhao: Dictionary = {}     ## the street orelhão set (art/street_props_a
 ## on everything; the film guide's references cut between a wide master and long singles.
 const LENS := {"wide": 24.0, "low": 24.0, "side": 35.0, "front": 35.0, "sky": 35.0, "skyline": 85.0,
 	"cockpit": 18.0, "close": 50.0, "single": 85.0, "insert": 50.0, "phone": 35.0, "behind": 35.0,
-	"orelhao": 50.0, "orelhao_wide": 35.0}
+	"orelhao": 50.0, "orelhao_wide": 35.0, "portrait": 50.0, "walk": 35.0}
 const PHONE_AT := Vector3(-6.28, 0.0, 0.6)   ## the oficina's wall phone, on the left wall
 const PARK_LAT := -5.9             ## kerb lane, where a stage parks its cars
 const MAX_CAST := 4                ## Character Art Bible: at most 4 people in frame
+const _VANITY_ART := preload("res://art/vanity_art.gd")
 const OFICINA_SPOTS := [[Vector3(-1.6, 0, -1.25), 30.0, "point"], [Vector3(-0.45, 0, -1.95), -30.0, "cross"],
 	[Vector3(1.9, 0, 0.3), -20.0, "lean"], [Vector3(2.3, 0, -0.5), 35.0, "talk"], [Vector3(-3.0, 0, 0.4), 25.0, "cross"]]
 
@@ -120,6 +150,11 @@ func _ready() -> void:
 ## Same picture as gameplay: native pixels (see GameRoot.native_fit) at the Escala 3D setting,
 ## undoing any shrink above us so cutscenes and the hub backdrop are as sharp as the bibles ask.
 func _match_picture() -> void:
+	if board:
+		viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+		(material as ShaderMaterial).set_shader_parameter("dither", 1 if Game.settings.get("dither_on", false) else 0)
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		return
 	GameRoot.native_fit(self)
 	var rs := GameRoot.render_scale()
 	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
@@ -154,19 +189,48 @@ func setup(kv: Dictionary) -> void:
 	if key != _built_key:
 		_use(key, did, tod, wx, str(kv.get("landmark", "")))
 		_built_key = key
-		_set_beds(did, tod, wx)
+		if not board:
+			_set_beds(did, tod, wx)
 	if rig and is_instance_valid(rig):
 		rig.stop_audio()
 		rig.queue_free()
 	rig = null
 	frozen = false
+	clock = 0.0
+	_walk_s = 0.0
+	_acts.clear()
+	_lamp_nodes.clear()
+	_pulse.clear()
+	_tail_car = null
+	if mate:
+		_borrow(kv, tod)
+		return
 	if kv.has("chase") and district:
 		_place_chase(kv, tod)
 		_key_light(tod)
 		return
 	_place(kv)
 	_camera(kv)
-	_key_light(tod, _single_of)
+	_key_light(tod, _single_of if str(kv.get("cam", "")) != "portrait" else _cast_node(str(kv.get("who", ""))))
+	_stage_business(kv)
+
+
+## Another panel's cast and cars, through this one's lens. The mate owns them: nothing is freed here.
+func _borrow(kv: Dictionary, tod: String) -> void:
+	_cars = mate._cars.duplicate()
+	_people = mate._people.duplicate()
+	_focus = mate._focus
+	_cockpit = mate._cockpit
+	if mate.rig and is_instance_valid(mate.rig) and (kv.has("rig") or not kv.has("cam") or str(kv.cam) in _RIG.RIGS):
+		rig = _RIG.new()
+		rig.name = "CineLens"
+		root.add_child(rig)
+		rig.setup(self, district, cam, kv, float(kv.get("dur", 8.0)), tod in ["night", "dusk"], mate.rig)
+		return
+	_camera(kv)
+	_acts_of(kv)
+	if str(kv.get("key", "")) == "1":
+		_key_light(tod, _cast_node(str(kv.get("who", ""))))
 
 
 ## Night and dusk: the cast stands under a street lamp. A warm sodium key from above and beside the
@@ -210,6 +274,23 @@ func _key_light(tod: String, subject: Node3D = null) -> void:
 ## the tree and back in re-entered ~3,000 nodes and bodies on the cut (0.4 s cloud CPU, 1-1.6 s
 ## on Daniel's opening, 2026-12-09). Each stage's camera carries its own Environment.
 func _use(key: String, did: String, tod: String, wx: String, landmark: String) -> void:
+	if host:
+		# A guest: its own lens in its own viewport, its cast and cars under the host's place.
+		root = Node3D.new()
+		root.name = "Guest"
+		host.root.add_child(root)
+		set_root = root
+		district = host.district
+		env = host.env
+		sun = host.sun
+		oficina = host.oficina
+		cam = Camera3D.new()
+		cam.fov = 55.0
+		cam.far = host.cam.far
+		cam.environment = env
+		viewport.add_child(cam)
+		cam.current = true
+		return
 	if root and is_instance_valid(root):
 		if _cache.values().any(func(e): return e.root == root):
 			_park(root)
@@ -276,7 +357,7 @@ var _warm_refs: Array = []
 func prewarm_shots(steps: Array) -> void:
 	var seen := {}
 	for st in steps:
-		if not (st is Dictionary) or str(st.get("op", "")) != "shot":
+		if not (st is Dictionary) or not str(st.get("op", "")) in ["shot", "panel"]:
 			continue
 		var kv: Dictionary = st.get("kv", {})
 		for id in str(kv.get("people", "")).split(",", false):
@@ -293,7 +374,7 @@ func prewarm_shots(steps: Array) -> void:
 			if not seen.has(ck):
 				seen[ck] = true
 				CarArt.display(cm, cc).free()
-		for entry in str(kv.get("park", "")).split(",", false):
+		for entry in (str(kv.get("park", "")) + "," + str(kv.get("cars", "")) + "," + str(kv.get("tail", ""))).split(",", false):
 			var id: String = entry.get_slice(":", 0)
 			var model: String = Game.CARS[id].model if Game.CARS.has(id) else id
 			var colour: Color = Game.CARS[id].colour if Game.CARS.has(id) else KIND_COLOURS.get(id, Color(0.5, 0.5, 0.5))
@@ -359,6 +440,8 @@ func warm_draw() -> void:
 
 
 func _exit_tree() -> void:
+	if host and root and is_instance_valid(root):
+		root.queue_free()
 	for e in _cache.values():
 		if is_instance_valid(e.root) and e.root.get_parent() == null:
 			e.root.free()
@@ -649,6 +732,7 @@ func _place_chase(kv: Dictionary, tod: String) -> void:
 		_props.append(district.get_child(district.get_child_count() - 1))
 	_focus = district.point_at(s, float(spot.lat)) + Vector3.UP * 1.3
 	_face_people(district.point_at(s, 0.0) + Vector3.UP * 1.5)
+	_acts_of(kv)
 
 
 ## A frozen real vehicle with the gameplay cockpit, so a first-person cut looks like the game.
@@ -656,8 +740,9 @@ func _cockpit_car(model: String, colour: Color, f: Transform3D) -> Node3D:
 	# Kept per stage once built (a car with its whole cabin is the slowest thing a cut can ask for):
 	# a cine cut to the cockpit then lands on the bar instead of after a load.
 	var mkey := "cockpit_%s_%s" % [model, colour.to_html()]
-	if root.has_meta(mkey) and is_instance_valid(root.get_meta(mkey)):
-		var c: BBVehicle = root.get_meta(mkey)
+	var keep := host.root if host else root
+	if keep.has_meta(mkey) and is_instance_valid(keep.get_meta(mkey)):
+		var c: BBVehicle = keep.get_meta(mkey)
 		c.visible = true
 		c.global_transform = Transform3D(f.basis, f.origin + Vector3.UP * c.tuning.com_height)
 		_cockpit = c
@@ -670,7 +755,7 @@ func _cockpit_car(model: String, colour: Color, f: Transform3D) -> Node3D:
 	v.team = 0
 	if model == Game.CARS.hero_coupe.model and colour == Game.CARS.hero_coupe.colour:
 		_OPALA.mark(v, "hero_coupe")
-	root.add_child(v)
+	keep.add_child(v)
 	v.teleport(Transform3D(f.basis, f.origin + Vector3.UP * v.tuning.com_height))
 	v.freeze = true
 	v.set_physics_process(false)
@@ -686,7 +771,7 @@ func _cockpit_car(model: String, colour: Color, f: Transform3D) -> Node3D:
 	if under:
 		under.layers = 2
 	_cockpit = v
-	root.set_meta(mkey, v)
+	keep.set_meta(mkey, v)
 	return v
 
 
@@ -694,6 +779,8 @@ func _cockpit_car(model: String, colour: Color, f: Transform3D) -> Node3D:
 func _park_cockpits() -> void:
 	if root == null:
 		return
+	if host:
+		return              # the host keeps the cabin car; another panel may be sitting in it
 	for k in root.get_meta_list():
 		if str(k).begins_with("cockpit_"):
 			var c = root.get_meta(k)
@@ -785,16 +872,21 @@ func _place_oficina(kv: Dictionary) -> void:
 		var id: String = ids[0]
 		var model: String = Game.CARS[id].model if Game.CARS.has(id) else id
 		var colour: Color = Game.CARS[id].colour if Game.CARS.has(id) else Color(0.86, 0.40, 0.07)
-		var car := CarArt.display(model, colour)
+		var whole := id == "hero_coupe" and not kv.has("wear")     # the shot-up wreck is still the old body
+		var car := _OPALA.display(_OPALA.chosen_paint()) if whole else CarArt.display(model, colour)
 		set_root.add_child(car)
 		car.position = Vector3(0.4, 0, 1.0)
 		car.rotation_degrees.y = 28.0
-		CarArt.set_wear(car.get_node("Model"), float(kv.get("wear", 0.45)))
+		if not whole:
+			CarArt.set_wear(car.get_node("Model"), float(kv.get("wear", 0.45)))
 		_cars.append(car)
 	var who := _cast_list(kv)
+	var poses := str(kv.get("poses", "")).split(",", false)
 	for i in mini(who.size(), OFICINA_SPOTS.size()):
 		var spot: Array = OFICINA_SPOTS[i]
 		var spec := PeopleCast.by_id(who[i])
+		if i < poses.size():
+			spot = [spot[0], spot[1], poses[i]]
 		var p: Node3D = PeopleKit.build(spec, "D", str(spot[2])) if not spec.is_empty() else _person(who[i])
 		set_root.add_child(p)
 		p.position = spot[0]
@@ -1011,7 +1103,9 @@ func _face_people(eye: Vector3) -> void:
 		to_o.y = 0.0
 		var d := to_eye.normalized()
 		if to_o.length() > 0.1:
-			d = (to_o.normalized() * 0.74 + to_eye.normalized() * 0.26)
+			# face=cam: they play to the lens more than to each other.
+			var k := 0.72 if str(params.get("face", "")) == "cam" else 0.26
+			d = to_o.normalized() * (1.0 - k) + to_eye.normalized() * k
 		if d.length() < 0.05:
 			continue
 		p.global_basis = Basis.looking_at(d.normalized(), Vector3.UP)   # figures face -Z
@@ -1034,6 +1128,9 @@ func _camera_oficina(kv: Dictionary) -> void:
 			# Juca at the wall phone, the shed and the car behind him in the light from the door.
 			pos = Vector3(-2.4, 1.3, -1.9)
 			look = PHONE_AT + Vector3(0.5, 1.45, 0.3)
+	if kv.has("campos"):
+		pos = _v3(kv.campos)
+		look = _v3(kv.get("camlook", "0/1.2/0"))
 	_cam_from = Transform3D(Basis(), pos).looking_at(look, Vector3.UP)
 	_move = str(kv.get("move", "push"))
 	var to := pos + (look - pos).normalized() * (0.8 if _move == "push" else (-0.8 if _move == "pull" else 0.0))
@@ -1066,6 +1163,13 @@ func _camera(kv: Dictionary) -> void:
 
 func _camera_setup(kv: Dictionary) -> void:
 	_single_of = null
+	if str(kv.get("cam", "")) == "portrait" and _portrait(kv):
+		return
+	if str(kv.get("cam", "")) == "walk" and _walk_cam(kv):
+		return
+	if str(kv.get("cam", "")) == "insert" and str(kv.get("on", "")) == "tape":
+		_tape_insert(kv)
+		return
 	# An insert holds over the next line (the line is about the thing in frame).
 	_hold = int(kv.get("hold", 1 if str(kv.get("cam", "")) == "insert" else 0))
 	if oficina:
@@ -1134,6 +1238,12 @@ func _camera_setup(kv: Dictionary) -> void:
 					pos = look + (perp * 0.93 + ax.normalized() * 0.36).normalized() * 3.8 - up * 0.1
 		_:
 			pos = o - fwd * 13.0 + up * 5.5 + right * 4.0
+	if kv.has("campos"):
+		# Right / up / forward of the parked car, in metres.
+		var cp := _v3(kv.campos)
+		var cl := _v3(kv.get("camlook", "0/1/0"))
+		pos = o + right * cp.x + up * cp.y + fwd * cp.z
+		look = o + right * cl.x + up * cl.y + fwd * cl.z
 	_cam_from = Transform3D(Basis(), pos).looking_at(look, Vector3.UP)
 	_move = str(kv.get("move", "push"))
 	var to := pos
@@ -1164,6 +1274,17 @@ func _camera_setup(kv: Dictionary) -> void:
 
 var _camera_kv_single: Node3D = null
 var _hold := 0
+
+
+static func _hero_plate() -> String:
+	var t := Vanity.plate_text("hero_coupe")
+	return t if t != "" else str(_VANITY_ART.STOCK_PLATES.coupe)
+
+
+## "x/y/z", the way campos= and camlook= are written.
+static func _v3(t: Variant) -> Vector3:
+	var a := str(t).split_floats("/")
+	return Vector3(a[0], a[1], a[2]) if a.size() >= 3 else Vector3.ZERO
 
 
 ## at= metres along the district; a negative value counts back from its end (the tunnel mouth).
@@ -1197,6 +1318,11 @@ func _lens_move(kv: Dictionary, cam_name: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if board and not visible_in_board:
+		return
+	if not frozen:
+		clock += delta
+		_business(delta)
 	if rig and is_instance_valid(rig):
 		rig.frozen = frozen
 		rig.step(delta)
@@ -1237,8 +1363,10 @@ func _insert(kv: Dictionary) -> void:
 				ct * Vector3(1.9, 1.5, -2.6), ct * Vector3(-1.9, 1.5, -2.6), ct * Vector3(0.0, 1.7, -3.9)], look)
 			mm = float(kv.get("lens", 85.0 if what == "gun" else 50.0))
 		"plate":
-			pos = ct * Vector3(0.5, 0.62, 4.3)
-			look = ct * Vector3(0.0, 0.55, 2.3)
+			if car and car.has_node("Model") and car.get_node("Model").has_meta("opala") and not car.has_node("Plate"):
+				_VANITY_ART.display_plate(car, car.get_node("Model"), _hero_plate())
+			pos = ct * Vector3(0.55, 0.50, 4.5)
+			look = ct * Vector3(0.0, 0.52, 2.5)
 		"holes", "car":
 			# Low along the flank: the bullet holes and the dents.
 			pos = ct * Vector3(2.9, 0.42, -2.4)
@@ -1295,6 +1423,7 @@ func _insert(kv: Dictionary) -> void:
 			var tw := m.create_tween()
 			tw.tween_interval(0.7)
 			tw.tween_property(m, "rotation_degrees:x", 95.0, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			_on_show(tw)
 		"banca":
 			# A standalone banca (the district's own are MultiMesh street props since 2026-12-08).
 			var f := district.frame_at(float(kv.get("at", 400.0)) - 3.0, -(District.ROAD_HALF + 2.6), 0.0) if district else Transform3D()
@@ -1365,6 +1494,7 @@ func _paredao(truck: Node3D) -> void:
 				var cc := cone.duplicate() as MeshInstance3D
 				cc.position = c + Vector3(0, 0, 0.36 * side)
 				n.add_child(cc)
+				_pulse.append([cc, "cone"])
 	var cols := [Color(0.95, 0.15, 0.55), Color(0.15, 0.85, 0.35), Color(0.20, 0.45, 1.0)]
 	for i in 3:
 		var l := OmniLight3D.new()
@@ -1373,6 +1503,7 @@ func _paredao(truck: Node3D) -> void:
 		l.omni_range = 9.0
 		l.position = Vector3(-1.2 + 1.2 * i, 2.3, 0.0)
 		n.add_child(l)
+		_pulse.append([l, "bulb"])
 		var bulb := _prop_box(n, l.position + Vector3(0, 0.1, 0), Vector3(0.12, 0.12, 0.12), cols[i])
 		var m := bulb.material_override as StandardMaterial3D
 		m.emission_enabled = true
@@ -1491,6 +1622,311 @@ func _mask(who: Node3D) -> Node3D:
 	for x in [-0.13, 0.13]:
 		_prop_box(hinge, Vector3(x, -0.08, -0.02), Vector3(0.02, 0.04, 0.24), Color(0.10, 0.10, 0.09))
 	return hinge
+
+
+# ---------------------------------------------------------------- the opening montage's kit (2026-12-22)
+
+## A chest-up of one person, placed by distance and angle round from the face.
+func _portrait(kv: Dictionary) -> bool:
+	var p := _cast_node(str(kv.get("who", "")))
+	if p == null:
+		return false
+	if mate == null and str(kv.get("face", "")) != "off":
+		# Out to the street (or to the shed's open front), as the masters have them.
+		if oficina:
+			_face_people(Vector3(-0.6, 1.65, -5.6))
+		else:
+			var f := district.frame_at(_at(kv), PARK_LAT, 0.0)
+			_face_people(f.origin + f.basis.x * 7.0 - f.basis.z * 0.5)
+	var fd := (-p.global_basis.z).rotated(Vector3.UP, deg_to_rad(float(kv.get("deg", 20.0))))
+	var at := p.global_position
+	var pos := at + fd * float(kv.get("dist", 2.0)) + Vector3.UP * float(kv.get("eye", 1.5))
+	var look := at + Vector3.UP * float(kv.get("look", 1.45))
+	_cam_from = Transform3D(Basis(), pos).looking_at(look, Vector3.UP)
+	_cam_to = _cam_from.translated(-fd * 0.35) if _move_of(kv) != "none" else _cam_from
+	_move = "push"
+	_fov_from = lens_fov(float(kv.get("lens", 50.0)))
+	_fov_to = _fov_from
+	cam.fov = _fov_from
+	cam.cull_mask = EXTERIOR_MASK
+	cam.global_transform = _cam_from
+	_t = 0.0
+	return true
+
+
+## A shot staged ahead for a panel holds its own motion until the panel opens.
+func _on_show(tw: Tween) -> void:
+	if board and not visible_in_board:
+		tw.pause()
+		_held_tweens.append(tw)
+
+
+func board_show() -> void:
+	visible_in_board = true
+	if root and is_instance_valid(root):
+		root.visible = true
+	for tw in _held_tweens:
+		if tw.is_valid():
+			tw.play()
+	_held_tweens.clear()
+
+
+func _move_of(kv: Dictionary) -> String:
+	return str(kv.get("move", "push"))
+
+
+## The long walk: the lens backs down the pavement ahead of the first of the cast.
+func _walk_cam(kv: Dictionary) -> bool:
+	if district == null or _people.is_empty():
+		return false
+	_fov_from = lens_fov(float(kv.get("lens", 35.0)))
+	_fov_to = _fov_from
+	cam.fov = _fov_from
+	cam.cull_mask = EXTERIOR_MASK
+	var m := _IDLE.attach(_people[0])
+	if m:
+		m.play("walk", 0.0)
+		m._t = 0.0
+		# Two steps a second: the walk cycle lasts exactly two beats at 120 bpm.
+		m.speed = float(m._p.get("tempo", 1.0)) * 1.08 / (4.0 * 60.0 / float(kv.get("bpm", 120.0)) * 0.5)
+	_walk_step(0.0)
+	return true
+
+
+func _walk_step(delta: float) -> void:
+	_walk_s += delta * float(params.get("walk", 1.45))
+	var lat := float(params.get("lat", -9.0))
+	var a := district.frame_at(_at(params) + _walk_s, lat, 0.0)
+	var p := _people[0]
+	if is_instance_valid(p):
+		var g := _grounded(a)
+		if delta > 0.0:
+			g.origin.y = lerpf(p.global_position.y, g.origin.y, minf(delta * 8.0, 1.0))   # kerbs are a step, not a jump
+		p.global_transform = g
+	var fw := -a.basis.z
+	var rt := a.basis.x
+	var k := clampf(clock / maxf(float(params.get("dur", 20.0)), 1.0), 0.0, 1.0)
+	k = k * k * (3.0 - 2.0 * k)
+	# Once the tail is out there the lens drifts toward the road, so it shows over his shoulder.
+	var aside := 0.0
+	if _tail_car:
+		aside = 1.15 * smoothstep(0.0, 4.0, clock - float(params.get("tail_in", 0.0)))
+	var off := fw * lerpf(4.2, 2.6, k) + rt * lerpf(1.0, 3.2, k)
+	cam.global_transform = Transform3D(Basis(), a.origin + off + Vector3.UP * 1.35).looking_at(a.origin + Vector3.UP * 1.25 - fw * 0.5 + rt * aside, Vector3.UP)
+	_cam_from = cam.global_transform
+	_cam_to = _cam_from
+	if _tail_car and is_instance_valid(_tail_car):
+		# The car with nobody's plates on it, at walking pace behind him, closing a little.
+		var wait := float(params.get("tail_in", 0.0))
+		_tail_car.visible = clock >= wait
+		var gap := lerpf(float(params.get("tail_gap", 30.0)) + 14.0, float(params.get("tail_gap", 30.0)), clampf((clock - wait) / 6.0, 0.0, 1.0))
+		_tail_car.global_transform = district.frame_at(_at(params) + _walk_s - gap, -5.4, 0.0)
+
+
+## Everything timed inside a shot: acting beats, headlamps, the tail, banners.
+func _stage_business(kv: Dictionary) -> void:
+	_acts_of(kv)
+	if kv.has("lamps"):
+		for c in _cars:
+			var n0 := c.get_child_count()
+			_RIG.lamps(c, true, 1.2)
+			for i in range(n0, c.get_child_count()):
+				var l := c.get_child(i) as Light3D
+				_lamp_nodes.append([float(kv.lamps), l, l.light_energy])
+				l.light_energy = 0.0
+	if kv.has("tail") and district:
+		var id := str(kv.tail)
+		var model: String = Game.CARS[id].model if Game.CARS.has(id) else id
+		var colour: Color = Game.CARS[id].colour if Game.CARS.has(id) else Color(0.05, 0.05, 0.055)
+		_tail_car = CarArt.display(model, colour)
+		root.add_child(_tail_car)
+		_RIG.lamps(_tail_car, true, 1.2)
+		_tail_car.visible = false
+		_props.append(_tail_car)
+	if district:
+		for it in str(kv.get("faixa", "")).split(";", false):
+			_faixa(it.get_slice("@", 0), _at(kv) + float(it.get_slice("@", 1)), float(kv.get("lat", -9.0)))
+		for it in str(kv.get("muro", "")).split(";", false):
+			_muro(it.get_slice("@", 0), _at(kv) + float(it.get_slice("@", 1)), float(kv.get("lat", -9.0)))
+
+
+func _acts_of(kv: Dictionary) -> void:
+	for a in str(kv.get("acts", "")).split(",", false):
+		var who := a.get_slice(":", 0)
+		var rest := a.get_slice(":", 1)
+		var p := _cast_node(who)
+		if p:
+			_acts.append([float(rest.get_slice("@", 1)) if "@" in rest else 0.0, p, rest.get_slice("@", 0)])
+
+
+func _business(delta: float) -> void:
+	for a in _acts:
+		if a[0] >= 0.0 and clock >= a[0]:
+			var quick: bool = a[0] <= 0.01
+			a[0] = -1.0
+			if not is_instance_valid(a[1]):
+				continue
+			if str(a[2]).begins_with("turn"):
+				var p: Node3D = a[1]
+				var tw := p.create_tween()
+				tw.tween_property(p, "rotation:y", p.rotation.y + deg_to_rad(float(str(a[2]).substr(4))), 0.7).set_trans(Tween.TRANS_SINE)
+				continue
+			var m := _IDLE.attach(a[1])
+			if m:
+				m.play(str(a[2]), 0.0 if quick else 0.3)
+	for l in _lamp_nodes:
+		if is_instance_valid(l[1]):
+			(l[1] as Light3D).light_energy = float(l[2]) * clampf((clock - float(l[0])) / LAMP_ON, 0.0, 1.0)
+	if beat >= 0.0 and not _pulse.is_empty():
+		var kick := exp(-5.0 * fposmod(beat, 1.0))
+		for n in _pulse:
+			if not is_instance_valid(n[0]):
+				continue
+			if n[1] == "cone":
+				(n[0] as Node3D).scale = Vector3(1.0 + 0.10 * kick, 1.0 + 2.5 * kick, 1.0 + 0.10 * kick)
+			else:
+				(n[0] as Light3D).light_energy = 1.4 + 3.6 * kick
+	if str(params.get("cam", "")) == "walk" and mate == null and district and not _people.is_empty():
+		_walk_step(delta)
+
+
+func _painted(text: String, px: int, m_per_px: float, col: Color) -> Label3D:
+	var l := Label3D.new()
+	l.text = text.replace("/", "\n")
+	l.font = UIStyle.font("slab")
+	l.font_size = px
+	l.pixel_size = m_per_px
+	l.modulate = col
+	l.outline_size = 0
+	l.line_spacing = -px * 0.12
+	l.shaded = true
+	l.double_sided = false
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return l
+
+
+## A painted cloth banner tied across the pavement, read from down the street (the walking lens
+## looks back at it): the way Rio announced everything in 1974.
+func _faixa(text: String, s: float, lat: float) -> void:
+	var f := district.frame_at(s, lat + 1.2, 0.0)
+	var n := Node3D.new()
+	root.add_child(n)
+	_props.append(n)
+	n.global_transform = Transform3D(Basis(-f.basis.x, Vector3.UP, f.basis.z * -1.0), f.origin + Vector3.UP * 3.75)
+	var w := 6.4
+	_prop_box(n, Vector3.ZERO, Vector3(w, 1.05, 0.03), Color(0.90, 0.86, 0.76))
+	for y in [-0.47, 0.47]:
+		_prop_box(n, Vector3(0, y, 0.004), Vector3(w, 0.07, 0.034), Color(0.72, 0.14, 0.08))
+	var l := _painted(text, 96, 0.0038, Color(0.10, 0.13, 0.32))
+	l.position = Vector3(0, 0, 0.03)
+	n.add_child(l)
+	for x in [-1.0, 1.0]:
+		var pole := _prop_box(n, Vector3(x * (w * 0.5 + 0.05), -1.4, 0.0), Vector3(0.07, 4.7, 0.07), Color(0.45, 0.34, 0.22))
+		pole.name = "Pole"
+
+
+## The same words painted on a tapume, the plank hoarding round a building site (Rio in 1974 was one
+## long building site: metro, ponte, viadutos), along the wall side of the pavement.
+func _muro(text: String, s: float, lat: float) -> void:
+	var f := district.frame_at(s, lat - 1.7, 0.0)
+	var n := Node3D.new()
+	root.add_child(n)
+	_props.append(n)
+	n.global_transform = Transform3D(Basis(f.basis.z * -1.0, Vector3.UP, f.basis.x), f.origin)
+	if n.global_basis.determinant() < 0.0:
+		n.global_basis = Basis(f.basis.z, Vector3.UP, f.basis.x)
+	var planks := 24
+	var w := 0.42
+	for i in planks:
+		var h := 2.35 + 0.05 * float((i * 7) % 4)
+		var tint := Color(0.52, 0.40, 0.27).darkened(0.06 * float((i * 5) % 4))
+		_prop_box(n, Vector3((i - (planks - 1) * 0.5) * w, h * 0.5, 0.0), Vector3(w - 0.012, h, 0.03), tint)
+	var l := _painted(text, 128, 0.0046, Color(0.95, 0.90, 0.76))
+	l.position = Vector3(0, 1.45, 0.03)
+	n.add_child(l)
+
+
+## The tape goes in: the deck under the dash, a cassette in Chico's hand, his cuff. Built off the
+## set, so nothing of the shed is in frame.
+func _tape_insert(kv: Dictionary) -> void:
+	var n := Node3D.new()
+	root.add_child(n)
+	_props.append(n)
+	n.global_position = Vector3(0, -40.0, 0)
+	var blk := Color(0.035, 0.034, 0.033)
+	_prop_box(n, Vector3(0, 0, -0.10), Vector3(1.2, 0.8, 0.04), Color(0.07, 0.05, 0.04))
+	_prop_box(n, Vector3(0, 0, -0.045), Vector3(0.200, 0.066, 0.09), blk)
+	var rim := _prop_box(n, Vector3(0, 0, -0.002), Vector3(0.194, 0.060, 0.008), Color(0.55, 0.54, 0.50))
+	(rim.material_override as StandardMaterial3D).metallic = 0.9
+	(rim.material_override as StandardMaterial3D).roughness = 0.35
+	_prop_box(n, Vector3(0, 0, 0.0035), Vector3(0.186, 0.052, 0.005), blk)
+	_prop_box(n, Vector3(0, -0.006, 0.0065), Vector3(0.112, 0.018, 0.002), Color(0.004, 0.004, 0.004))     # the slot
+	for x in [-0.078, 0.078]:
+		var knob := MeshInstance3D.new()
+		var km := CylinderMesh.new()
+		km.top_radius = 0.0105
+		km.bottom_radius = 0.0125
+		km.height = 0.016
+		km.radial_segments = 14
+		knob.mesh = km
+		knob.material_override = _prop_mat(Color(0.60, 0.59, 0.55), 0.3)
+		knob.rotation_degrees.x = 90.0
+		knob.position = Vector3(x, 0.0, 0.012)
+		n.add_child(knob)
+	var dial := _prop_box(n, Vector3(0, 0.0165, 0.007), Vector3(0.112, 0.012, 0.002), Color(0.95, 0.62, 0.22))
+	var dm := dial.material_override as StandardMaterial3D
+	dm.emission_enabled = true
+	dm.emission = Color(1.0, 0.55, 0.15)
+	dm.emission_energy_multiplier = 1.6
+	for i in 9:
+		_prop_box(n, Vector3(-0.048 + 0.012 * i, 0.0165, 0.0085), Vector3(0.0012, 0.007, 0.001), blk)
+	# Hand and cassette, moving as one until the deck takes it.
+	var hand := Node3D.new()
+	n.add_child(hand)
+	var tape := Node3D.new()
+	hand.add_child(tape)
+	_prop_box(tape, Vector3(0, -0.006, 0.032), Vector3(0.100, 0.0125, 0.064), Color(0.10, 0.10, 0.11))
+	_prop_box(tape, Vector3(0, 0.0006, 0.034), Vector3(0.086, 0.0012, 0.040), Color(0.88, 0.82, 0.66))
+	_prop_box(tape, Vector3(0, 0.0013, 0.026), Vector3(0.086, 0.0008, 0.007), Color(0.80, 0.27, 0.03))
+	var skin: Color = PeopleCast.by_id("chico").get("skin", Color(0.60, 0.40, 0.27))
+	# Thumb on top, fingers below, the back of the hand and the cuff toward the lens.
+	_prop_box(hand, Vector3(0.012, 0.012, 0.075), Vector3(0.020, 0.018, 0.058), skin.lightened(0.04)).rotation_degrees.x = 14.0
+	for i in 4:
+		_prop_box(hand, Vector3(-0.030 + 0.019 * i, -0.024, 0.072 + 0.003 * absf(i - 1.5)), Vector3(0.017, 0.018, 0.062), skin.darkened(0.03 * i)).rotation_degrees.x = -8.0
+	_prop_box(hand, Vector3(0.004, -0.006, 0.128), Vector3(0.086, 0.040, 0.074), skin)
+	_prop_box(hand, Vector3(0.006, -0.004, 0.205), Vector3(0.064, 0.046, 0.10), skin)
+	_prop_box(hand, Vector3(0.006, -0.004, 0.185), Vector3(0.072, 0.052, 0.020), Color(0.80, 0.66, 0.28))     # the watch
+	_prop_box(hand, Vector3(0.006, -0.004, 0.290), Vector3(0.092, 0.072, 0.12), Color(0.86, 0.78, 0.60))
+	hand.position.z = 0.115
+	var tw := n.create_tween()
+	var wait := float(kv.get("in", 0.45))
+	tw.tween_property(hand, "position:z", 0.028, wait * 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(hand, "position:z", -0.028, wait * 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		tape.reparent(n)
+		dm.emission_energy_multiplier = 4.5)
+	tw.tween_interval(0.25)
+	tw.tween_property(hand, "position:z", 0.16, 0.7).set_trans(Tween.TRANS_SINE)
+	_on_show(tw)
+	var key := SpotLight3D.new()
+	key.light_color = Color(1.0, 0.74, 0.45)
+	key.light_energy = 1.3
+	key.spot_range = 2.0
+	key.spot_angle = 30.0
+	key.shadow_enabled = true
+	n.add_child(key)
+	key.look_at_from_position(n.global_position + Vector3(-0.42, 0.55, 0.55), n.global_position, Vector3.UP)
+	var o := n.global_position
+	_cam_from = Transform3D(Basis(), o + Vector3(0.20, 0.17, 0.36)).looking_at(o + Vector3(0.0, -0.004, 0.035), Vector3.UP)
+	_cam_to = Transform3D(Basis(), o + Vector3(0.17, 0.145, 0.31)).looking_at(o + Vector3(0.0, -0.004, 0.03), Vector3.UP)
+	_move = "push"
+	_fov_from = lens_fov(50.0)
+	_fov_to = _fov_from
+	cam.near = 0.02
+	cam.fov = _fov_from
+	cam.cull_mask = EXTERIOR_MASK
+	cam.global_transform = _cam_from
+	_t = 0.0
 
 
 # ---------------------------------------------------------------- ambience

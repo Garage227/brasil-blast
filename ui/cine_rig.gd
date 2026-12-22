@@ -21,6 +21,8 @@ extends Node3D
 ##   across   long lens across the road at the cast on the far pavement; the pack crosses the
 ##            frame between them (people=..., park=kinds parked beside them)
 ##   ground   low in the road ahead; the lead car comes straight at the lens and splits past it
+## cabin: 1 builds the lead car with its real cabin on any rig, so a panel that shares the pack can
+##   sit inside it (ui/panel_board.gd, with=)
 ## shake: 0..1 handheld/mount vibration (each rig has its own default)
 ## Engine and siren sound is rendered from the same motion, so pass-bys whoosh and doppler.
 ## Loaded by path from StoryStage (no class_name).
@@ -30,6 +32,8 @@ const _CarFX := preload("res://art/car_fx.gd")
 const _OPALA := preload("res://art/opala_art.gd")          ## hero Opala (2026-12-18)
 const _CarAudio := preload("res://vehicle/car_audio.gd")
 const LANE := 3.5
+## The driver figure's own render layer: seen from every lens but the driver's own eyes.
+const DRIVER_LAYER := 1 << 11
 const RIGS := ["heli", "bumper", "track", "chase", "hood", "cockpit", "passenger", "passby", "across", "ground"]
 
 var district: District
@@ -43,6 +47,8 @@ var night := true
 var rig := "track"
 var on := 0
 var shake := 0.0
+var share: Node3D = null            ## a rig whose cars this one only films (split screen: one pack, many lenses)
+var ct := 0.0                        ## this lens's own clock (t is the pack's)
 var cars: Array = []                 ## {node, s0, lat0, v, phase, weave, wheels, r, beacon, kind}
 var _fixed := Transform3D()
 var _look := Vector3.ZERO
@@ -59,7 +65,7 @@ var _prev_d := {}
 var _dt := 0.016
 
 
-func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionary, shot_len: float, is_night: bool) -> void:
+func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionary, shot_len: float, is_night: bool, p_share: Node3D = null) -> void:
 	stage = p_stage
 	district = p_district
 	cam = p_cam
@@ -70,6 +76,13 @@ func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionar
 	on = int(kv.get("on", 0))
 	_noise.seed = hash(str(kv)) & 0xffff
 	_noise.frequency = 0.9
+	if p_share:
+		share = p_share
+		cars = share.cars
+		on = clampi(on, 0, maxi(0, cars.size() - 1))
+		_lens()
+		step(0.0)
+		return
 	var v := float(kv.get("speed", 120.0)) / 3.6
 	var gap := float(kv.get("gap", 15.0))
 	var at := float(kv.get("at", 300.0))
@@ -87,7 +100,7 @@ func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionar
 		elif id.begins_with("police"):
 			colour = Color(0.06, 0.06, 0.07)
 		var node: Node3D
-		if i == 0 and rig in ["cockpit", "passenger"] and stage.has_method("_cockpit_car"):
+		if i == 0 and (rig in ["cockpit", "passenger"] or str(kv.get("cabin", "")) == "1") and stage.has_method("_cockpit_car"):
 			node = stage._cockpit_car(model, colour, district.frame_at(at, 3.6, 0.0))   # kept by the stage
 		else:
 			node = _OPALA.display(_OPALA.chosen_paint()) if id == "hero_coupe" else CarArt.display(model, colour)
@@ -117,7 +130,7 @@ func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionar
 			# orange Ventania to cream (2026-12-08 review). Those rigs get dry beams on the lead.
 			var facing := i == on and rig in ["bumper", "hood", "ground"]
 			# The pack's beams land on the lead from behind: at full power they bleached it.
-			_lights(node, i == on, 0.15 if facing else 2.0)
+			lamps(node, i == on, 0.15 if facing else 2.0)
 		if id.begins_with("police") or model == "police_sedan":
 			c.beacon = _beacon(node, i)
 		cars.append(c)
@@ -133,6 +146,18 @@ func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionar
 			if host is BBVehicle:
 				base.y -= (host as BBVehicle).tuning.com_height
 			fig.position = base
+			for m in fig.find_children("*", "VisualInstance3D", true, false):
+				(m as VisualInstance3D).layers = DRIVER_LAYER
+			if night:
+				# The dial lamps on his face, and on nothing else.
+				var glow := OmniLight3D.new()
+				glow.light_color = Color(1.0, 0.70, 0.38)
+				glow.light_energy = 1.1
+				glow.omni_range = 1.6
+				glow.omni_attenuation = 0.7
+				glow.light_cull_mask = DRIVER_LAYER
+				host.add_child(glow)
+				glow.position = base + Vector3(0.32, 0.62, -0.62)
 			# Hands on the wheel, glances, breathing (idle_motion plays "drive" for a seated figure).
 			_IDLE.attach(fig)
 	on = clampi(on, 0, maxi(0, cars.size() - 1))
@@ -163,14 +188,21 @@ func setup(p_stage: Node, p_district: District, p_cam: Camera3D, p_kv: Dictionar
 			_clear_lanes(glat, on)
 		"track":
 			_clear_lanes(clampf(float(cars[on].lat0) + (1.0 if float(cars[on].lat0) > 0.0 else -1.0) * 7.5, -(District.ROAD_HALF + 2.5), District.ROAD_HALF + 2.5), on)
+	_lens()
+	_audio()
+	step(0.0)
+
+
+## The lens of this rig: vibration, field of view and what it may see.
+func _lens() -> void:
 	shake = float(kv.get("shake", {"heli": 0.35, "bumper": 0.5, "track": 0.4, "chase": 0.5, "hood": 0.45,
 		"cockpit": 0.55, "passenger": 0.5, "passby": 0.15, "across": 0.1, "ground": 0.0}.get(rig, 0.2)))
 	cam.fov = float(kv.get("fov", {"heli": 44.0, "bumper": 60.0, "track": 38.0, "chase": 62.0, "hood": 52.0,
 		"cockpit": 72.0, "passenger": 58.0, "passby": 46.0, "across": 16.0, "ground": 70.0}.get(rig, 50.0)))
 	# The cabin shell (layer 2) hides in the cockpit, as in the game; mirrors (8) never show here.
 	cam.cull_mask = ((0xFFFFF & ~(2 | 8)) if rig in ["cockpit", "passenger"] else (0xFFFFF & ~(4 | 8))) & ~(1 << 18)   # never the mirrors' sun
-	_audio()
-	step(0.0)
+	if rig == "cockpit":
+		cam.cull_mask &= ~DRIVER_LAYER
 
 
 ## Move every car but `keep` off a lateral line by at least CLEAR metres from its weave edge
@@ -223,7 +255,7 @@ func cast_spot() -> Dictionary:
 	return {"s": _pass_s, "lat": -(District.ROAD_HALF + 1.4), "park_lat": -(District.ROAD_HALF - 1.3)}
 
 
-func _lights(node: Node3D, strong: bool, fog := 2.0) -> void:
+static func lamps(node: Node3D, strong: bool, fog := 2.0) -> void:
 	for x in [-0.55, 0.55]:
 		var s := SpotLight3D.new()
 		s.position = Vector3(x, 0.62, -2.25)
@@ -365,8 +397,17 @@ func _car_frame(c: Dictionary, tt: float) -> Array:
 
 
 func step(delta: float) -> void:
+	if share:
+		if not is_instance_valid(share):
+			return
+		t = share.t
+		if not frozen:
+			ct += delta
+		_camera(delta)
+		return
 	if not frozen:
 		t += delta
+		ct = t
 	for i in cars.size():
 		var c: Dictionary = cars[i]
 		var fr := _car_frame(c, t)
@@ -418,7 +459,7 @@ func _camera(delta: float) -> void:
 	var T := h.global_transform
 	if h is BBVehicle:
 		T.origin -= T.basis.y * (h as BBVehicle).tuning.com_height
-	var k := clampf(t / dur, 0.0, 1.0)
+	var k := clampf(ct / dur, 0.0, 1.0)
 	var pos := cam.global_position
 	var look := T.origin
 	var road := district.frame_at(cars[on].s0 + cars[on].v * t, 0.0, 0.0)
@@ -450,7 +491,7 @@ func _camera(delta: float) -> void:
 		"passenger":
 			var vt := h.global_transform
 			pos = vt * Vector3(0.45, 0.72, 0.22)
-			look = vt * Vector3(-0.40, 0.74, 0.0)
+			look = vt * Vector3(-0.40, float(kv.get("aim", 0.74)), 0.0)
 		"cockpit":
 			pos = T * Vector3(-0.38, 0.74 + 0.6, 0.15)
 			look = T * Vector3(-0.38, 0.6 + 0.6, -40.0)

@@ -45,11 +45,16 @@ const PANELS := {
 ## Meshes that never dent (cost: CarDeform walks every vertex it owns).
 const RIGID := ["Interior", "Bays", "Wells", "LampsFront", "LampsRear", "Grille", "GrilleFrame"]
 
-## Paint and trim sets. blue = the SS (lartbr photos): black stripes and lower band, black grille,
+## Paint and trim sets. orange = the default, on the SS trim. blue = the SS (lartbr photos): black stripes and lower band, black grille,
 ## fog lamps, black cabin. copper = the Standard coupe (viabella): chrome grille, overriders,
 ## brown cabin. Daniel 2026-12-18 picked solid copper (sharp reflections); copper_metal keeps
 ## the metal-flake look as an option.
 const SETS := {
+	# The Ventania of the story: "o fastback laranja" (Story Bible; opening montage 2026-12-22).
+	"orange": {"paint": Color(0.80, 0.27, 0.03), "stripe": Color(0.02, 0.02, 0.02), "band": Color(0.025, 0.025, 0.025), "stripes": true,
+		"grille": Color(0.03, 0.03, 0.03), "overriders": false, "fogs": true, "metal": 0.0,
+		"seat": Color(0.045, 0.043, 0.042), "seat_side": Color(0.03, 0.03, 0.03), "door": Color(0.05, 0.05, 0.05),
+		"dash": Color(0.04, 0.04, 0.04), "carpet": Color(0.03, 0.03, 0.03), "headliner": Color(0.52, 0.50, 0.47)},
 	"blue": {"paint": Color(0.10, 0.46, 0.66), "stripe": Color(0.02, 0.02, 0.02), "band": Color(0.025, 0.025, 0.025), "stripes": true,
 		"grille": Color(0.03, 0.03, 0.03), "overriders": false, "fogs": true, "metal": 0.0,
 		"seat": Color(0.045, 0.043, 0.042), "seat_side": Color(0.03, 0.03, 0.03), "door": Color(0.05, 0.05, 0.05),
@@ -68,10 +73,10 @@ const LAMP := 0.25
 static var _cache := {}           ## set name -> {"meshes": {name: ArrayMesh}, "glass": {name: ArrayMesh}, "wheel": ArrayMesh}
 
 
-## "blue", "copper", "copper_metal" -> the set dictionary (with "metal" resolved).
+## "orange", "blue", "copper", "copper_metal" -> the set dictionary (with "metal" resolved).
 static func set_of(paint: String) -> Dictionary:
 	var base := paint.trim_suffix("_metal").trim_suffix("_solid")
-	var s: Dictionary = (SETS.get(base, SETS.blue) as Dictionary).duplicate()
+	var s: Dictionary = (SETS.get(base, SETS.orange) as Dictionary).duplicate()
 	if paint.ends_with("_metal"):
 		s.metal = 1.0
 	return s
@@ -80,11 +85,13 @@ static func set_of(paint: String) -> Dictionary:
 ## The paint set the player chose in the garage (Visual > Pintura).
 static func chosen_paint() -> String:
 	match Vanity.choice("paint", "hero_coupe"):
+		"paint_azul":
+			return "blue"
 		"paint_cobre":
 			return "copper"
 		"paint_cobre_metal":
 			return "copper_metal"
-	return "blue"
+	return "orange"
 
 
 ## Colour (rgb, as the shader reads it) and material id (alpha) for a Blender material.

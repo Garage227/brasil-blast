@@ -38,7 +38,7 @@ func _ready() -> void:
 	Game.save_path = "user://save_shots.json"
 	Game.reset_new_game()
 	# The game's own hero (2026-12-18): the Opala in the paint picked in the garage.
-	Game.vanity["hero_coupe"] = {"paint": {"blue": "paint_azul", "copper": "paint_cobre", "copper_metal": "paint_cobre_metal"}.get(paint, "paint_azul")}
+	Game.vanity["hero_coupe"] = {"paint": {"orange": "paint_laranja", "blue": "paint_azul", "copper": "paint_cobre", "copper_metal": "paint_cobre_metal"}.get(paint, "paint_azul")}
 	Game.current_job = job
 	RunController.force_autoplay = true
 	RunController.force_embedded = true
