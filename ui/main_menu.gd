@@ -354,6 +354,7 @@ func _credits_page() -> void:
 		["Palmeiras", "Tropical Jungle Pack (Fab)"],
 		["Fontes", "Racing Sans One, Saira Condensed, Courier Prime, Abril Fatface (SIL Open Font License 1.1) · Special Elite (Apache 2.0)"],
 		["Motor", "Godot Engine 4 (MIT) · física Jolt (MIT)"],
+		["Integração com a Steam", "GodotSteam (MIT)"],
 	]
 	for l in pairs:
 		col.add_child(UIStyle.label(l[0], 14, UIStyle.DIM))

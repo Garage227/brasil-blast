@@ -24,6 +24,7 @@ Sfx="*res://core/sfx.gd"
 CarRadio="*res://core/car_radio.gd"
 Feel="*res://core/feel.gd"
 Story="*res://core/story.gd"
+SteamManager="*res://core/steam_manager.gd"
 
 [display]
 

@@ -53,6 +53,9 @@ or cleared before release.
 | Item | Status | What to check |
 |---|---|---|
 | Godot 4.7.2 (MIT), Jolt (MIT) | ok | Godot licence text in the credits screen / a third-party notices file. |
+| GodotSteam GDExtension 4.24 (addons/godotsteam, added 2026-12-23; core/steam_manager.gd) | ok | MIT: the licence text must travel with the game, so keep it in the third-party notices. Source: codeberg.org/godotsteam/godotsteam. |
+| Steamworks SDK library (steam_api64.dll, inside the GodotSteam addon) | check | Valve's own licence, not MIT. Redistributable with a game on Steam under the Steamworks SDK agreement that comes with the partner account. Leave it out of builds sold or given away outside Steam (itch.io): the game runs without the addon. |
+| Steam app ID | replace | Builds use Valve's public test ID 480 (Spacewar). Before release: set `APP_ID` in core/steam_manager.gd to the real ID and make sure no steam_appid.txt sits next to the .exe. |
 | I26 reference (GPL v3) | ok | Ideas only; no code copied. Keep it that way. |
 | Daniel's CREDITS for VietnamPOC_Art | check | Several items are labelled "Fab Standard" in his notes; verify each against the Fab purchase records. |
 
